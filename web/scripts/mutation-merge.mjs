@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path';
 
 import { calculateMutationTestMetrics } from 'mutation-testing-metrics';
 
+import { BREAK_THRESHOLD } from '../stryker.config.mjs';
+
 // Where a single run writes them: the summary, the dashboard and the next run's incremental mode read them there.
 const OUTPUTS = {
   'mutation.json': 'reports/mutation/mutation.json',
@@ -65,14 +67,13 @@ for (const [name, output] of Object.entries(OUTPUTS)) {
   await writeFile(output, JSON.stringify(merged[name]));
 }
 
-// The gate itself: a shard's own score also counts the other shards' cached results, so only the merged one has every target tested now.
+// The gate itself: a shard scores its own targets, padded by whatever cache it restored, so only the merged score counts.
 const report = merged['mutation.json'];
 const { mutationScore } =
   calculateMutationTestMetrics(report).systemUnderTestMetrics.metrics;
-const threshold = report.thresholds?.break;
-if (Number.isFinite(threshold) && !(mutationScore >= threshold)) {
+if (!(mutationScore >= BREAK_THRESHOLD)) {
   console.error(
-    `Mutation score ${mutationScore.toFixed(2)} is below the break threshold ${threshold}.`,
+    `Mutation score ${mutationScore.toFixed(2)} is below the break threshold ${BREAK_THRESHOLD}.`,
   );
   process.exitCode = 1;
 }
