@@ -9,8 +9,9 @@ import {
   mountAppRoot,
   removeAppRoot,
 } from '../CenteredModal/appRoot.test-support';
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
+import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
 
 const downloadImageObject = vi.hoisted(() => vi.fn());
@@ -56,9 +57,9 @@ function renderModal(
     ...overrides,
   };
   render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return props;
 }
@@ -88,8 +89,9 @@ afterEach(() => {
 
 describe('ModalImage: crop by hand', () => {
   // It needs no model, so it is not behind the background-removal opt-in.
-  it('is offered to an editor without background removal, once the photo has loaded', () => {
+  it('is offered to an editor without background removal, once the photo has loaded', async () => {
     renderModal();
+    await openEdits();
 
     expect(screen.getByTestId('crop-by-hand')).toBeDisabled();
     expect(screen.queryByTestId('crop-image')).not.toBeInTheDocument();
@@ -100,19 +102,20 @@ describe('ModalImage: crop by hand', () => {
   it('is not offered to someone the collection is only shared with to view', () => {
     renderModal({ readOnly: true });
 
-    expect(screen.queryByTestId('crop-by-hand')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('edit-photo')).not.toBeInTheDocument();
   });
 
   it('frames the photo in its place, holding the viewer until Save or Cancel', async () => {
     const { onIndexChange, onClose } = renderModal();
     photoLoads();
 
+    await openEdits();
     await userEvent.click(screen.getByTestId('crop-by-hand'));
 
     expect(screen.getByTestId('manual-crop')).toBeInTheDocument();
     expect(screen.queryByTestId('viewer-photo')).not.toBeInTheDocument();
     expect(screen.queryByTestId('next-image')).not.toBeInTheDocument();
-    expect(screen.getByTestId('rotate-image')).toBeDisabled();
+    expect(screen.getByTestId('edit-photo')).toBeDisabled();
     await userEvent.keyboard('{ArrowRight}');
     expect(onIndexChange).not.toHaveBeenCalled();
 
@@ -123,13 +126,15 @@ describe('ModalImage: crop by hand', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('saves the crop in the photo’s place, in its stored pixels', async () => {
+  it('applies the crop in the session photo’s pixels, which Save stores in the photo’s place', async () => {
     const { onEdit } = renderModal();
     photoLoads({ width: 800, height: 600 });
+    await openEdits();
     await userEvent.click(screen.getByTestId('crop-by-hand'));
 
-    await userEvent.click(screen.getByTestId('manual-crop-save'));
+    await userEvent.click(screen.getByTestId('manual-crop-apply'));
     await act(async () => {});
+    await userEvent.click(screen.getByTestId('session-save'));
 
     // The starting 4:3 frame at nine tenths of an 800 x 600 photo.
     expect(cropPhotoToFrame).toHaveBeenCalledWith(source, {
@@ -138,7 +143,10 @@ describe('ModalImage: crop by hand', () => {
       width: 720,
       height: 540,
     });
-    expect(onEdit).toHaveBeenCalledWith(photo('a'), cropped);
+    expect(onEdit).toHaveBeenCalledWith(
+      photo('a'),
+      expect.objectContaining({ encoding: cropped.encoding }),
+    );
     expect(screen.queryByTestId('manual-crop')).not.toBeInTheDocument();
   });
 
@@ -146,6 +154,7 @@ describe('ModalImage: crop by hand', () => {
     cropToObject.mockRejectedValue(new NoObjectFoundError());
     renderModal({ offerRemoveBackground: true });
     photoLoads();
+    await openEdits();
     await userEvent.click(screen.getByTestId('crop-image'));
     await act(async () => {});
 
@@ -159,6 +168,7 @@ describe('ModalImage: crop by hand', () => {
     cropToObject.mockResolvedValue({ kind: 'already-framed' });
     renderModal({ offerRemoveBackground: true });
     photoLoads();
+    await openEdits();
     await userEvent.click(screen.getByTestId('crop-image'));
     await act(async () => {});
 

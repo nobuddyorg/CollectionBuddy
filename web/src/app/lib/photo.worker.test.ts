@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AdjustAnswer, Adjusted, AdjustRequest } from './adjustJob';
 import type { CutoutReply, CutoutRequest } from './backgroundRemovalJob';
 import type { CompressionRequest } from './drawPhoto';
 import type {
@@ -24,14 +25,16 @@ type Job =
   | CutoutRequest
   | RotationRequest
   | InspectionRequest
-  | FrameCropRequest;
+  | FrameCropRequest
+  | AdjustRequest;
 type Answer =
   | CompressionAnswer
   | SharpnessAnswer
   | CutoutReply
   | RotationAnswer
   | InspectionAnswer
-  | FrameCropAnswer;
+  | FrameCropAnswer
+  | AdjustAnswer;
 
 const handleRequest = vi.hoisted(() =>
   vi.fn<
@@ -60,6 +63,10 @@ const cropFrameOffscreen = vi.hoisted(() =>
   vi.fn<(request: FrameCropRequest) => Promise<FrameCrop>>(),
 );
 vi.mock('./frameCropJob', () => ({ cropFrameOffscreen }));
+const adjustOffscreen = vi.hoisted(() =>
+  vi.fn<(request: AdjustRequest) => Promise<Adjusted>>(),
+);
+vi.mock('./adjustJob', () => ({ adjustOffscreen }));
 
 /** The worker's global scope: the page's messages arrive at `onmessage`, and its answers are recorded. */
 const scope = {
@@ -100,6 +107,8 @@ beforeEach(async () => {
   measureOffscreen.mockReset();
   rotation.rotateOffscreen.mockReset();
   rotation.inspectOffscreen.mockReset();
+  cropFrameOffscreen.mockReset();
+  adjustOffscreen.mockReset();
   vi.stubGlobal('self', scope);
   vi.resetModules();
   await import('./photo.worker');
@@ -228,6 +237,35 @@ describe('the photo worker', () => {
         kind: 'crop-frame',
         file: new Blob(['photo']),
         box: { x: 0, y: 0, width: 1, height: 1 },
+      },
+      [{ error: 'Error: No canvas' }],
+    );
+  });
+
+  it('answers an adjustment with the adjusted photo and whether it is a cut-out', async () => {
+    const adjust: AdjustRequest = {
+      kind: 'adjust',
+      file: new Blob(['photo']),
+      adjustment: { brightness: 120, contrast: 90, saturation: 100 },
+    };
+    const adjusted = { blob: new Blob(['png']), transparent: true };
+    adjustOffscreen.mockResolvedValue(adjusted);
+
+    await send(adjust, [adjusted]);
+
+    expect(adjustOffscreen).toHaveBeenCalledExactlyOnceWith(adjust);
+    expect(cropFrameOffscreen).not.toHaveBeenCalled();
+    expect(handleRequest).not.toHaveBeenCalled();
+  });
+
+  it('answers an adjustment that failed with its reason', async () => {
+    adjustOffscreen.mockRejectedValue(new Error('No canvas'));
+
+    await send(
+      {
+        kind: 'adjust',
+        file: new Blob(['photo']),
+        adjustment: { brightness: 100, contrast: 100, saturation: 0 },
       },
       [{ error: 'Error: No canvas' }],
     );

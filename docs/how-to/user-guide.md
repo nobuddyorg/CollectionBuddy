@@ -143,10 +143,13 @@ fields a line break becomes a space.
   WebP (JPEG in Safari and on iOS) with a thumbnail before upload, so there is
   no size to worry about.
 - **View full size**: click a thumbnail. Escape or the backdrop closes it.
-- **Rotate**: from the full-size view ([below](#rotate-and-straighten-a-photo)).
-- **Crop to the item**: from the full-size view, with background removal on
-  ([below](#crop-a-photo-to-its-item)).
-- **Crop by hand**: from the full-size view ([below](#crop-a-photo-by-hand)).
+- **Edit photo**: in the full-size view, the pencil opens the edits under it:
+  **Remove background** and **Crop to the item** with background removal on
+  ([below](#remove-the-background), [below](#crop-a-photo-to-its-item)),
+  **Crop by hand** ([below](#crop-a-photo-by-hand)), **Rotate**
+  ([below](#rotate-and-straighten-a-photo)) and **Adjust**
+  ([below](#adjust-brightness-contrast-and-saturation)), one after another
+  and saved once ([below](#edit-a-photo)).
 - **Delete**: from the full-size view or the per-photo control, confirm.
 
 An item can have any number of photos, in the order you added them. The
@@ -155,6 +158,25 @@ full size and choose the star, **Make cover**: it moves to the front, in the
 card, the full-size view and an export. Deleting the cover makes the oldest
 photo the cover again. Anyone who can edit the collection can choose the
 cover; someone it is only shared with to view cannot.
+
+### Edit a photo
+
+Open a photo full size and choose the pencil, **Edit photo**. The photo is
+read once, and the edits open under the pencil, with **Undo**, **Cancel** and
+**Save** below the photo. Each edit shows its result in the photo's place; its
+own **Apply** keeps it and the next edit starts from there, its **Cancel** or
+Escape drops it. **Undo** takes back the last edit kept, up to ten of them.
+Nothing is stored until **Save**: it stores every edit together as one new
+photo in the original's place, so the cover and the order of the photos stay
+as they were, and the photo loses quality to one compression however many
+edits it took. A photo without its background stays see-through through every
+later edit.
+
+While you edit, the photo stays on screen: paging, **Delete** and **Make
+cover** wait. **Cancel**, Escape, the pencil again or closing the full-size
+view leave the edits; with edits kept, they ask first whether to discard them.
+Anyone who can edit the collection can edit its photos; someone it is only
+shared with to view gets no pencil.
 
 ### Remove the background
 
@@ -176,57 +198,56 @@ your browser has it. Removing a background takes about 20
 seconds on a desktop computer, longer on a phone. With the box unticked,
 uploads work exactly as before.
 
-A photo already added can lose its background too: open it full size and choose
-the scissors, **Remove background**. As with a crop or a rotation, it happens
-right there in the full-size view: the item without its background shows in the
-photo's place, and **Save** keeps it there, so the cover and the order of the
-photos stay as they were; **Cancel** or Escape changes nothing. A photo
+A photo already added can lose its background too: open it full size and
+choose the pencil, **Edit photo**, then the scissors, **Remove background**.
+As with a crop or a rotation, it happens right there in the full-size view:
+the item without its background shows in the photo's place, and **Apply**
+keeps it in the [edit](#edit-a-photo); **Cancel** or Escape drops it. A photo
 that already has its background removed keeps its outline exactly and only
 gains that clear space, in a moment and without the model, so an older cut-out
-cropped close to the item can be given room this way. Anyone
-who can edit the collection can do this; someone it is only shared with to view
-cannot.
+cropped close to the item can be given room this way. Anyone who can edit the
+collection can do this; someone it is only shared with to view cannot.
 
 ### Crop a photo to its item
 
 With **Remove backgrounds** ticked, a photo opened full size also offers
-**Crop to the item**. It finds the item the way background removal does, then
-crops the photo to it with a little room all round, in the 4:3 frame the
-card shows the first photo in, so the whole crop shows on the card. The
-background stays: only the table, floor or clutter beyond the frame goes.
+**Crop to the item** under **Edit photo**. It finds the item the way
+background removal does, then crops the photo to it with a little room all
+round, in the 4:3 frame the card shows the first photo in, so the whole crop
+shows on the card. The background stays: only the table, floor or clutter
+beyond the frame goes.
 
-The crop shows in the photo's place first. **Save** keeps it in the
-original's place, so the cover and the order of the photos stay as they were;
-**Cancel** or Escape changes nothing. A photo already cropped to its item, or
-one in which no item was found, says so and has nothing to save; where no
-item was found, **Crop by hand instead** lets you draw the frame yourself. A
-photo without its background is cropped to its own outline, without the model.
-Anyone who can edit the collection can crop its photos; someone it is only
-shared with to view cannot.
+The crop shows in the photo's place first. **Apply** keeps it in the
+[edit](#edit-a-photo); **Cancel** or Escape drops it. A photo already cropped
+to its item, or one in which no item was found, says so and has nothing to
+apply; where no item was found, **Crop by hand instead** lets you draw the
+frame yourself. A photo without its background is cropped to its own outline,
+without the model. Anyone who can edit the collection can crop its photos;
+someone it is only shared with to view cannot.
 
 ### Crop a photo by hand
 
-Open a photo full size and choose **Crop by hand**, the crop marks with
-handles. It needs no model, so it is there with or without **Remove
-backgrounds**. A frame appears over the photo, and what lies outside it is
-dimmed. Drag the frame to move it, or one of its corners to make it larger or
-smaller; on a phone, the corners are big enough to take with a finger. With
-the keyboard, Tab to the frame or a corner and move it with the arrow keys,
-holding Shift for larger steps.
+Open a photo full size and choose the pencil, **Edit photo**, then **Crop by
+hand**, the crop marks with handles. It needs no model, so it is there with or
+without **Remove backgrounds**. A frame appears over the photo, and what lies
+outside it is dimmed. Drag the frame to move it, or one of its corners to make
+it larger or smaller; on a phone, the corners are big enough to take with a
+finger. With the keyboard, Tab to the frame or a corner and move it with the
+arrow keys, holding Shift for larger steps.
 
 **Keep the card's 4:3**, ticked to begin with, holds the frame at the shape
 the card shows the first photo in, so the whole crop shows on the card. Untick
-it to crop to any shape. **Save** keeps the crop in the original's place, so
-the cover and the order of the photos stay as they were; **Cancel** or Escape
-changes nothing. A photo without its background stays see-through where the
-frame takes in its transparency. As with every other crop, anyone who can edit
-the collection can do this; someone it is only shared with to view cannot.
+it to crop to any shape. **Apply** keeps the crop in the
+[edit](#edit-a-photo); **Cancel** or Escape drops it. A photo without its
+background stays see-through where the frame takes in its transparency. As
+with every other crop, anyone who can edit the collection can do this; someone
+it is only shared with to view cannot.
 
 ### Rotate and straighten a photo
 
 A photo taken from above, lying on a table, is often stored sideways: held
-flat, the phone cannot tell which way is up. Open it full size and choose
-**Rotate**:
+flat, the phone cannot tell which way is up. Open it full size and choose the
+pencil, **Edit photo**, then **Rotate**:
 
 - **Rotate left** and **Rotate right** turn it a quarter at a time.
 - The **Angle** slider turns it by up to 45° either way, in tenths of a degree,
@@ -236,13 +257,24 @@ flat, the phone cannot tell which way is up. Open it full size and choose
   smallest turn that squares the item. A round coin or an irregular figure
   gets no suggestion, and neither does an item already square.
 
-What you see is a preview. **Save** stores the turned photo in the original's
-place, so the cover and the order of the photos stay as they were; **Cancel**
-or Escape changes nothing. A photo turned by an angle is cropped to the
-largest upright rectangle inside it, as phone galleries do; one without its
-background is kept whole instead, the new corners see-through like the rest
-of its background. Anyone who can edit the collection can rotate its photos;
-someone it is only shared with to view cannot.
+What you see is a preview. **Apply** turns the photo in the
+[edit](#edit-a-photo); **Cancel** or Escape drops the turn. A photo turned by
+an angle is cropped to the largest upright rectangle inside it, as phone
+galleries do; one without its background is kept whole instead, the new
+corners see-through like the rest of its background. Anyone who can edit the
+collection can rotate its photos; someone it is only shared with to view
+cannot.
+
+### Adjust brightness, contrast and saturation
+
+Open a photo full size and choose the pencil, **Edit photo**, then **Adjust**.
+Three sliders, **Brightness**, **Contrast** and **Saturation**, start at 100%
+and change the photo on screen as you move them; Saturation at 0% makes it
+black and white. **Reset** puts all three back. **Apply** keeps the adjustment
+in the [edit](#edit-a-photo); **Cancel** or Escape drops it, and with every
+slider at 100% there is nothing to apply. A photo without its background stays
+see-through. Anyone who can edit the collection can adjust its photos; someone
+it is only shared with to view cannot.
 
 A photo that looks blurry is shown before it uploads, with **Keep anyway** and
 **Skip this photo**. With **Remove backgrounds** ticked, the warning and **Skip

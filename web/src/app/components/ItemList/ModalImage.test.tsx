@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import {
   appRoot,
   mountAppRoot,
@@ -11,6 +11,7 @@ import {
 } from '../CenteredModal/appRoot.test-support';
 import { useEscapeToClose } from '../CenteredModal/useEscapeToClose';
 import { ModalImage } from './ModalImage';
+import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
 
 const photo = (name: string): ImageEntry => ({
@@ -32,17 +33,17 @@ function renderModal(
     ...overrides,
   };
   const { rerender } = render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return {
     ...props,
     rerender: (next: Partial<Parameters<typeof ModalImage>[0]>) =>
       rerender(
-        <ToastWrapper>
+        <ToastConfirmWrapper>
           <ModalImage {...{ ...props, ...next }} />
-        </ToastWrapper>,
+        </ToastConfirmWrapper>,
       ),
   };
 }
@@ -156,8 +157,9 @@ describe('ModalImage', () => {
   });
 
   describe('removing the background of the current photograph', () => {
-    it('is not offered unless this browser opted in', () => {
+    it('is not offered unless this browser opted in', async () => {
       renderModal();
+      await openEdits();
       expect(
         screen.queryByRole('button', { name: 'Remove background' }),
       ).toBeNull();
@@ -165,6 +167,7 @@ describe('ModalImage', () => {
 
     it('is not offered to a viewer of a shared collection', () => {
       renderModal({ offerRemoveBackground: true, readOnly: true });
+      expect(screen.queryByRole('button', { name: 'Edit photo' })).toBeNull();
       expect(
         screen.queryByRole('button', { name: 'Remove background' }),
       ).toBeNull();
@@ -172,9 +175,7 @@ describe('ModalImage', () => {
 
     it('waits while the entry is busy', () => {
       renderModal({ offerRemoveBackground: true, busy: true });
-      expect(
-        screen.getByRole('button', { name: 'Remove background' }),
-      ).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Edit photo' })).toBeDisabled();
     });
   });
 

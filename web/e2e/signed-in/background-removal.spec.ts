@@ -401,7 +401,7 @@ test.describe('background removal', () => {
         'cropped to its item already',
         { timeout: ARRIVES },
       );
-      await expect(app.viewer.locators.edit.save).toBeDisabled();
+      await expect(app.viewer.locators.edit.apply).toBeDisabled();
       await app.viewer.do.cancelEdit();
       await expect(app.viewer.locators.edit.controls).toHaveCount(0);
     } finally {
