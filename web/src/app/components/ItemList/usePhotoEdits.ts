@@ -120,10 +120,11 @@ export function shownPhotoOf(
   image: ImageEntry,
   state: SessionState,
 ): ShownPhoto {
-  if (state.kind !== 'open')
+  const photo = state.kind === 'open' ? currentPhoto(state.session) : null;
+  // The stored photo is key 0: an unchanged session shows it by its signed URL.
+  if (photo === null || photo.key === 0) {
     return { key: image.pathFull, url: image.urlFull ?? '' };
-  const photo = currentPhoto(state.session);
-  if (photo.key === 0) return { key: image.pathFull, url: image.urlFull ?? '' };
+  }
   return { key: `${image.pathFull}#${photo.key}`, blob: photo.blob };
 }
 
