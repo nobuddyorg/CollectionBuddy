@@ -3,11 +3,10 @@ import { readFile } from 'node:fs/promises';
 
 import { calculateMutationTestMetrics } from 'mutation-testing-metrics';
 
+import { BREAK_THRESHOLD } from '../stryker.config.mjs';
 import { publishSummary } from './step-summary.mjs';
 
 const REPORT_PATH = 'reports/mutation/mutation.json';
-// Must match stryker.config.mjs's thresholds.break.
-const BREAK_THRESHOLD = 99;
 
 function formatScore(score) {
   return Number.isFinite(score) ? `${score.toFixed(2)}%` : 'n/a';
