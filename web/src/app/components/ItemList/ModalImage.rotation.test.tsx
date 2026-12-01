@@ -10,6 +10,7 @@ import {
 } from '../CenteredModal/appRoot.test-support';
 import { ToastWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
+import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
 
 const downloadImageObject = vi.hoisted(() => vi.fn());
@@ -74,6 +75,7 @@ function loadPhoto() {
 }
 
 async function startRotating() {
+  await openEdits();
   await userEvent.click(screen.getByTestId('rotate-image'));
   // The stored photo's reading settles.
   await act(async () => {});
@@ -94,19 +96,21 @@ beforeEach(() => {
 afterEach(removeAppRoot);
 
 describe('rotating the shown photo', () => {
-  it('is offered to an editor with an accessible name', () => {
+  it('is offered to an editor under Edit, with an accessible name', async () => {
     renderModal();
+    await openEdits();
     expect(screen.getByRole('button', { name: 'Rotate' })).toBeEnabled();
   });
 
   it('is not offered to a viewer of a shared collection', () => {
     renderModal({ readOnly: true });
+    expect(screen.queryByTestId('edit-photo')).not.toBeInTheDocument();
     expect(screen.queryByTestId('rotate-image')).not.toBeInTheDocument();
   });
 
   it('waits while the entry is busy', () => {
     renderModal({ busy: true });
-    expect(screen.getByTestId('rotate-image')).toBeDisabled();
+    expect(screen.getByTestId('edit-photo')).toBeDisabled();
   });
 
   it('opens its tools in place of Previous and Next, and holds the other tools meanwhile', async () => {
@@ -119,8 +123,8 @@ describe('rotating the shown photo', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('previous-image')).not.toBeInTheDocument();
     expect(screen.getByTestId('delete-image')).toBeDisabled();
-    expect(screen.getByTestId('remove-background-image')).toBeDisabled();
-    expect(screen.getByTestId('rotate-image')).toBeDisabled();
+    expect(screen.getByTestId('edit-photo')).toBeDisabled();
+    expect(screen.queryByTestId('edit-tools')).not.toBeInTheDocument();
     expect(downloadImageObject).toHaveBeenCalledWith('a.webp');
   });
 
@@ -149,6 +153,7 @@ describe('rotating the shown photo', () => {
   it('says it is still reading the photo, and cannot save before it has', async () => {
     inspectForRotation.mockReturnValue(new Promise(() => {}));
     renderModal();
+    await openEdits();
     await userEvent.click(screen.getByTestId('rotate-image'));
     await userEvent.click(screen.getByTestId('rotate-right'));
 
@@ -410,7 +415,7 @@ describe('rotating the shown photo', () => {
     view.rerender({ images: [photo('b')] });
 
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
-    expect(screen.getByTestId('rotate-image')).toBeEnabled();
+    expect(screen.getByTestId('edit-photo')).toBeEnabled();
   });
 
   it('closes its tools and says so when the photo cannot be read', async () => {

@@ -122,4 +122,7 @@ export const MUTATE_TARGETS = [
   'src/app/components/ItemList/useStoredEdit.ts',
   'src/app/data/cover.ts',
   'src/app/components/ItemList/useMakeCover.ts',
+  'src/app/lib/photoAdjustment.ts',
+  'src/app/lib/adjustJob.ts',
+  'src/app/components/ItemList/useAdjustDraft.ts',
 ];

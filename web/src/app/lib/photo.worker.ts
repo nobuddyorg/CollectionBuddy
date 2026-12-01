@@ -1,4 +1,9 @@
 import {
+  adjustOffscreen,
+  type AdjustAnswer,
+  type AdjustRequest,
+} from './adjustJob';
+import {
   handleRequest,
   type CutoutReply,
   type CutoutRequest,
@@ -38,6 +43,7 @@ const scope = self as unknown as {
           | RotationRequest
           | InspectionRequest
           | FrameCropRequest
+          | AdjustRequest
         >,
       ) => void)
     | null;
@@ -48,7 +54,8 @@ const scope = self as unknown as {
       | CutoutReply
       | RotationAnswer
       | InspectionAnswer
-      | FrameCropAnswer,
+      | FrameCropAnswer
+      | AdjustAnswer,
   ) => void;
 };
 
@@ -62,6 +69,13 @@ scope.onmessage = ({ data: job }) => {
   if (job.kind === 'crop-frame') {
     cropFrameOffscreen(job).then(
       (cropped) => scope.postMessage(cropped),
+      failed,
+    );
+    return;
+  }
+  if (job.kind === 'adjust') {
+    adjustOffscreen(job).then(
+      (adjusted) => scope.postMessage(adjusted),
       failed,
     );
     return;

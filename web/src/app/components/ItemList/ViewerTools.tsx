@@ -1,5 +1,7 @@
 'use client';
 
+import { useId, type Ref } from 'react';
+
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
 import type { ImageEntry } from './types';
@@ -12,9 +14,10 @@ export type ToolActions = {
   makeCover: (image: ImageEntry) => void;
   cropToItem: (image: ImageEntry) => void;
   cropByHand: (image: ImageEntry) => void;
+  adjust: (image: ImageEntry) => void;
 };
 
-/** An editor's tools for the shown photo, top left: delete, the edits, and making it the cover. */
+/** An editor's tools for the shown photo, top left: delete, Edit with the edits behind it, and making it the cover. */
 export function ViewerTools({
   image,
   actions,
@@ -22,6 +25,8 @@ export function ViewerTools({
   isCover,
   disabled,
   photoShown,
+  edits,
+  toggleRef,
 }: {
   image: ImageEntry;
   actions: ToolActions;
@@ -32,9 +37,36 @@ export function ViewerTools({
   disabled: boolean;
   /** A hand-drawn crop is drawn over the photo, so it waits until the photo has loaded. */
   photoShown: boolean;
+  /** Whether the edits show under Edit, and Edit's own click. */
+  edits: { expanded: boolean; toggle: () => void };
+  /** Edit itself, where focus goes back when the edits close by key. */
+  toggleRef: Ref<HTMLButtonElement>;
 }) {
   const { t } = useI18n();
+  const groupId = useId();
   const tool = ({
+    testId,
+    label,
+    icon,
+    run,
+  }: {
+    testId: string;
+    label: string;
+    icon: IconType;
+    run: (image: ImageEntry) => void;
+  }) => (
+    <button
+      data-testid={testId}
+      onClick={() => run(image)}
+      disabled={disabled}
+      className={TOOL_CLASSES}
+      title={label}
+      aria-label={label}
+    >
+      <Icon icon={icon} className="w-5 h-5" />
+    </button>
+  );
+  const edit = ({
     testId,
     label,
     icon,
@@ -52,11 +84,10 @@ export function ViewerTools({
       data-testid={testId}
       onClick={() => run(image)}
       disabled={disabled || waiting}
-      className={TOOL_CLASSES}
-      title={label}
-      aria-label={label}
+      className={EDIT_CLASSES}
     >
-      <Icon icon={icon} className="w-5 h-5" />
+      <Icon icon={icon} className="w-5 h-5 shrink-0" />
+      {label}
     </button>
   );
 
@@ -69,19 +100,64 @@ export function ViewerTools({
         icon: IconType.Trash,
         run: actions.delete,
       })}
-      {offerRemoveBackground &&
-        tool({
-          testId: 'remove-background-image',
-          label: t('item_list.remove_background'),
-          icon: IconType.Scissors,
-          run: actions.removeBackground,
-        })}
-      {tool({
-        testId: 'rotate-image',
-        label: t('item_list.rotate'),
-        icon: IconType.RotateRight,
-        run: actions.rotate,
-      })}
+      <div className="relative">
+        <button
+          ref={toggleRef}
+          data-testid="edit-photo"
+          onClick={edits.toggle}
+          disabled={disabled}
+          aria-expanded={edits.expanded}
+          aria-controls={edits.expanded ? groupId : undefined}
+          className={`${TOOL_CLASSES} ${edits.expanded ? 'bg-muted' : ''}`}
+          title={t('item_list.edit_photo')}
+          aria-label={t('item_list.edit_photo')}
+        >
+          <Icon icon={IconType.Edit} className="w-5 h-5" />
+        </button>
+        {edits.expanded && (
+          <div
+            id={groupId}
+            role="group"
+            data-testid="edit-tools"
+            aria-label={t('item_list.edit_tools_label')}
+            className="absolute left-0 top-full mt-1 flex w-max max-w-[calc(100vw-4.5rem)] flex-col rounded-sm bg-card/95 p-1 shadow-lg ring-1 ring-control-border/60"
+          >
+            {offerRemoveBackground &&
+              edit({
+                testId: 'remove-background-image',
+                label: t('item_list.remove_background'),
+                icon: IconType.Scissors,
+                run: actions.removeBackground,
+              })}
+            {offerRemoveBackground &&
+              edit({
+                testId: 'crop-image',
+                label: t('item_list.crop'),
+                icon: IconType.Crop,
+                run: actions.cropToItem,
+              })}
+            {edit({
+              testId: 'crop-by-hand',
+              label: t('item_list.crop_by_hand'),
+              icon: IconType.CropFrame,
+              run: actions.cropByHand,
+              waiting: !photoShown,
+            })}
+            {edit({
+              testId: 'rotate-image',
+              label: t('item_list.rotate'),
+              icon: IconType.RotateRight,
+              run: actions.rotate,
+            })}
+            {edit({
+              testId: 'adjust-image',
+              label: t('item_list.adjust'),
+              icon: IconType.Sliders,
+              run: actions.adjust,
+            })}
+          </div>
+        )}
+      </div>
       {!isCover &&
         tool({
           testId: 'make-cover',
@@ -89,23 +165,12 @@ export function ViewerTools({
           icon: IconType.Star,
           run: actions.makeCover,
         })}
-      {offerRemoveBackground &&
-        tool({
-          testId: 'crop-image',
-          label: t('item_list.crop'),
-          icon: IconType.Crop,
-          run: actions.cropToItem,
-        })}
-      {tool({
-        testId: 'crop-by-hand',
-        label: t('item_list.crop_by_hand'),
-        icon: IconType.CropFrame,
-        run: actions.cropByHand,
-        waiting: !photoShown,
-      })}
     </div>
   );
 }
 
 const TOOL_CLASSES =
   'w-11 h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted disabled:opacity-60 transition-colors';
+
+const EDIT_CLASSES =
+  'min-h-11 flex items-center gap-3 rounded-sm px-3 text-left text-sm text-foreground hover:bg-muted disabled:opacity-60 transition-colors';

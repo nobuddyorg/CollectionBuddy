@@ -143,10 +143,13 @@ fields a line break becomes a space.
   WebP (JPEG in Safari and on iOS) with a thumbnail before upload, so there is
   no size to worry about.
 - **View full size**: click a thumbnail. Escape or the backdrop closes it.
-- **Rotate**: from the full-size view ([below](#rotate-and-straighten-a-photo)).
-- **Crop to the item**: from the full-size view, with background removal on
-  ([below](#crop-a-photo-to-its-item)).
-- **Crop by hand**: from the full-size view ([below](#crop-a-photo-by-hand)).
+- **Edit photo**: in the full-size view, the pencil opens the edits under it:
+  **Remove background** and **Crop to the item** with background removal on
+  ([below](#remove-the-background), [below](#crop-a-photo-to-its-item)),
+  **Crop by hand** ([below](#crop-a-photo-by-hand)), **Rotate**
+  ([below](#rotate-and-straighten-a-photo)) and **Adjust**
+  ([below](#adjust-brightness-contrast-and-saturation)). Starting one, or
+  Escape, closes them again.
 - **Delete**: from the full-size view or the per-photo control, confirm.
 
 An item can have any number of photos, in the order you added them. The
@@ -176,24 +179,25 @@ your browser has it. Removing a background takes about 20
 seconds on a desktop computer, longer on a phone. With the box unticked,
 uploads work exactly as before.
 
-A photo already added can lose its background too: open it full size and choose
-the scissors, **Remove background**. As with a crop or a rotation, it happens
-right there in the full-size view: the item without its background shows in the
-photo's place, and **Save** keeps it there, so the cover and the order of the
-photos stay as they were; **Cancel** or Escape changes nothing. A photo
-that already has its background removed keeps its outline exactly and only
-gains that clear space, in a moment and without the model, so an older cut-out
-cropped close to the item can be given room this way. Anyone
-who can edit the collection can do this; someone it is only shared with to view
-cannot.
+A photo already added can lose its background too: open it full size and
+choose the pencil, **Edit photo**, then the scissors, **Remove background**.
+As with a crop or a rotation, it happens right there in the full-size view:
+the item without its background shows in the photo's place, and **Save** keeps
+it there, so the cover and the order of the photos stay as they were;
+**Cancel** or Escape changes nothing. A photo that already has its background
+removed keeps its outline exactly and only gains that clear space, in a moment
+and without the model, so an older cut-out cropped close to the item can be
+given room this way. Anyone who can edit the collection can do this; someone
+it is only shared with to view cannot.
 
 ### Crop a photo to its item
 
 With **Remove backgrounds** ticked, a photo opened full size also offers
-**Crop to the item**. It finds the item the way background removal does, then
-crops the photo to it with a little room all round, in the 4:3 frame the
-card shows the first photo in, so the whole crop shows on the card. The
-background stays: only the table, floor or clutter beyond the frame goes.
+**Crop to the item** under **Edit photo**. It finds the item the way
+background removal does, then crops the photo to it with a little room all
+round, in the 4:3 frame the card shows the first photo in, so the whole crop
+shows on the card. The background stays: only the table, floor or clutter
+beyond the frame goes.
 
 The crop shows in the photo's place first. **Save** keeps it in the
 original's place, so the cover and the order of the photos stay as they were;
@@ -206,13 +210,13 @@ shared with to view cannot.
 
 ### Crop a photo by hand
 
-Open a photo full size and choose **Crop by hand**, the crop marks with
-handles. It needs no model, so it is there with or without **Remove
-backgrounds**. A frame appears over the photo, and what lies outside it is
-dimmed. Drag the frame to move it, or one of its corners to make it larger or
-smaller; on a phone, the corners are big enough to take with a finger. With
-the keyboard, Tab to the frame or a corner and move it with the arrow keys,
-holding Shift for larger steps.
+Open a photo full size and choose the pencil, **Edit photo**, then **Crop by
+hand**, the crop marks with handles. It needs no model, so it is there with or
+without **Remove backgrounds**. A frame appears over the photo, and what lies
+outside it is dimmed. Drag the frame to move it, or one of its corners to make
+it larger or smaller; on a phone, the corners are big enough to take with a
+finger. With the keyboard, Tab to the frame or a corner and move it with the
+arrow keys, holding Shift for larger steps.
 
 **Keep the card's 4:3**, ticked to begin with, holds the frame at the shape
 the card shows the first photo in, so the whole crop shows on the card. Untick
@@ -225,8 +229,8 @@ the collection can do this; someone it is only shared with to view cannot.
 ### Rotate and straighten a photo
 
 A photo taken from above, lying on a table, is often stored sideways: held
-flat, the phone cannot tell which way is up. Open it full size and choose
-**Rotate**:
+flat, the phone cannot tell which way is up. Open it full size and choose the
+pencil, **Edit photo**, then **Rotate**:
 
 - **Rotate left** and **Rotate right** turn it a quarter at a time.
 - The **Angle** slider turns it by up to 45° either way, in tenths of a degree,
@@ -243,6 +247,18 @@ largest upright rectangle inside it, as phone galleries do; one without its
 background is kept whole instead, the new corners see-through like the rest
 of its background. Anyone who can edit the collection can rotate its photos;
 someone it is only shared with to view cannot.
+
+### Adjust brightness, contrast and saturation
+
+Open a photo full size and choose the pencil, **Edit photo**, then **Adjust**.
+Three sliders, **Brightness**, **Contrast** and **Saturation**, start at 100%
+and change the photo on screen as you move them; Saturation at 0% makes it
+black and white. **Reset** puts all three back. **Save** stores the adjusted
+photo in the original's place, so the cover and the order of the photos stay
+as they were; **Cancel** or Escape changes nothing, and with every slider at
+100% there is nothing to save. A photo without its background stays
+see-through. Anyone who can edit the collection can adjust its photos; someone
+it is only shared with to view cannot.
 
 A photo that looks blurry is shown before it uploads, with **Keep anyway** and
 **Skip this photo**. With **Remove backgrounds** ticked, the warning and **Skip
