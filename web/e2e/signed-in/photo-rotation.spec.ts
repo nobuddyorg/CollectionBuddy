@@ -3,8 +3,7 @@ import { type Locator } from '@playwright/test';
 import { expect, test } from './test';
 
 import { expectNoSeriousA11yViolations } from '../axe';
-import { removeEntriesTitled } from './cleanup';
-import { SEED } from './fixtures';
+import { removeCategoryNamed, removeEntriesTitled } from './cleanup';
 import {
   itemPhoto,
   PHOTO,
@@ -58,8 +57,17 @@ async function photographed(app: PageTree, title: string, photos: string[]) {
 }
 
 test.describe('rotating a stored photo', () => {
+  // A collection of its own: a save replaces the photo's objects, which another spec's page on a shared one may still be signing.
+  let collection = '';
+
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.viewerCategory);
+    collection = uniqueName('E2E Drehung');
+    await on(page).categories.do.load();
+    await on(page).categories.do.create(collection);
+  });
+
+  test.afterEach(async () => {
+    await removeCategoryNamed(collection);
   });
 
   test('a quarter turn swaps its sides, replaces it in place and keeps it the cover', async ({
