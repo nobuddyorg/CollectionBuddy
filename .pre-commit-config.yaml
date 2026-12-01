@@ -36,7 +36,7 @@ repos:
       - id: gitleaks
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: 06a39750ec31860bb44f2acf67182c40016cd1e7 # frozen: v1.32.0
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8 # frozen: v1.33.1
     hooks:
       - id: zizmor
 
@@ -62,13 +62,13 @@ repos:
 
   # Lock and rewrite hazards sqlfluff cannot see; rules in .squawk.toml.
   - repo: https://github.com/sbdchd/squawk
-    rev: 7c92864f5f8906c1b7e280bd2ba69a575201e190 # frozen: v2.73.0
+    rev: 2fbd2d4118c6e4d8eb6d6eced9097a9e7f4522eb # frozen: v2.74.0
     hooks:
       - id: squawk
         files: ^supabase/migrations/.*\.sql$
         # 0001-0009 predate the lock/statement timeout rules; 0030 and 0036 predate ban-drop-function/-constraint; applied history, never edited to satisfy them.
         exclude: ^supabase/migrations/(000[1-9]|0030|0036)_
-        additional_dependencies: ["squawk-cli@2.73.0"]
+        additional_dependencies: ["squawk-cli@2.74.0"]
 
   # The same commands CI runs, from web/ where their config lives.
   - repo: local
