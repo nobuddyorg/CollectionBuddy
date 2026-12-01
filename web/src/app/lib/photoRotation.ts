@@ -1,5 +1,6 @@
 import type { PhotoUpload } from '../data/photoType';
 import { ownTransparency } from './cutoutImage';
+import { onMainThread, pngOf } from './mainThreadCanvas';
 import {
   askPhotoWorker,
   decodeUpright,
@@ -9,7 +10,6 @@ import {
   drawRotated,
   inspectPixels,
   pixelsOf,
-  type ContextOfSize,
   type InspectionAnswer,
   type PhotoInspection,
   type Rotated,
@@ -17,11 +17,6 @@ import {
 } from './rotationJob';
 
 export type { PhotoInspection };
-
-const onMainThread: ContextOfSize<CanvasRenderingContext2D> = (size) =>
-  Object.assign(document.createElement('canvas'), size).getContext('2d', {
-    willReadFrequently: true,
-  });
 
 async function inspectInWorker(file: Blob): Promise<PhotoInspection> {
   const answer = await askPhotoWorker<InspectionAnswer>(
@@ -62,15 +57,7 @@ async function rotateOnMainThread(
     transparent,
     contextOfSize: onMainThread,
   });
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (encoded) =>
-        encoded
-          ? resolve(encoded)
-          : reject(new Error('The canvas encoded nothing')),
-      'image/png',
-    );
-  });
+  const blob = await pngOf(canvas);
   return { blob, transparent };
 }
 

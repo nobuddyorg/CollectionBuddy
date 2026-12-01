@@ -20,10 +20,11 @@ const FRAME = { x: 100, y: 60, width: 400, height: 300 };
 const crop = (overrides: Partial<Framing> = {}): Framing => ({
   kind: 'framing',
   image,
+  source: new Blob(['session']),
   size: { width: 1000, height: 600 },
   frame: FRAME,
   locked: true,
-  saving: false,
+  applying: false,
   ...overrides,
 });
 
@@ -32,7 +33,7 @@ function renderView(framing = crop()) {
   render(
     <I18nProvider>
       <ManualCropView
-        image={image}
+        photo={{ key: image.pathFull, url: image.urlFull! }}
         alt="The photo"
         crop={framing}
         actions={actions}
@@ -162,7 +163,7 @@ describe('ManualCropControls', () => {
     const actions = {
       toggleLock: vi.fn(),
       cancel: vi.fn(),
-      save: vi.fn(async () => {}),
+      apply: vi.fn(async () => {}),
     };
     render(
       <I18nProvider>
@@ -172,36 +173,36 @@ describe('ManualCropControls', () => {
     return actions;
   }
 
-  it('saves, cancels and toggles the card’s 4:3', async () => {
+  it('applies, cancels and toggles the card’s 4:3', async () => {
     const actions = renderControls();
 
     expect(screen.getByTestId('manual-crop-lock')).toBeChecked();
     await userEvent.click(screen.getByTestId('manual-crop-lock'));
-    await userEvent.click(screen.getByTestId('manual-crop-save'));
+    await userEvent.click(screen.getByTestId('manual-crop-apply'));
     await userEvent.click(screen.getByTestId('manual-crop-cancel'));
 
     expect(actions.toggleLock).toHaveBeenCalledOnce();
-    expect(actions.save).toHaveBeenCalledOnce();
+    expect(actions.apply).toHaveBeenCalledOnce();
     expect(actions.cancel).toHaveBeenCalledOnce();
   });
 
-  it('has nothing to save while the frame keeps the whole photo', () => {
+  it('has nothing to apply while the frame keeps the whole photo', () => {
     renderControls(crop({ frame: { x: 0, y: 0, width: 1000, height: 600 } }));
 
-    expect(screen.getByTestId('manual-crop-save')).toBeDisabled();
+    expect(screen.getByTestId('manual-crop-apply')).toBeDisabled();
   });
 
-  it('waits for another change to the photos before saving', () => {
+  it('waits for another change to the photos before applying', () => {
     renderControls(crop(), true);
 
-    expect(screen.getByTestId('manual-crop-save')).toBeDisabled();
+    expect(screen.getByTestId('manual-crop-apply')).toBeDisabled();
   });
 
-  it('holds everything but the spinner while saving', () => {
-    renderControls(crop({ saving: true }));
+  it('holds everything but the spinner while applying', () => {
+    renderControls(crop({ applying: true }));
 
-    expect(screen.getByTestId('manual-crop-save')).toBeDisabled();
-    expect(screen.getByTestId('manual-crop-save')).toHaveAttribute(
+    expect(screen.getByTestId('manual-crop-apply')).toBeDisabled();
+    expect(screen.getByTestId('manual-crop-apply')).toHaveAttribute(
       'aria-busy',
       'true',
     );

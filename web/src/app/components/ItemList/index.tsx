@@ -15,7 +15,6 @@ import { useItemImages } from './useItemImages';
 import { pageImageRowsFor } from './imageEntries';
 import { useItemMutations } from './useItemMutations';
 import { useMakeCover } from './useMakeCover';
-import { useRotateStoredPhoto } from './useRotateStoredPhoto';
 import { searchStatusFor } from './searchStatus';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useSyncedRef } from '../../lib/useSyncedRef';
@@ -105,8 +104,6 @@ export default function ItemList({
   const makeCover = useMakeCover({ updateItemImages, refreshAllImages });
   const backgroundRemoval = useBackgroundRemovalUpload(uploadImage);
   const { enabled: removesBackgrounds } = useBackgroundRemovalPreference();
-  const rotateStored = useRotateStoredPhoto(replaceImage);
-
   // Read through a ref so a reload that keeps the same items re-signs nothing.
   const pageImagesRef = useSyncedRef(pageImages);
   const itemIdsKey = items.map((item) => item.id).join(',');
@@ -247,9 +244,6 @@ export default function ItemList({
         onClose={() => setModalState(null)}
         onDelete={(image) => void deleteImage(modalState!.itemId, image)}
         offerRemoveBackground={removesBackgrounds}
-        onRotate={(image, edit) =>
-          rotateStored(modalState!.itemId, image, edit)
-        }
         onEdit={(image, photo) =>
           replaceImage(modalState!.itemId, image, photo)
         }

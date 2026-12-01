@@ -1,3 +1,4 @@
+import type { AdjustRequest } from './adjustJob';
 import type { CompressionRequest } from './drawPhoto';
 import type { FrameCropRequest } from './frameCropJob';
 import type { InspectionRequest, RotationRequest } from './rotationJob';
@@ -13,7 +14,8 @@ export function askPhotoWorker<Answer>(
     | SharpnessRequest
     | RotationRequest
     | InspectionRequest
-    | FrameCropRequest,
+    | FrameCropRequest
+    | AdjustRequest,
   failure: string,
 ): Promise<Answer> {
   // Turbopack passes a worker's chunks in its URL fragment, which Chrome reuses across workers of one bootstrap, so every photo job shares one entry.

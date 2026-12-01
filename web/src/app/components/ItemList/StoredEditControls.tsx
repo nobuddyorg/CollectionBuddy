@@ -24,14 +24,13 @@ function statusText(edit: Open, t: Translate): string {
       : t('item_list.cutout_no_object');
   }
   const { stage } = edit;
-  if (stage.kind === 'reading') return t('item_list.photo_reading');
   if (stage.kind === 'downloading') {
     return t('background_removal.preload_progress', { percent: stage.percent });
   }
   return crop ? t('item_list.crop_finding') : t('background_removal.working');
 }
 
-/** A crop's or cut-out's panel under the photo: where it has got to, then Cancel and Save. */
+/** A crop's or cut-out's panel under the photo: where it has got to, then Cancel and Apply. */
 export function StoredEditControls({
   edit,
   actions,
@@ -39,14 +38,13 @@ export function StoredEditControls({
   cropByHand,
 }: {
   edit: Open;
-  actions: Pick<StoredEditApi, 'cancel' | 'save'>;
+  actions: Pick<StoredEditApi, 'cancel' | 'apply'>;
   /** Another change to this entry's photos is still on its way. */
   busy: boolean;
   /** Where the model found no item, a frame drawn by hand instead; `ready` once the photo it is drawn over has loaded. */
   cropByHand: { start: () => void; ready: boolean };
 }) {
   const { t } = useI18n();
-  const saving = edit.kind === 'ready' && edit.saving;
   const foundNothing =
     edit.kind === 'unchanged' &&
     edit.tool === 'crop' &&
@@ -87,24 +85,21 @@ export function StoredEditControls({
           type="button"
           data-testid="edit-cancel"
           onClick={actions.cancel}
-          disabled={saving}
           className={buttonClasses('w-full disabled:opacity-60')}
         >
           {t('common.cancel')}
         </button>
         <button
           type="button"
-          data-testid="edit-save"
-          onClick={() => void actions.save()}
-          disabled={busy || edit.kind !== 'ready' || saving}
-          aria-busy={saving}
+          data-testid="edit-apply"
+          onClick={actions.apply}
+          disabled={busy || edit.kind !== 'ready'}
           className={filledButtonClasses(
             'primary',
-            'flex w-full items-center justify-center gap-2 disabled:opacity-60',
+            'w-full disabled:opacity-60',
           )}
         >
-          {saving && <Spinner size="sm" />}
-          {t('common.save')}
+          {t('item_list.apply_edit')}
         </button>
       </div>
     </div>
