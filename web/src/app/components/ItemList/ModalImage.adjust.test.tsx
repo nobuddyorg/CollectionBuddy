@@ -127,7 +127,7 @@ describe('adjusting the shown photo', () => {
     slide('Saturation', 0);
 
     expect(screen.getByTestId('viewer-photo')).toHaveStyle({
-      filter: 'brightness(120%) contrast(100%) saturate(0%)',
+      filter: 'brightness(1.2) contrast(1) saturate(0)',
     });
     const frame = screen.getByTestId('adjust-preview');
     expect(frame).toHaveClass('bg-black');
