@@ -117,15 +117,16 @@ describe('ItemList rotation', () => {
     await userEvent.click(
       within(viewer).getByRole('button', { name: 'Rotate right' }),
     );
-    const save = within(viewer).getByRole('button', { name: 'Save' });
-    await vi.waitFor(() => expect(save).toBeEnabled());
-    await userEvent.click(save);
+    const apply = within(viewer).getByRole('button', { name: 'Apply' });
+    await vi.waitFor(() => expect(apply).toBeEnabled());
+    await userEvent.click(apply);
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() =>
       expect(replaceImage).toHaveBeenCalledExactlyOnceWith(
         '1',
         stored,
-        rotated,
+        expect.objectContaining({ encoding: rotated.encoding }),
       ),
     );
     expect(downloadImageObject).toHaveBeenCalledWith('1/1.webp');
@@ -175,9 +176,10 @@ describe('ItemList crop', () => {
     await userEvent.click(
       within(viewer).getByRole('button', { name: 'Crop to the item' }),
     );
-    const save = within(viewer).getByRole('button', { name: 'Save' });
-    await vi.waitFor(() => expect(save).toBeEnabled());
-    await userEvent.click(save);
+    const apply = within(viewer).getByRole('button', { name: 'Apply' });
+    await vi.waitFor(() => expect(apply).toBeEnabled());
+    await userEvent.click(apply);
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => expect(replaceImage).toHaveBeenCalledOnce());
     expect(replaceImage).toHaveBeenCalledWith(

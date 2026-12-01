@@ -1,7 +1,7 @@
 import { cssFilterOf } from '../../lib/photoAdjustment';
 import type { Dimensions } from '../../lib/photoDimensions';
 import { fitFor, previewLayout, totalDegrees } from '../../lib/rotation';
-import type { ImageEntry } from './types';
+import { usePhotoSource, type ShownPhoto } from './shownPhoto';
 import type { AdjustDraft } from './useAdjustDraft';
 import type { RotationDraft } from './useRotationDraft';
 
@@ -40,7 +40,7 @@ function previewStyles(draft: Editing, shown: Shown) {
 
 /** The shown photo, or its rotation's live preview: the stored result's frame, the photo turned inside it. */
 export function ViewerPhoto({
-  image,
+  photo: shownPhoto,
   alt,
   draft,
   adjust,
@@ -49,7 +49,7 @@ export function ViewerPhoto({
   onLoad,
   onClick,
 }: {
-  image: ImageEntry;
+  photo: ShownPhoto;
   alt: string;
   draft: RotationDraft;
   /** An open adjustment previews as a CSS filter on the photo. */
@@ -60,7 +60,8 @@ export function ViewerPhoto({
   onLoad: (photo: HTMLImageElement) => void;
   onClick: () => void;
 }) {
-  const loaded = shown.path === image.pathFull;
+  const loaded = shown.path === shownPhoto.key;
+  const source = usePhotoSource(shownPhoto);
   const preview =
     draft.kind === 'editing' && loaded
       ? previewStyles(draft, shown)
@@ -71,7 +72,7 @@ export function ViewerPhoto({
     // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- the static export is unoptimized, and tap-to-close is pointer-only: the Close button and Escape cover the keyboard
     <img
       data-testid="viewer-photo"
-      src={image.urlFull}
+      {...source}
       alt={alt}
       decoding="async"
       // Same reasoning as the grid: see the note in ImageGrid.tsx.

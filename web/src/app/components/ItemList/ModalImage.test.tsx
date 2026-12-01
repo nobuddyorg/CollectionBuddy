@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import {
   appRoot,
   mountAppRoot,
@@ -33,17 +33,17 @@ function renderModal(
     ...overrides,
   };
   const { rerender } = render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return {
     ...props,
     rerender: (next: Partial<Parameters<typeof ModalImage>[0]>) =>
       rerender(
-        <ToastWrapper>
+        <ToastConfirmWrapper>
           <ModalImage {...{ ...props, ...next }} />
-        </ToastWrapper>,
+        </ToastConfirmWrapper>,
       ),
   };
 }

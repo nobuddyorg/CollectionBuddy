@@ -42,8 +42,16 @@ interface ImageViewer {
     close(): Promise<void>;
     /** Opens the edits under Edit, unless they are open already. */
     openEdits(): Promise<void>;
-    /** Clicks Edit, opening or closing the edits. */
+    /** Clicks Edit, opening or leaving the photo's edit session. */
     toggleEdits(): Promise<void>;
+    /** Saves the session's edits as one new photo, and waits until it has taken the original's place. */
+    saveSession(): Promise<void>;
+    undoEdit(): Promise<void>;
+    cancelSession(): Promise<void>;
+    applyRotation(): Promise<void>;
+    applyEdit(): Promise<void>;
+    applyCropByHand(): Promise<void>;
+    applyAdjustment(): Promise<void>;
     deleteImage(): Promise<void>;
     previous(): Promise<void>;
     /** Opens the edit panel and cuts out the photo shown; the cut-out shows in its place once ready. */
@@ -57,14 +65,14 @@ interface ImageViewer {
     straighten(): Promise<void>;
     resetRotation(): Promise<void>;
     cancelRotation(): Promise<void>;
-    /** Saves the rotation and waits until the turned photo has taken the original's place. */
+    /** Applies the rotation, saves the session, and waits until the turned photo has taken the original's place. */
     saveRotation(): Promise<void>;
     makeCover(): Promise<void>;
     next(): Promise<void>;
     /** Opens the edit panel and crops the photo shown to its item; the crop shows once the item is found. */
     cropToItem(): Promise<void>;
     cancelEdit(): Promise<void>;
-    /** Saves a crop or cut-out and waits until it has taken the original's place. */
+    /** Applies a crop or cut-out, saves the session, and waits until it has taken the original's place. */
     saveEdit(): Promise<void>;
     /** Opens a frame over the photo shown, to crop it by hand. */
     cropByHand(): Promise<void>;
@@ -80,7 +88,7 @@ interface ImageViewer {
     ): Promise<void>;
     toggleCropLock(): Promise<void>;
     cancelCropByHand(): Promise<void>;
-    /** Saves the hand-drawn crop and waits until it has taken the original's place. */
+    /** Applies the hand-drawn crop, saves the session, and waits until it has taken the original's place. */
     saveCropByHand(): Promise<void>;
     /** Opens the adjustment's sliders for the photo shown. */
     adjust(): Promise<void>;
@@ -90,7 +98,7 @@ interface ImageViewer {
     ): Promise<void>;
     resetAdjustment(): Promise<void>;
     cancelAdjustment(): Promise<void>;
-    /** Saves the adjustment and waits until the adjusted photo has taken the original's place. */
+    /** Applies the adjustment, saves the session, and waits until the adjusted photo has taken the original's place. */
     saveAdjustment(): Promise<void>;
   };
   locators: {
@@ -118,7 +126,7 @@ interface ImageViewer {
       straighten: Locator;
       reset: Locator;
       cancel: Locator;
-      save: Locator;
+      apply: Locator;
       preview: Locator;
     };
     edit: {
@@ -126,7 +134,7 @@ interface ImageViewer {
       status: Locator;
       preview: Locator;
       cancel: Locator;
-      save: Locator;
+      apply: Locator;
     };
     adjust: {
       controls: Locator;
@@ -136,6 +144,12 @@ interface ImageViewer {
       saturation: Locator;
       reset: Locator;
       cancel: Locator;
+      apply: Locator;
+    };
+    session: {
+      controls: Locator;
+      undo: Locator;
+      cancel: Locator;
       save: Locator;
     };
     manualCrop: {
@@ -144,7 +158,7 @@ interface ImageViewer {
       controls: Locator;
       lock: Locator;
       cancel: Locator;
-      save: Locator;
+      apply: Locator;
       /** A crop-by-hand offered where Crop to the item found nothing. */
       instead: Locator;
     };
@@ -243,7 +257,7 @@ export function initImageViewer(page: Page): ImageViewer {
       straighten: root.getByTestId('straighten-image'),
       reset: root.getByTestId('rotation-reset'),
       cancel: root.getByTestId('rotation-cancel'),
-      save: root.getByTestId('rotation-save'),
+      apply: root.getByTestId('rotation-apply'),
       preview: root.getByTestId('rotation-preview'),
     },
     edit: {
@@ -251,7 +265,7 @@ export function initImageViewer(page: Page): ImageViewer {
       status: root.getByTestId('edit-status'),
       preview: root.getByTestId('edit-preview'),
       cancel: root.getByTestId('edit-cancel'),
-      save: root.getByTestId('edit-save'),
+      apply: root.getByTestId('edit-apply'),
     },
     adjust: {
       controls: root.getByTestId('adjust-controls'),
@@ -261,7 +275,13 @@ export function initImageViewer(page: Page): ImageViewer {
       saturation: root.getByTestId('adjust-saturation'),
       reset: root.getByTestId('adjust-reset'),
       cancel: root.getByTestId('adjust-cancel'),
-      save: root.getByTestId('adjust-save'),
+      apply: root.getByTestId('adjust-apply'),
+    },
+    session: {
+      controls: root.getByTestId('edit-session'),
+      undo: root.getByTestId('session-undo'),
+      cancel: root.getByTestId('session-cancel'),
+      save: root.getByTestId('session-save'),
     },
     manualCrop: {
       view: root.getByTestId('manual-crop'),
@@ -269,18 +289,49 @@ export function initImageViewer(page: Page): ImageViewer {
       controls: root.getByTestId('manual-crop-controls'),
       lock: root.getByTestId('manual-crop-lock'),
       cancel: root.getByTestId('manual-crop-cancel'),
-      save: root.getByTestId('manual-crop-save'),
+      apply: root.getByTestId('manual-crop-apply'),
       instead: root.getByTestId('edit-crop-by-hand'),
     },
   };
-  // Every edit waits behind Edit; opening the group twice would close it.
+  // Every edit waits behind Edit, in a session on the photo read once; clicking Edit again would leave it.
   const openEdits = async () => {
     if (
       (await locators.buttons.edit.getAttribute('aria-expanded')) !== 'true'
     ) {
+      edited = (await locators.photo.getAttribute('src')) ?? '';
       await locators.buttons.edit.click();
     }
     await expect(locators.editTools).toBeVisible();
+    await expect(locators.buttons.rotate).toBeEnabled();
+  };
+  // One upload for the whole session: the stored photo's signed URL gives way to its successor's.
+  const saveSession = async () => {
+    await expect(locators.session.save).toBeEnabled();
+    await locators.session.save.click();
+    await expect(locators.session.controls).toHaveCount(0);
+    await expect(locators.photo).not.toHaveAttribute('src', edited, {
+      timeout: 45_000,
+    });
+    await expect(locators.photo).not.toHaveAttribute('src', /^blob:/);
+  };
+  const applyRotation = async () => {
+    await expect(locators.rotation.apply).toBeEnabled();
+    await locators.rotation.apply.click();
+    await expect(locators.rotation.controls).toHaveCount(0);
+  };
+  const applyEdit = async () => {
+    await locators.edit.apply.click();
+    await expect(locators.edit.controls).toHaveCount(0);
+  };
+  const applyCropByHand = async () => {
+    await expect(locators.manualCrop.apply).toBeEnabled();
+    await locators.manualCrop.apply.click();
+    await expect(locators.manualCrop.controls).toHaveCount(0);
+  };
+  const applyAdjustment = async () => {
+    await expect(locators.adjust.apply).toBeEnabled();
+    await locators.adjust.apply.click();
+    await expect(locators.adjust.controls).toHaveCount(0);
   };
   const interactions = {
     close: async () => {
@@ -290,6 +341,18 @@ export function initImageViewer(page: Page): ImageViewer {
     toggleEdits: async () => {
       await locators.buttons.edit.click();
     },
+    saveSession,
+    undoEdit: async () => {
+      await locators.session.undo.click();
+    },
+    // Opens the confirmation only where there are edits to lose: answering it is the caller's step.
+    cancelSession: async () => {
+      await locators.session.cancel.click();
+    },
+    applyRotation,
+    applyEdit,
+    applyCropByHand,
+    applyAdjustment,
     // Opens the confirmation only: answering it is the caller's step.
     deleteImage: async () => {
       await locators.buttons.deleteImage.click();
@@ -299,7 +362,6 @@ export function initImageViewer(page: Page): ImageViewer {
     },
     // The preview takes the photo's place, so its src is read before the edit starts.
     removeBackground: async () => {
-      edited = (await locators.photo.getAttribute('src')) ?? '';
       await openEdits();
       await locators.buttons.removeBackground.click();
       await expect(locators.edit.controls).toBeVisible();
@@ -339,22 +401,15 @@ export function initImageViewer(page: Page): ImageViewer {
     },
     // The new row's photo has a new path, so its signed URL differs from the original's.
     saveRotation: async () => {
-      const original = await locators.photo.getAttribute('src');
-      await expect(locators.rotation.save).toBeEnabled();
-      await locators.rotation.save.click();
-      await expect(locators.rotation.controls).toHaveCount(0);
-      await expect(locators.photo).not.toHaveAttribute('src', original ?? '', {
-        timeout: 45_000,
-      });
+      await applyRotation();
+      await saveSession();
     },
     cropToItem: async () => {
-      edited = (await locators.photo.getAttribute('src')) ?? '';
       await openEdits();
       await locators.buttons.crop.click();
       await expect(locators.edit.controls).toBeVisible();
     },
     adjust: async () => {
-      edited = (await locators.photo.getAttribute('src')) ?? '';
       await openEdits();
       await locators.buttons.adjust.click();
       await expect(locators.adjust.controls).toBeVisible();
@@ -373,26 +428,18 @@ export function initImageViewer(page: Page): ImageViewer {
       await expect(locators.adjust.controls).toHaveCount(0);
     },
     saveAdjustment: async () => {
-      await expect(locators.adjust.save).toBeEnabled();
-      await locators.adjust.save.click();
-      await expect(locators.adjust.controls).toHaveCount(0);
-      await expect(locators.photo).not.toHaveAttribute('src', edited, {
-        timeout: 45_000,
-      });
+      await applyAdjustment();
+      await saveSession();
     },
     cancelEdit: async () => {
       await locators.edit.cancel.click();
     },
     saveEdit: async () => {
-      await locators.edit.save.click();
-      await expect(locators.edit.controls).toHaveCount(0);
-      await expect(locators.photo).not.toHaveAttribute('src', edited, {
-        timeout: 45_000,
-      });
+      await applyEdit();
+      await saveSession();
     },
     // The frame is drawn over the photo once it has loaded, so the button waits for that.
     cropByHand: async () => {
-      edited = (await locators.photo.getAttribute('src')) ?? '';
       await openEdits();
       await expect(locators.buttons.cropByHand).toBeEnabled();
       await locators.buttons.cropByHand.click();
@@ -427,12 +474,8 @@ export function initImageViewer(page: Page): ImageViewer {
       await expect(locators.manualCrop.controls).toHaveCount(0);
     },
     saveCropByHand: async () => {
-      await expect(locators.manualCrop.save).toBeEnabled();
-      await locators.manualCrop.save.click();
-      await expect(locators.manualCrop.controls).toHaveCount(0);
-      await expect(locators.photo).not.toHaveAttribute('src', edited, {
-        timeout: 45_000,
-      });
+      await applyCropByHand();
+      await saveSession();
     },
   };
   return Object.assign(() => root, { locators, do: interactions });

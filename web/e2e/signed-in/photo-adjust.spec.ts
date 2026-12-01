@@ -66,7 +66,7 @@ test.describe('editing a stored photo', () => {
     await removeCategoryNamed(collection);
   });
 
-  test('Edit opens the edits beside Delete, and Escape closes them before the viewer', async ({
+  test('Edit opens the edits beside Delete, and Escape leaves them before the viewer', async ({
     on,
     page,
   }, testInfo) => {
@@ -107,8 +107,11 @@ test.describe('editing a stored photo', () => {
     await viewer.do.rotate();
     await expect(viewer.locators.editTools).toHaveCount(0);
     await viewer.do.cancelRotation();
-    await expect(viewer.locators.editTools).toHaveCount(0);
+    // Back to the session, its edits under Edit again.
+    await expect(viewer.locators.editTools).toBeVisible();
 
+    await page.keyboard.press('Escape');
+    await expect(viewer.locators.editTools).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(viewer()).toHaveCount(0);
   });
@@ -152,7 +155,7 @@ test.describe('editing a stored photo', () => {
     const [red] = await storedCorner(app.viewer.locators.photo);
 
     await app.viewer.do.adjust();
-    await expect(app.viewer.locators.adjust.save).toBeDisabled();
+    await expect(app.viewer.locators.adjust.apply).toBeDisabled();
     await app.viewer.do.setAdjustment('brightness', 150);
     await expect(app.viewer.locators.photo).toHaveCSS(
       'filter',
@@ -208,7 +211,7 @@ test.describe('editing a stored photo', () => {
     await app.viewer.do.adjust();
     await app.viewer.do.setAdjustment('contrast', 60);
     await app.viewer.do.resetAdjustment();
-    await expect(app.viewer.locators.adjust.save).toBeDisabled();
+    await expect(app.viewer.locators.adjust.apply).toBeDisabled();
     await app.viewer.do.setAdjustment('saturation', 180);
     await app.viewer.do.cancelAdjustment();
     await app.viewer.do.adjust();

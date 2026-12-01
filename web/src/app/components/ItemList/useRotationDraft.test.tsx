@@ -2,23 +2,24 @@
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PhotoUpload } from '../../data/photoType';
 import type { PhotoInspection } from '../../lib/photoRotation';
 import { ToastWrapper } from '../providers.test-support';
 import type { ImageEntry } from './types';
 import {
-  canSave,
+  canApply,
   straighteningOf,
   useRotationDraft,
   type RotationDraft,
-  type RotationEdit,
 } from './useRotationDraft';
 
-const downloadImageObject = vi.hoisted(() => vi.fn());
-vi.mock('../../data/images', () => ({ downloadImageObject }));
 const inspectForRotation = vi.hoisted(() =>
   vi.fn<(file: Blob) => Promise<PhotoInspection>>(),
 );
-vi.mock('../../lib/photoRotation', () => ({ inspectForRotation }));
+const rotatePhoto = vi.hoisted(() =>
+  vi.fn<(file: Blob, degrees: number) => Promise<PhotoUpload>>(),
+);
+vi.mock('../../lib/photoRotation', () => ({ inspectForRotation, rotatePhoto }));
 
 const image: ImageEntry = {
   id: 'image-1',
@@ -31,15 +32,27 @@ const CUT_OUT: PhotoInspection = {
   straightening: { kind: 'straighten', degrees: -3.5 },
 };
 
-function renderDraft(
-  onSave: (image: ImageEntry, edit: RotationEdit) => Promise<void> = vi.fn(
-    async () => {},
-  ),
-) {
-  const hook = renderHook(() => useRotationDraft(onSave), {
+const rotated: PhotoUpload = {
+  file: new File(['png'], 'rotated.png', { type: 'image/png' }),
+  encoding: 'transparent',
+};
+
+function renderDraft(onApply: (photo: PhotoUpload) => void = vi.fn()) {
+  const hook = renderHook(() => useRotationDraft(onApply), {
     wrapper: ToastWrapper,
   });
-  return { ...hook, onSave };
+  return { ...hook, onApply };
+}
+
+/** A rotation that waits until the test lets it finish. */
+function pendingRotation() {
+  let finish!: (photo: PhotoUpload) => void;
+  rotatePhoto.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  return (photo: PhotoUpload) => finish(photo);
 }
 
 function editing(draft: RotationDraft) {
@@ -47,17 +60,17 @@ function editing(draft: RotationDraft) {
   return draft;
 }
 
-async function opened(onSave?: () => Promise<void>) {
-  const rendered = renderDraft(onSave);
-  await act(() => rendered.result.current.start(image));
+async function opened(onApply?: (photo: PhotoUpload) => void) {
+  const rendered = renderDraft(onApply);
+  await act(() => rendered.result.current.start(image, source));
   return rendered;
 }
 
 beforeEach(() => {
   window.localStorage.setItem('lang', 'en');
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  downloadImageObject.mockReset();
-  downloadImageObject.mockResolvedValue({ data: source, error: null });
+  rotatePhoto.mockReset();
+  rotatePhoto.mockResolvedValue(rotated);
   inspectForRotation.mockReset();
   inspectForRotation.mockResolvedValue(CUT_OUT);
   return () => vi.restoreAllMocks();
@@ -68,23 +81,22 @@ describe('useRotationDraft', () => {
     expect(renderDraft().result.current.draft).toEqual({ kind: 'closed' });
   });
 
-  it('opens unturned at once, and is ready to save once the stored photo is read and inspected', async () => {
+  it('opens unturned at once, and is ready to apply once the session’s photo is inspected', async () => {
     const { result } = renderDraft();
     let started!: Promise<void>;
     act(() => {
-      started = result.current.start(image);
+      started = result.current.start(image, source);
     });
     expect(result.current.draft).toEqual({
       kind: 'editing',
       image,
       rotation: { quarterTurns: 0, angle: 0 },
       inspection: { kind: 'reading' },
-      saving: false,
+      applying: false,
     });
 
     await act(() => started);
 
-    expect(downloadImageObject).toHaveBeenCalledWith(image.pathFull);
     expect(inspectForRotation).toHaveBeenCalledWith(source);
     expect(editing(result.current.draft).inspection).toEqual({
       kind: 'ready',
@@ -93,30 +105,18 @@ describe('useRotationDraft', () => {
     });
   });
 
-  it('closes and says so when the stored photo cannot be downloaded', async () => {
-    downloadImageObject.mockResolvedValue({
-      data: null,
-      error: new Error('Object not found'),
-    });
-    const { result } = await opened();
-
-    expect(result.current.draft).toEqual({ kind: 'closed' });
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This photo could not be loaded to rotate it.',
-    );
-    expect(inspectForRotation).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledWith(
-      'load photo for rotation',
-      new Error('Object not found'),
-    );
-  });
-
   it('closes and says so when the photo cannot be inspected', async () => {
     inspectForRotation.mockRejectedValue(new Error('Undecodable'));
     const { result } = await opened();
 
     expect(result.current.draft).toEqual({ kind: 'closed' });
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This photo could not be rotated.',
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      'inspect photo for rotation',
+      new Error('Undecodable'),
+    );
   });
 
   it('drops a photo read for a rotation cancelled meanwhile', async () => {
@@ -129,7 +129,7 @@ describe('useRotationDraft', () => {
     const { result } = renderDraft();
     let started!: Promise<void>;
     act(() => {
-      started = result.current.start(image);
+      started = result.current.start(image, source);
     });
     act(() => result.current.cancel());
 
@@ -149,11 +149,11 @@ describe('useRotationDraft', () => {
     const { result } = renderDraft();
     let first!: Promise<void>;
     act(() => {
-      first = result.current.start(image);
+      first = result.current.start(image, source);
     });
     act(() => result.current.cancel());
     act(() => {
-      void result.current.start({ ...image, id: 'image-2' });
+      void result.current.start({ ...image, id: 'image-2' }, source);
     });
     await waitFor(() => expect(answers).toHaveLength(2));
 
@@ -176,7 +176,7 @@ describe('useRotationDraft', () => {
     const { result } = renderDraft();
     let started!: Promise<void>;
     act(() => {
-      started = result.current.start(image);
+      started = result.current.start(image, source);
     });
     act(() => result.current.cancel());
 
@@ -196,11 +196,11 @@ describe('useRotationDraft', () => {
     const { result } = renderDraft();
     let first!: Promise<void>;
     act(() => {
-      first = result.current.start(image);
+      first = result.current.start(image, source);
     });
     let second!: Promise<void>;
     act(() => {
-      second = result.current.start({ ...image, id: 'image-2' });
+      second = result.current.start({ ...image, id: 'image-2' }, source);
     });
     await waitFor(() => expect(answers).toHaveLength(2));
 
@@ -257,88 +257,110 @@ describe('useRotationDraft', () => {
     expect(result.current.draft).toEqual({ kind: 'closed' });
   });
 
-  it('saves the one turn the quarter turns and the angle add up to, from the photo it read, then closes', async () => {
-    const { result, onSave } = await opened();
+  it('turns the photo it read by the one turn the quarter turns and the angle add up to, hands it on as a step, then closes', async () => {
+    const { result, onApply } = await opened();
     act(() => result.current.turn(-1));
     act(() => result.current.setAngle(2.5));
 
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(image, {
-      source,
-      degrees: 272.5,
-    });
+    expect(rotatePhoto).toHaveBeenCalledExactlyOnceWith(source, 272.5);
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(rotated);
     expect(result.current.draft).toEqual({ kind: 'closed' });
   });
 
-  it('says it is saving while the save is on its way, and is not saved twice', async () => {
-    let finish!: () => void;
-    const onSave = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const { result } = await opened(onSave);
+  it('says it is applying while the turn is on its way, and turns once', async () => {
+    const finish = pendingRotation();
+    const { result, onApply } = await opened();
     act(() => result.current.turn(1));
 
-    let saving!: Promise<void>;
+    let applying!: Promise<void>;
     act(() => {
-      saving = result.current.save();
+      applying = result.current.apply();
     });
-    expect(editing(result.current.draft).saving).toBe(true);
-    await act(() => result.current.save());
-    expect(onSave).toHaveBeenCalledOnce();
+    expect(editing(result.current.draft).applying).toBe(true);
+    await act(() => result.current.apply());
+    expect(rotatePhoto).toHaveBeenCalledOnce();
 
     await act(async () => {
-      finish();
-      await saving;
+      finish(rotated);
+      await applying;
     });
+    expect(onApply).toHaveBeenCalledOnce();
     expect(result.current.draft).toEqual({ kind: 'closed' });
   });
 
-  it('closes even when the save throws', async () => {
-    const onSave = vi.fn(async () => {
-      throw new Error('Lost');
+  it('drops a turn that lands after Cancel, leaving a newer rotation open', async () => {
+    const finish = pendingRotation();
+    const { result, onApply } = await opened();
+    act(() => result.current.turn(1));
+    let applying!: Promise<void>;
+    act(() => {
+      applying = result.current.apply();
     });
-    const { result } = await opened(onSave);
+
+    act(() => result.current.cancel());
+    act(() => {
+      void result.current.start(image, source);
+    });
+    await act(async () => {
+      finish(rotated);
+      await applying;
+    });
+
+    expect(onApply).not.toHaveBeenCalled();
+    expect(result.current.draft.kind).toBe('editing');
+  });
+
+  it('closes and says so when the turn fails, the photo unchanged', async () => {
+    rotatePhoto.mockRejectedValue(new Error('No canvas'));
+    const { result, onApply } = await opened();
     act(() => result.current.turn(1));
 
-    await act(() => result.current.save().catch(() => {}));
+    await act(() => result.current.apply());
 
+    expect(onApply).not.toHaveBeenCalled();
     expect(result.current.draft).toEqual({ kind: 'closed' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This photo could not be rotated.',
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      'rotate image',
+      new Error('No canvas'),
+    );
   });
 
-  it('saves nothing while unturned', async () => {
-    const { result, onSave } = await opened();
+  it('applies nothing while unturned', async () => {
+    const { result, onApply } = await opened();
 
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
-    expect(onSave).not.toHaveBeenCalled();
+    expect(rotatePhoto).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
     expect(result.current.draft.kind).toBe('editing');
   });
 });
 
-describe('canSave', () => {
+describe('canApply', () => {
   const ready = {
     kind: 'editing',
     image,
     rotation: { quarterTurns: 1, angle: 0 },
     inspection: { kind: 'ready', source, inspection: CUT_OUT },
-    saving: false,
+    applying: false,
   } as const;
 
-  it('saves a turned photo once it is read', () => {
-    expect(canSave(ready)).toBe(true);
+  it('applies a turned photo once it is read', () => {
+    expect(canApply(ready)).toBe(true);
   });
 
-  it('does not save while closed, reading, saving or unturned', () => {
-    expect(canSave({ kind: 'closed' })).toBe(false);
-    expect(canSave({ ...ready, inspection: { kind: 'reading' } })).toBe(false);
-    expect(canSave({ ...ready, saving: true })).toBe(false);
-    expect(canSave({ ...ready, rotation: { quarterTurns: 0, angle: 0 } })).toBe(
-      false,
-    );
+  it('does not apply while closed, reading, applying or unturned', () => {
+    expect(canApply({ kind: 'closed' })).toBe(false);
+    expect(canApply({ ...ready, inspection: { kind: 'reading' } })).toBe(false);
+    expect(canApply({ ...ready, applying: true })).toBe(false);
+    expect(
+      canApply({ ...ready, rotation: { quarterTurns: 0, angle: 0 } }),
+    ).toBe(false);
   });
 });
 
@@ -347,7 +369,7 @@ describe('straighteningOf', () => {
     kind: 'editing',
     image,
     rotation: { quarterTurns: 0, angle: 0 },
-    saving: false,
+    applying: false,
   } as const;
 
   it('offers what the inspection found once the photo is read', () => {

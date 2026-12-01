@@ -236,13 +236,14 @@ describe('ItemList background removal', () => {
       ),
     );
 
-    // The viewer stays open: the cut-out shows in the photo's place, under the panel's Save.
+    // The viewer stays open: the cut-out shows in the photo's place, under the panel's Apply, then the session's Save.
     const viewer = screen.getByRole('dialog', { name: 'Full size image' });
     expect(downloadImageObject).toHaveBeenCalledWith('1/1.webp');
-    const save = within(viewer).getByRole('button', { name: 'Save' });
-    await vi.waitFor(() => expect(save).toBeEnabled());
+    const apply = within(viewer).getByRole('button', { name: 'Apply' });
+    await vi.waitFor(() => expect(apply).toBeEnabled());
     expect(load.loadCutoutReview).not.toHaveBeenCalled();
-    await userEvent.click(save);
+    await userEvent.click(apply);
+    await userEvent.click(within(viewer).getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(() => expect(replaceImage).toHaveBeenCalledOnce());
     expect(uploadImage).not.toHaveBeenCalled();

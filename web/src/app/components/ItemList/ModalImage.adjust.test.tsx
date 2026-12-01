@@ -9,7 +9,7 @@ import {
   mountAppRoot,
   removeAppRoot,
 } from '../CenteredModal/appRoot.test-support';
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
 import type { ImageEntry } from './types';
 import { openEdits } from './viewerTools.test-support';
@@ -46,17 +46,17 @@ function renderModal(
     ...overrides,
   };
   const view = render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return {
     ...props,
     rerender: (next: Partial<Parameters<typeof ModalImage>[0]>) =>
       view.rerender(
-        <ToastWrapper>
+        <ToastConfirmWrapper>
           <ModalImage {...{ ...props, ...next }} />
-        </ToastWrapper>,
+        </ToastConfirmWrapper>,
       ),
   };
 }
@@ -98,7 +98,7 @@ afterEach(() => {
 });
 
 describe('adjusting the shown photo', () => {
-  it('opens three sliders at the photo as it is, in place of Previous and Next, with nothing to save or reset', async () => {
+  it('opens three sliders at the photo as it is, in place of Previous and Next, with nothing to apply or reset', async () => {
     renderModal();
     await startAdjusting();
 
@@ -110,7 +110,7 @@ describe('adjusting the shown photo', () => {
     expect(slider('Brightness')).toHaveAttribute('max', '150');
     expect(slider('Saturation')).toHaveAttribute('min', '0');
     expect(slider('Saturation')).toHaveAttribute('max', '200');
-    expect(screen.getByTestId('adjust-save')).toBeDisabled();
+    expect(screen.getByTestId('adjust-apply')).toBeDisabled();
     expect(screen.getByTestId('adjust-reset')).toBeDisabled();
     expect(screen.getByTestId('adjust-cancel')).toBeEnabled();
     expect(screen.queryByTestId('next-image')).not.toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('adjusting the shown photo', () => {
     expect(screen.getByTestId('viewer-photo').style.filter).toBe('');
   });
 
-  it('resets every slider, leaving nothing to save', async () => {
+  it('resets every slider, leaving nothing to apply', async () => {
     renderModal();
     await startAdjusting();
     slide('Contrast', 80);
@@ -155,68 +155,63 @@ describe('adjusting the shown photo', () => {
     await userEvent.click(screen.getByTestId('adjust-reset'));
 
     expect(slider('Contrast')).toHaveValue('100');
-    expect(screen.getByTestId('adjust-save')).toBeDisabled();
+    expect(screen.getByTestId('adjust-apply')).toBeDisabled();
   });
 
-  it('saves the stored photo with the sliders baked in, then closes', async () => {
+  it('bakes the sliders into the session’s photo as a step, which Save stores', async () => {
     const { onEdit } = renderModal({ index: 1 });
     await startAdjusting();
     slide('Brightness', 130);
     slide('Contrast', 90);
 
-    await userEvent.click(screen.getByTestId('adjust-save'));
+    await userEvent.click(screen.getByTestId('adjust-apply'));
 
-    expect(downloadImageObject).toHaveBeenCalledWith('b.webp');
+    expect(downloadImageObject).toHaveBeenCalledExactlyOnceWith('b.webp');
     expect(adjustPhoto).toHaveBeenCalledWith(source, {
       brightness: 130,
       contrast: 90,
       saturation: 100,
     });
-    expect(onEdit).toHaveBeenCalledExactlyOnceWith(photo('b'), adjusted);
     expect(screen.queryByTestId('adjust-controls')).not.toBeInTheDocument();
+    expect(onEdit).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByTestId('session-save'));
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(
+      photo('b'),
+      expect.objectContaining({ encoding: 'transparent' }),
+    );
   });
 
-  it('saves to nothing without a handler, by default, and closes', async () => {
-    renderModal({ onEdit: undefined });
-    await startAdjusting();
-    slide('Brightness', 130);
-
-    await userEvent.click(screen.getByTestId('adjust-save'));
-
-    expect(screen.queryByTestId('adjust-controls')).not.toBeInTheDocument();
-  });
-
-  it('shows it is saving and holds every slider and Cancel until the save is in', async () => {
-    let finish!: () => void;
-    renderModal({
-      onEdit: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    });
+  it('shows it is applying and holds every slider and Cancel until it is baked', async () => {
+    let finish!: (photo: PhotoUpload) => void;
+    adjustPhoto.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderModal();
     await startAdjusting();
     slide('Saturation', 150);
 
-    await userEvent.click(screen.getByTestId('adjust-save'));
+    await userEvent.click(screen.getByTestId('adjust-apply'));
 
-    const save = screen.getByTestId('adjust-save');
-    expect(save).toHaveAttribute('aria-busy', 'true');
-    expect(save).toBeDisabled();
+    const apply = screen.getByTestId('adjust-apply');
+    expect(apply).toHaveAttribute('aria-busy', 'true');
+    expect(apply).toBeDisabled();
     expect(slider('Saturation')).toBeDisabled();
     expect(screen.getByTestId('adjust-reset')).toBeDisabled();
     expect(screen.getByTestId('adjust-cancel')).toBeDisabled();
-    await act(async () => finish());
+    await act(async () => finish(adjusted));
     expect(screen.queryByTestId('adjust-controls')).not.toBeInTheDocument();
   });
 
-  it('cannot save or slide while another change to the entry’s photos is on its way', async () => {
+  it('cannot apply or slide while another change to the entry’s photos is on its way', async () => {
     const view = renderModal();
     await startAdjusting();
     slide('Brightness', 130);
 
     view.rerender({ busy: true });
 
-    expect(screen.getByTestId('adjust-save')).toBeDisabled();
+    expect(screen.getByTestId('adjust-apply')).toBeDisabled();
     expect(slider('Brightness')).toBeDisabled();
     expect(screen.getByTestId('adjust-reset')).toBeDisabled();
     expect(screen.getByTestId('adjust-cancel')).toBeEnabled();

@@ -17,7 +17,7 @@ export type ToolActions = {
   adjust: (image: ImageEntry) => void;
 };
 
-/** An editor's tools for the shown photo, top left: delete, Edit with the edits behind it, and making it the cover. */
+/** An editor's tools for the shown photo, top left: delete, Edit with the edits of its session behind it, and making it the cover. */
 export function ViewerTools({
   image,
   actions,
@@ -34,11 +34,17 @@ export function ViewerTools({
   offerRemoveBackground: boolean;
   /** The cover is the first photo; it cannot be made the cover again. */
   isCover: boolean;
+  /** Delete and Make cover, which wait while the photo is being edited. */
   disabled: boolean;
   /** A hand-drawn crop is drawn over the photo, so it waits until the photo has loaded. */
   photoShown: boolean;
-  /** Whether the edits show under Edit, and Edit's own click. */
-  edits: { expanded: boolean; toggle: () => void };
+  /** Whether the edits show under Edit, Edit's own click and state, and whether the session's photo is read for them. */
+  edits: {
+    expanded: boolean;
+    toggle: () => void;
+    disabled: boolean;
+    ready: boolean;
+  };
   /** Edit itself, where focus goes back when the edits close by key. */
   toggleRef: Ref<HTMLButtonElement>;
 }) {
@@ -83,7 +89,7 @@ export function ViewerTools({
     <button
       data-testid={testId}
       onClick={() => run(image)}
-      disabled={disabled || waiting}
+      disabled={!edits.ready || waiting}
       className={EDIT_CLASSES}
     >
       <Icon icon={icon} className="w-5 h-5 shrink-0" />
@@ -105,7 +111,7 @@ export function ViewerTools({
           ref={toggleRef}
           data-testid="edit-photo"
           onClick={edits.toggle}
-          disabled={disabled}
+          disabled={edits.disabled}
           aria-expanded={edits.expanded}
           aria-controls={edits.expanded ? groupId : undefined}
           className={`${TOOL_CLASSES} ${edits.expanded ? 'bg-muted' : ''}`}

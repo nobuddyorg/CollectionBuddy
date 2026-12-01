@@ -10,20 +10,20 @@ import type { ManualCrop, ManualCropApi } from './useManualCrop';
 
 type Framing = Extract<ManualCrop, { kind: 'framing' }>;
 
-/** A hand-drawn crop's panel under the photo: how to frame it, the card's 4:3, then Cancel and Save. */
+/** A hand-drawn crop's panel under the photo: how to frame it, the card's 4:3, then Cancel and Apply. */
 export function ManualCropControls({
   crop,
   actions,
   busy,
 }: {
   crop: Framing;
-  actions: Pick<ManualCropApi, 'toggleLock' | 'cancel' | 'save'>;
+  actions: Pick<ManualCropApi, 'toggleLock' | 'cancel' | 'apply'>;
   /** Another change to this entry's photos is still on its way. */
   busy: boolean;
 }) {
   const { t } = useI18n();
   const lockId = useId();
-  const { saving } = crop;
+  const { applying } = crop;
   // A frame round the whole photo would store the same photo again.
   const nothingToCrop = keepsWholePhoto(crop.frame, crop.size);
 
@@ -47,7 +47,7 @@ export function ManualCropControls({
           data-testid="manual-crop-lock"
           checked={crop.locked}
           onChange={actions.toggleLock}
-          disabled={saving}
+          disabled={applying}
           className="h-5 w-5"
         />
         {t('item_list.crop_lock_aspect')}
@@ -57,24 +57,24 @@ export function ManualCropControls({
           type="button"
           data-testid="manual-crop-cancel"
           onClick={actions.cancel}
-          disabled={saving}
+          disabled={applying}
           className={buttonClasses('w-full disabled:opacity-60')}
         >
           {t('common.cancel')}
         </button>
         <button
           type="button"
-          data-testid="manual-crop-save"
-          onClick={() => void actions.save()}
-          disabled={busy || saving || nothingToCrop}
-          aria-busy={saving}
+          data-testid="manual-crop-apply"
+          onClick={() => void actions.apply()}
+          disabled={busy || applying || nothingToCrop}
+          aria-busy={applying}
           className={filledButtonClasses(
             'primary',
             'flex w-full items-center justify-center gap-2 disabled:opacity-60',
           )}
         >
-          {saving && <Spinner size="sm" />}
-          {t('common.save')}
+          {applying && <Spinner size="sm" />}
+          {t('item_list.apply_edit')}
         </button>
       </div>
     </div>

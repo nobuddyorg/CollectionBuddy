@@ -1,14 +1,14 @@
 'use client';
 
 import type { PhotoUpload } from '../../data/photoType';
+import type { Size } from '../../lib/cutoutImage';
+import { currentPhoto } from './editSession';
+import type { ShownPhoto } from './shownPhoto';
 import type { ImageEntry } from './types';
 import { useAdjustDraft, type AdjustDraft } from './useAdjustDraft';
+import { useEditSession, type SessionState } from './useEditSession';
 import { useManualCrop, type ManualCrop } from './useManualCrop';
-import {
-  useRotationDraft,
-  type RotationDraft,
-  type RotationEdit,
-} from './useRotationDraft';
+import { useRotationDraft, type RotationDraft } from './useRotationDraft';
 import { useStoredEdit, type StoredEdit } from './useStoredEdit';
 
 /** Each tool's draft, as far as it concerns the shown photo. */
@@ -19,21 +19,24 @@ export type OpenEdits = {
   adjustDraft: AdjustDraft;
 };
 
-/** The viewer's edit tools, each open only on the photo it was started on: a delete or a closed viewer leaves it behind. */
+/** The shown photo's edit session, and the tools that work on it: each open only on the photo it was started on. */
 export function usePhotoEdits({
   current,
-  onRotate,
-  onEdit,
+  onSave,
 }: {
   current: ImageEntry | null;
-  onRotate: (image: ImageEntry, edit: RotationEdit) => Promise<void>;
-  onEdit: (image: ImageEntry, photo: PhotoUpload) => Promise<void>;
+  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<void>;
 }) {
-  const rotation = useRotationDraft(onRotate);
-  const storedEdit = useStoredEdit(onEdit);
-  const manualCrop = useManualCrop(onEdit);
-  const adjust = useAdjustDraft(onEdit);
+  const session = useEditSession(onSave);
+  const rotation = useRotationDraft(session.apply);
+  const storedEdit = useStoredEdit(session.apply);
+  const manualCrop = useManualCrop(session.apply);
+  const adjust = useAdjustDraft(session.apply);
   const isShown = (image: ImageEntry) => image.id === current?.id;
+  const sessionState: SessionState =
+    session.state.kind !== 'closed' && isShown(session.state.image)
+      ? session.state
+      : { kind: 'closed' };
   const open: OpenEdits = {
     draft:
       rotation.draft.kind === 'editing' && isShown(rotation.draft.image)
@@ -52,28 +55,83 @@ export function usePhotoEdits({
         ? adjust.draft
         : { kind: 'closed' },
   };
-  // Any tool holds the viewer: no paging, and Escape or a tap ends the tool, not the viewer.
-  const editing =
+  // A tool's own panel is up: Escape or a tap ends the tool, not the session.
+  const toolOpen =
     open.draft.kind === 'editing' ||
     open.edit.kind !== 'closed' ||
     open.crop.kind !== 'closed' ||
     open.adjustDraft.kind !== 'closed';
-  const cancel = () => {
+  const cancelTools = () => {
     rotation.cancel();
     storedEdit.cancel();
     manualCrop.cancel();
     adjust.cancel();
   };
-  return { rotation, storedEdit, manualCrop, adjust, open, editing, cancel };
+  const source = () =>
+    sessionState.kind === 'open'
+      ? currentPhoto(sessionState.session).blob
+      : null;
+  // Each starts on the session's photo as it is now; without an open session there is nothing to start on.
+  const startOn =
+    (start: (image: ImageEntry, blob: Blob) => void) => (image: ImageEntry) => {
+      const blob = source();
+      if (blob) start(image, blob);
+    };
+  const tools = {
+    removeBackground: startOn(
+      (image, blob) =>
+        void storedEdit.start(image, { tool: 'cut-out', source: blob }),
+    ),
+    cropToItem: startOn(
+      (image, blob) =>
+        void storedEdit.start(image, { tool: 'crop', source: blob }),
+    ),
+    rotate: startOn((image, blob) => void rotation.start(image, blob)),
+    adjust: startOn(adjust.start),
+    cropByHand: (image: ImageEntry, size: Size) =>
+      startOn((shown, blob) => {
+        storedEdit.cancel();
+        manualCrop.start(shown, { size, source: blob });
+      })(image),
+  };
+  /** Ends the session and its tools, asking first where edits would be lost; whether it ended. */
+  const leave = async () => {
+    if (!(await session.leave())) return false;
+    cancelTools();
+    return true;
+  };
+  return {
+    session,
+    sessionState,
+    rotation,
+    storedEdit,
+    manualCrop,
+    adjust,
+    open,
+    toolOpen,
+    cancelTools,
+    tools,
+    leave,
+  };
 }
 
-/** Room under the photo for the bottom bar, or the open tool's panel, plus safe area. */
-export function bottomReserve({
-  draft,
-  edit,
-  crop,
-  adjustDraft,
-}: OpenEdits): string {
+/** What the viewer shows of `image`: the session's photo once an edit changed it, else the stored one. */
+export function shownPhotoOf(
+  image: ImageEntry,
+  state: SessionState,
+): ShownPhoto {
+  if (state.kind !== 'open')
+    return { key: image.pathFull, url: image.urlFull ?? '' };
+  const photo = currentPhoto(state.session);
+  if (photo.key === 0) return { key: image.pathFull, url: image.urlFull ?? '' };
+  return { key: `${image.pathFull}#${photo.key}`, blob: photo.blob };
+}
+
+/** Room under the photo for the bottom bar, or the open panel, plus safe area. */
+export function bottomReserve(
+  { draft, edit, crop, adjustDraft }: OpenEdits,
+  sessionState: SessionState,
+): string {
   if (adjustDraft.kind === 'adjusting') {
     return 'pb-[calc(14rem+env(safe-area-inset-bottom))]';
   }
@@ -82,6 +140,9 @@ export function bottomReserve({
   }
   if (edit.kind !== 'closed') {
     return 'pb-[calc(9rem+env(safe-area-inset-bottom))]';
+  }
+  if (sessionState.kind !== 'closed') {
+    return 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]';
   }
   return 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]';
 }

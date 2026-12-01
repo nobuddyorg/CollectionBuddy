@@ -11,7 +11,7 @@ import {
   type Corner,
   type Shift,
 } from '../../lib/manualCropFrame';
-import type { ImageEntry } from './types';
+import { usePhotoSource, type ShownPhoto } from './shownPhoto';
 import type { ManualCrop, ManualCropApi } from './useManualCrop';
 
 type Framing = Extract<ManualCrop, { kind: 'framing' }>;
@@ -54,21 +54,22 @@ const CORNERS: {
 
 const share = (value: number, of: number) => `${(100 * value) / of}%`;
 
-/** The stored photo with a frame over it to drag, and its corners to resize: the crop shows as the undimmed part. */
+/** The session's photo with a frame over it to drag, and its corners to resize: the crop shows as the undimmed part. */
 export function ManualCropView({
-  image,
+  photo,
   alt,
   crop,
   actions,
   backdropClass,
 }: {
-  image: ImageEntry;
+  photo: ShownPhoto;
   alt: string;
   crop: Framing;
   actions: Pick<ManualCropApi, 'move' | 'resize'>;
   backdropClass: string;
 }) {
   const { t } = useI18n();
+  const source = usePhotoSource(photo);
   const areaRef = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const { size, frame } = crop;
@@ -134,7 +135,7 @@ export function ManualCropView({
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- the static export is unoptimized */}
       <img
-        src={image.urlFull}
+        {...source}
         alt={alt}
         crossOrigin="anonymous"
         draggable={false}
