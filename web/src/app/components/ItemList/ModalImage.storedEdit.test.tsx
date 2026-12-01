@@ -14,6 +14,7 @@ import {
 } from '../CenteredModal/appRoot.test-support';
 import { ToastWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
+import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
 
 const downloadImageObject = vi.hoisted(() => vi.fn());
@@ -78,6 +79,7 @@ function renderModal(
 }
 
 async function startCropping() {
+  await openEdits();
   await userEvent.click(screen.getByTestId('crop-image'));
   // The stored photo's download and the worker's answer settle.
   await act(async () => {});
@@ -113,26 +115,28 @@ beforeEach(() => {
 afterEach(removeAppRoot);
 
 describe('cropping the shown photo to its item', () => {
-  it('is offered to an editor who opted in to background removal, with an accessible name', () => {
+  it('is offered to an editor who opted in to background removal, with an accessible name', async () => {
     renderModal();
+    await openEdits();
     expect(
       screen.getByRole('button', { name: 'Crop to the item' }),
     ).toBeEnabled();
   });
 
-  it('is not offered without background removal, which finds the item', () => {
+  it('is not offered without background removal, which finds the item', async () => {
     renderModal({ offerRemoveBackground: false });
+    await openEdits();
     expect(screen.queryByTestId('crop-image')).not.toBeInTheDocument();
   });
 
   it('is not offered to a viewer of a shared collection', () => {
     renderModal({ readOnly: true });
-    expect(screen.queryByTestId('crop-image')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('edit-photo')).not.toBeInTheDocument();
   });
 
   it('waits while the entry is busy', () => {
     renderModal({ busy: true });
-    expect(screen.getByTestId('crop-image')).toBeDisabled();
+    expect(screen.getByTestId('edit-photo')).toBeDisabled();
   });
 
   it('says where it has got to, in place of Previous and Next, and holds the other tools meanwhile', async () => {
@@ -143,6 +147,7 @@ describe('cropping the shown photo to its item', () => {
     });
     renderModal();
 
+    await openEdits();
     await userEvent.click(screen.getByTestId('crop-image'));
     expect(
       within(screen.getByRole('group', { name: 'Crop photo' })).getByTestId(
@@ -157,14 +162,10 @@ describe('cropping the shown photo to its item', () => {
 
     expect(screen.getByTestId('edit-save')).toBeDisabled();
     expect(screen.queryByTestId('previous-image')).not.toBeInTheDocument();
-    for (const tool of [
-      'delete-image',
-      'remove-background-image',
-      'rotate-image',
-      'crop-image',
-    ]) {
+    for (const tool of ['delete-image', 'edit-photo']) {
       expect(screen.getByTestId(tool)).toBeDisabled();
     }
+    expect(screen.queryByTestId('edit-tools')).not.toBeInTheDocument();
   });
 
   it('shows the crop in the original’s place, and saves it as the upload', async () => {
@@ -309,12 +310,13 @@ describe('cropping the shown photo to its item', () => {
     view.rerender({ images: [photo('b')] });
 
     expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
-    expect(screen.getByTestId('crop-image')).toBeEnabled();
+    expect(screen.getByTestId('edit-photo')).toBeEnabled();
   });
 });
 
 describe('removing the shown photo’s background, in the viewer as a crop is', () => {
   async function startRemoving() {
+    await openEdits();
     await userEvent.click(
       screen.getByRole('button', { name: 'Remove background' }),
     );
@@ -329,6 +331,7 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     });
     const { onClose } = renderModal({ index: 1 });
 
+    await openEdits();
     await userEvent.click(
       screen.getByRole('button', { name: 'Remove background' }),
     );
@@ -411,7 +414,7 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     renderModal();
     await startRemoving();
 
-    for (const tool of ['crop-image', 'rotate-image', 'delete-image']) {
+    for (const tool of ['edit-photo', 'delete-image']) {
       expect(screen.getByTestId(tool)).toBeDisabled();
     }
   });

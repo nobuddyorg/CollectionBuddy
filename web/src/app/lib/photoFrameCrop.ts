@@ -5,16 +5,12 @@ import {
   type FrameCrop,
   type FrameCropAnswer,
 } from './frameCropJob';
+import { onMainThread, pngOf } from './mainThreadCanvas';
 import {
   askPhotoWorker,
   decodeUpright,
   workerCanDraw,
 } from './photoWorkerClient';
-
-const onMainThread = (size: { width: number; height: number }) =>
-  Object.assign(document.createElement('canvas'), size).getContext('2d', {
-    willReadFrequently: true,
-  });
 
 async function cropInWorker(file: Blob, box: Box): Promise<FrameCrop> {
   const answer = await askPhotoWorker<FrameCropAnswer>(
@@ -31,15 +27,7 @@ async function cropOnMainThread(file: Blob, box: Box): Promise<FrameCrop> {
     box,
     contextOfSize: onMainThread,
   });
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (encoded) =>
-        encoded
-          ? resolve(encoded)
-          : reject(new Error('The canvas encoded nothing')),
-      'image/png',
-    );
-  });
+  const blob = await pngOf(canvas);
   return { blob, transparent };
 }
 

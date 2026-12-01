@@ -109,6 +109,9 @@ describe('ItemList rotation', () => {
     await userEvent.click(screen.getByAltText('Item 1, image 1'));
     const viewer = screen.getByRole('dialog', { name: 'Full size image' });
     await userEvent.click(
+      within(viewer).getByRole('button', { name: 'Edit photo' }),
+    );
+    await userEvent.click(
       within(viewer).getByRole('button', { name: 'Rotate' }),
     );
     await userEvent.click(
@@ -142,7 +145,7 @@ describe('ItemList rotation', () => {
 
     await userEvent.click(screen.getByAltText('Item 1, image 1'));
 
-    expect(screen.queryByRole('button', { name: 'Rotate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit photo' })).toBeNull();
   });
 });
 
@@ -166,6 +169,9 @@ describe('ItemList crop', () => {
 
     await userEvent.click(screen.getByAltText('Item 1, image 1'));
     const viewer = screen.getByRole('dialog', { name: 'Full size image' });
+    await userEvent.click(
+      within(viewer).getByRole('button', { name: 'Edit photo' }),
+    );
     await userEvent.click(
       within(viewer).getByRole('button', { name: 'Crop to the item' }),
     );

@@ -114,6 +114,7 @@ test.describe('a collection shared with you to edit', () => {
       await expect(edited.locators.buttons.deleteImage).toHaveCount(0);
       await expect(edited.locators.uploadInput).toHaveCount(0);
       await edited.do.openImage();
+      await expect(app.viewer.locators.buttons.edit).toHaveCount(0);
       await expect(app.viewer.locators.buttons.rotate).toHaveCount(0);
       await app.viewer.do.close();
     } finally {

@@ -228,6 +228,7 @@ describe('ItemList background removal', () => {
     renderList();
 
     await userEvent.click(screen.getByAltText('Item 1, image 1'));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit photo' }));
     await userEvent.click(
       within(screen.getByRole('dialog', { name: 'Full size image' })).getByRole(
         'button',

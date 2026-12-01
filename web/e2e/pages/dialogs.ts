@@ -40,6 +40,10 @@ interface ImageViewer {
   (): Locator;
   do: {
     close(): Promise<void>;
+    /** Opens the edits under Edit, unless they are open already. */
+    openEdits(): Promise<void>;
+    /** Clicks Edit, opening or closing the edits. */
+    toggleEdits(): Promise<void>;
     deleteImage(): Promise<void>;
     previous(): Promise<void>;
     /** Opens the edit panel and cuts out the photo shown; the cut-out shows in its place once ready. */
@@ -78,18 +82,31 @@ interface ImageViewer {
     cancelCropByHand(): Promise<void>;
     /** Saves the hand-drawn crop and waits until it has taken the original's place. */
     saveCropByHand(): Promise<void>;
+    /** Opens the adjustment's sliders for the photo shown. */
+    adjust(): Promise<void>;
+    setAdjustment(
+      slider: 'brightness' | 'contrast' | 'saturation',
+      percent: number,
+    ): Promise<void>;
+    resetAdjustment(): Promise<void>;
+    cancelAdjustment(): Promise<void>;
+    /** Saves the adjustment and waits until the adjusted photo has taken the original's place. */
+    saveAdjustment(): Promise<void>;
   };
   locators: {
     buttons: {
       close: Locator;
       deleteImage: Locator;
+      edit: Locator;
       previous: Locator;
       removeBackground: Locator;
       rotate: Locator;
       crop: Locator;
       cropByHand: Locator;
       makeCover: Locator;
+      adjust: Locator;
     };
+    editTools: Locator;
     photo: Locator;
     position: Locator;
     rotation: {
@@ -108,6 +125,16 @@ interface ImageViewer {
       controls: Locator;
       status: Locator;
       preview: Locator;
+      cancel: Locator;
+      save: Locator;
+    };
+    adjust: {
+      controls: Locator;
+      preview: Locator;
+      brightness: Locator;
+      contrast: Locator;
+      saturation: Locator;
+      reset: Locator;
       cancel: Locator;
       save: Locator;
     };
@@ -195,13 +222,16 @@ export function initImageViewer(page: Page): ImageViewer {
     buttons: {
       close: root.getByTestId('close-image'),
       deleteImage: root.getByTestId('delete-image'),
+      edit: root.getByTestId('edit-photo'),
       previous: root.getByTestId('previous-image'),
       removeBackground: root.getByTestId('remove-background-image'),
       rotate: root.getByTestId('rotate-image'),
       crop: root.getByTestId('crop-image'),
       cropByHand: root.getByTestId('crop-by-hand'),
       makeCover: root.getByTestId('make-cover'),
+      adjust: root.getByTestId('adjust-image'),
     },
+    editTools: root.getByTestId('edit-tools'),
     photo: root.getByTestId('viewer-photo'),
     position: root.getByTestId('image-position'),
     rotation: {
@@ -223,6 +253,16 @@ export function initImageViewer(page: Page): ImageViewer {
       cancel: root.getByTestId('edit-cancel'),
       save: root.getByTestId('edit-save'),
     },
+    adjust: {
+      controls: root.getByTestId('adjust-controls'),
+      preview: root.getByTestId('adjust-preview'),
+      brightness: root.getByTestId('adjust-brightness'),
+      contrast: root.getByTestId('adjust-contrast'),
+      saturation: root.getByTestId('adjust-saturation'),
+      reset: root.getByTestId('adjust-reset'),
+      cancel: root.getByTestId('adjust-cancel'),
+      save: root.getByTestId('adjust-save'),
+    },
     manualCrop: {
       view: root.getByTestId('manual-crop'),
       frame: root.getByTestId('crop-frame'),
@@ -233,9 +273,22 @@ export function initImageViewer(page: Page): ImageViewer {
       instead: root.getByTestId('edit-crop-by-hand'),
     },
   };
+  // Every edit waits behind Edit; opening the group twice would close it.
+  const openEdits = async () => {
+    if (
+      (await locators.buttons.edit.getAttribute('aria-expanded')) !== 'true'
+    ) {
+      await locators.buttons.edit.click();
+    }
+    await expect(locators.editTools).toBeVisible();
+  };
   const interactions = {
     close: async () => {
       await locators.buttons.close.click();
+    },
+    openEdits,
+    toggleEdits: async () => {
+      await locators.buttons.edit.click();
     },
     // Opens the confirmation only: answering it is the caller's step.
     deleteImage: async () => {
@@ -247,6 +300,7 @@ export function initImageViewer(page: Page): ImageViewer {
     // The preview takes the photo's place, so its src is read before the edit starts.
     removeBackground: async () => {
       edited = (await locators.photo.getAttribute('src')) ?? '';
+      await openEdits();
       await locators.buttons.removeBackground.click();
       await expect(locators.edit.controls).toBeVisible();
     },
@@ -257,6 +311,7 @@ export function initImageViewer(page: Page): ImageViewer {
       await root.getByTestId('next-image').click();
     },
     rotate: async () => {
+      await openEdits();
       await locators.buttons.rotate.click();
       await expect(locators.rotation.controls).toBeVisible();
     },
@@ -294,8 +349,36 @@ export function initImageViewer(page: Page): ImageViewer {
     },
     cropToItem: async () => {
       edited = (await locators.photo.getAttribute('src')) ?? '';
+      await openEdits();
       await locators.buttons.crop.click();
       await expect(locators.edit.controls).toBeVisible();
+    },
+    adjust: async () => {
+      edited = (await locators.photo.getAttribute('src')) ?? '';
+      await openEdits();
+      await locators.buttons.adjust.click();
+      await expect(locators.adjust.controls).toBeVisible();
+    },
+    setAdjustment: async (
+      slider: 'brightness' | 'contrast' | 'saturation',
+      percent: number,
+    ) => {
+      await locators.adjust[slider].fill(String(percent));
+    },
+    resetAdjustment: async () => {
+      await locators.adjust.reset.click();
+    },
+    cancelAdjustment: async () => {
+      await locators.adjust.cancel.click();
+      await expect(locators.adjust.controls).toHaveCount(0);
+    },
+    saveAdjustment: async () => {
+      await expect(locators.adjust.save).toBeEnabled();
+      await locators.adjust.save.click();
+      await expect(locators.adjust.controls).toHaveCount(0);
+      await expect(locators.photo).not.toHaveAttribute('src', edited, {
+        timeout: 45_000,
+      });
     },
     cancelEdit: async () => {
       await locators.edit.cancel.click();
@@ -310,6 +393,7 @@ export function initImageViewer(page: Page): ImageViewer {
     // The frame is drawn over the photo once it has loaded, so the button waits for that.
     cropByHand: async () => {
       edited = (await locators.photo.getAttribute('src')) ?? '';
+      await openEdits();
       await expect(locators.buttons.cropByHand).toBeEnabled();
       await locators.buttons.cropByHand.click();
       await expect(locators.manualCrop.view).toBeVisible();
