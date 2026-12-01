@@ -99,6 +99,7 @@ describe('useBackgroundRemovalUpload, with the opt-in off', () => {
     expect(assessSharpness).toHaveBeenCalledWith(photo);
     expect(upload).toHaveBeenCalledExactlyOnceWith('item-1', { file: photo });
     expect(result.current.pending).toBeNull();
+    expect(toastError).not.toHaveBeenCalled();
     expect(load.loadBackgroundRemoval).not.toHaveBeenCalled();
     expect(load.loadCutoutReview).not.toHaveBeenCalled();
   });
@@ -219,6 +220,18 @@ describe('useBackgroundRemovalUpload, with the opt-in off', () => {
       'Only photos can be added.',
     );
     expect(uploadedNames(upload)).toEqual(['coin.jpg']);
+  });
+
+  it('uploads nothing once the list is gone before the check answers', async () => {
+    checkAnswersOnCue();
+    const { upload, result, unmount } = setup();
+    act(() => result.current.pickPhotos('item-1', [photo]));
+    unmount();
+
+    await answer('coin.jpg', 'sharp');
+    await settle();
+
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it('does nothing more for a pick of no photo at all', async () => {
