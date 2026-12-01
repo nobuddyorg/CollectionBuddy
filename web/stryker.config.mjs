@@ -1,5 +1,8 @@
 import { MUTATE_TARGETS } from './mutation-targets.mjs';
 
+// One below the measured 100, so a single new equivalent mutant cannot block unrelated work.
+export const BREAK_THRESHOLD = 99;
+
 // The dashboard reporter needs CI's API key; `json` feeds scripts/mutation-summary.mjs.
 const reporters = ['html', 'clear-text', 'progress', 'json'];
 if (process.env.STRYKER_DASHBOARD_API_KEY) reporters.push('dashboard');
@@ -37,11 +40,11 @@ const config = {
   mutate: MUTATE_TARGETS,
   // Blind to non-mutated, non-test files, so main forces a full run.
   incremental: true,
-  // One below the measured 100, so a single new equivalent mutant cannot block unrelated work.
+  // A CI shard scores a quarter of the targets; scripts/mutation-merge.mjs holds the merged report to the break.
   thresholds: {
     high: 100,
-    low: 99,
-    break: 99,
+    low: BREAK_THRESHOLD,
+    break: process.env.SHARD ? null : BREAK_THRESHOLD,
   },
 };
 
