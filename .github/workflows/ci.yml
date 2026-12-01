@@ -44,7 +44,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
         run: supabase/check-migration-history.sh "$BASE"
 
-      - uses: j178/prek-action@44924fe9ef4a6f88253c4b6b1bf11c689d3ce53d # v3.1.0
+      - uses: j178/prek-action@7b101f8338a08d2bd6fdb3625e4e7692428763a3 # v3.1.1
         with:
           extra-args: "--all-files"
           prek-version: "0.5.3"
@@ -163,7 +163,7 @@ jobs:
       # Reads the json-summary reporter vitest.config.mts adds for this step.
       - name: Add coverage report to job summary
         if: always()
-        uses: davelosert/vitest-coverage-report-action@8f86cfb56ed6d5613ea8cdc5259f207fbfd51ece # v2.13.1
+        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
         with:
           working-directory: web
           vite-config-path: vitest.config.mts
@@ -428,7 +428,7 @@ jobs:
             web/src web/scripts web/e2e supabase
 
       - name: Upload SARIF to code scanning
-        uses: github/codeql-action/upload-sarif@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: opengrep-results.sarif
           category: opengrep
