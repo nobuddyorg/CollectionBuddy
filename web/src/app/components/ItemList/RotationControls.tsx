@@ -8,7 +8,7 @@ import Icon, { IconType } from '../Icon';
 import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
 import { Spinner, StatusSpinner } from '../ui/Spinner';
 import {
-  canSave,
+  canApply,
   straighteningOf,
   type RotationDraft,
   type RotationDraftApi,
@@ -18,7 +18,7 @@ import {
 const FRAMED_ICON =
   'flex h-11 w-11 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset ring-control-border hover:bg-muted transition-colors disabled:opacity-60';
 
-/** The rotation's tools under the photo it previews: quarter turns, a free angle, Straighten where it applies, Save. */
+/** The rotation's tools under the photo it previews: quarter turns, a free angle, Straighten where it applies, Apply. */
 export function RotationControls({
   draft,
   actions,
@@ -32,7 +32,7 @@ export function RotationControls({
   const { t } = useI18n();
   const detentsId = useId();
   const { rotation } = draft;
-  const locked = busy || draft.saving;
+  const locked = busy || draft.applying;
   const straightening = straighteningOf(draft);
   // Reset takes the whole row unless the spinner or Straighten shares it.
   const hasSecondTool =
@@ -130,24 +130,24 @@ export function RotationControls({
           type="button"
           data-testid="rotation-cancel"
           onClick={actions.cancel}
-          disabled={draft.saving}
+          disabled={draft.applying}
           className={buttonClasses('w-full disabled:opacity-60')}
         >
           {t('common.cancel')}
         </button>
         <button
           type="button"
-          data-testid="rotation-save"
-          onClick={() => void actions.save()}
-          disabled={busy || !canSave(draft)}
-          aria-busy={draft.saving}
+          data-testid="rotation-apply"
+          onClick={() => void actions.apply()}
+          disabled={busy || !canApply(draft)}
+          aria-busy={draft.applying}
           className={filledButtonClasses(
             'primary',
             'flex w-full items-center justify-center gap-2 disabled:opacity-60',
           )}
         >
-          {draft.saving && <Spinner size="sm" />}
-          {t('common.save')}
+          {draft.applying && <Spinner size="sm" />}
+          {t('item_list.apply_edit')}
         </button>
       </div>
     </div>

@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { PhotoUpload } from '../../data/photoType';
 import type { PhotoInspection } from '../../lib/photoRotation';
 import {
   mountAppRoot,
   removeAppRoot,
 } from '../CenteredModal/appRoot.test-support';
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
 import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
@@ -18,7 +19,10 @@ vi.mock('../../data/images', () => ({ downloadImageObject }));
 const inspectForRotation = vi.hoisted(() =>
   vi.fn<(file: Blob) => Promise<PhotoInspection>>(),
 );
-vi.mock('../../lib/photoRotation', () => ({ inspectForRotation }));
+const rotatePhoto = vi.hoisted(() =>
+  vi.fn<(file: Blob, degrees: number) => Promise<PhotoUpload>>(),
+);
+vi.mock('../../lib/photoRotation', () => ({ inspectForRotation, rotatePhoto }));
 
 const photo = (name: string): ImageEntry => ({
   id: `id-${name}`,
@@ -26,6 +30,10 @@ const photo = (name: string): ImageEntry => ({
   urlFull: `https://example.test/${name}.webp`,
 });
 const source = new Blob(['stored'], { type: 'image/webp' });
+const rotated: PhotoUpload = {
+  file: new File(['turned'], 'rotated.png', { type: 'image/png' }),
+  encoding: 'opaque',
+};
 const OPAQUE: PhotoInspection = {
   transparent: false,
   straightening: { kind: 'none' },
@@ -45,21 +53,21 @@ function renderModal(
     onIndexChange: vi.fn(),
     onClose: vi.fn(),
     onDelete: vi.fn(),
-    onRotate: vi.fn(async () => {}),
+    onEdit: vi.fn(async () => {}),
     ...overrides,
   };
   const view = render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return {
     ...props,
     rerender: (next: Partial<Parameters<typeof ModalImage>[0]>) =>
       view.rerender(
-        <ToastWrapper>
+        <ToastConfirmWrapper>
           <ModalImage {...{ ...props, ...next }} />
-        </ToastWrapper>,
+        </ToastConfirmWrapper>,
       ),
   };
 }
@@ -91,6 +99,8 @@ beforeEach(() => {
   downloadImageObject.mockResolvedValue({ data: source, error: null });
   inspectForRotation.mockReset();
   inspectForRotation.mockResolvedValue(OPAQUE);
+  rotatePhoto.mockReset();
+  rotatePhoto.mockResolvedValue(rotated);
 });
 
 afterEach(removeAppRoot);
@@ -140,7 +150,7 @@ describe('rotating the shown photo', () => {
       'Straighten',
       'Reset',
       'Cancel',
-      'Save',
+      'Apply',
     ]) {
       expect(tools.getByRole('button', { name })).toBeInTheDocument();
     }
@@ -150,7 +160,7 @@ describe('rotating the shown photo', () => {
     );
   });
 
-  it('says it is still reading the photo, and cannot save before it has', async () => {
+  it('says it is still reading the photo, and cannot apply before it has', async () => {
     inspectForRotation.mockReturnValue(new Promise(() => {}));
     renderModal();
     await openEdits();
@@ -160,7 +170,7 @@ describe('rotating the shown photo', () => {
     expect(
       within(controls()).getByRole('status', { name: 'Reading the photo…' }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId('rotation-save')).toBeDisabled();
+    expect(screen.getByTestId('rotation-apply')).toBeDisabled();
   });
 
   it('previews a quarter turn live, framed as it will be stored', async () => {
@@ -276,49 +286,55 @@ describe('rotating the shown photo', () => {
     expect(frame.style.aspectRatio).toBe('909 / 601');
   });
 
-  it('saves the one turn, then closes its tools', async () => {
-    const { onRotate } = renderModal();
+  it('turns the session’s photo by the one turn, as a step that Save then stores', async () => {
+    const { onEdit } = renderModal();
     await startRotating();
-    expect(screen.getByTestId('rotation-save')).toBeDisabled();
+    expect(screen.getByTestId('rotation-apply')).toBeDisabled();
 
     await userEvent.click(screen.getByTestId('rotate-left'));
     fireEvent.change(screen.getByTestId('rotation-angle'), {
       target: { value: '-1.5' },
     });
-    await userEvent.click(screen.getByTestId('rotation-save'));
+    await userEvent.click(screen.getByTestId('rotation-apply'));
 
-    expect(onRotate).toHaveBeenCalledExactlyOnceWith(photo('a'), {
-      source,
-      degrees: 268.5,
-    });
+    expect(rotatePhoto).toHaveBeenCalledExactlyOnceWith(source, 268.5);
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
+    expect(onEdit).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId('session-save'));
+
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(
+      photo('a'),
+      expect.objectContaining({ encoding: 'opaque' }),
+    );
     expect(screen.getByTestId('previous-image')).toBeInTheDocument();
   });
 
-  it('saves to nothing without a handler, by default, and closes its tools', async () => {
-    renderModal({ onRotate: undefined });
+  it('saves to nothing without a handler, by default, and ends the session', async () => {
+    renderModal({ onEdit: undefined });
     await startRotating();
     await userEvent.click(screen.getByTestId('rotate-right'));
+    await userEvent.click(screen.getByTestId('rotation-apply'));
 
-    await userEvent.click(screen.getByTestId('rotation-save'));
+    await userEvent.click(screen.getByTestId('session-save'));
 
-    expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('edit-session')).not.toBeInTheDocument();
   });
 
-  it('shows it is saving and holds every tool until the save is in', async () => {
-    let finish!: () => void;
-    renderModal({
-      onRotate: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    });
+  it('shows it is applying and holds every tool until the turn is made', async () => {
+    let finish!: (photo: PhotoUpload) => void;
+    rotatePhoto.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderModal();
     await startRotating();
     await userEvent.click(screen.getByTestId('rotate-right'));
 
-    await userEvent.click(screen.getByTestId('rotation-save'));
+    await userEvent.click(screen.getByTestId('rotation-apply'));
 
-    expect(screen.getByTestId('rotation-save')).toHaveAttribute(
+    expect(screen.getByTestId('rotation-apply')).toHaveAttribute(
       'aria-busy',
       'true',
     );
@@ -328,12 +344,13 @@ describe('rotating the shown photo', () => {
       'rotation-angle',
       'rotation-reset',
       'rotation-cancel',
-      'rotation-save',
+      'rotation-apply',
     ]) {
       expect(screen.getByTestId(tool)).toBeDisabled();
     }
-    await act(async () => finish());
+    await act(async () => finish(rotated));
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('session-save')).toBeEnabled();
   });
 
   it('holds its tools while another change to the entry’s photos is on its way', async () => {
@@ -344,27 +361,32 @@ describe('rotating the shown photo', () => {
     view.rerender({ busy: true });
 
     expect(screen.getByTestId('rotate-right')).toBeDisabled();
-    expect(screen.getByTestId('rotation-save')).toBeDisabled();
+    expect(screen.getByTestId('rotation-apply')).toBeDisabled();
     expect(screen.getByTestId('rotation-cancel')).toBeEnabled();
   });
 
-  it('changes nothing on Cancel', async () => {
-    const { onRotate } = renderModal();
+  it('changes nothing on Cancel, back in the session', async () => {
+    const { onEdit } = renderModal();
     await startRotating();
     await userEvent.click(screen.getByTestId('rotate-right'));
 
     await userEvent.click(screen.getByTestId('rotation-cancel'));
 
-    expect(onRotate).not.toHaveBeenCalled();
+    expect(rotatePhoto).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('session-save')).toBeDisabled();
   });
 
-  it('cancels on Escape and leaves the viewer open; the next Escape closes it', async () => {
+  it('cancels on Escape, then leaves the session, and only then closes the viewer', async () => {
     const { onClose } = renderModal();
     await startRotating();
 
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('edit-session')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByTestId('edit-session')).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.keyboard('{Escape}');
@@ -418,11 +440,8 @@ describe('rotating the shown photo', () => {
     expect(screen.getByTestId('edit-photo')).toBeEnabled();
   });
 
-  it('closes its tools and says so when the photo cannot be read', async () => {
-    downloadImageObject.mockResolvedValue({
-      data: null,
-      error: new Error('Object not found'),
-    });
+  it('closes its tools and says so when the photo cannot be inspected', async () => {
+    inspectForRotation.mockRejectedValue(new Error('Undecodable'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
     renderModal();
 
@@ -430,7 +449,7 @@ describe('rotating the shown photo', () => {
 
     expect(screen.queryByTestId('rotation-controls')).not.toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This photo could not be loaded to rotate it.',
+      'This photo could not be rotated.',
     );
   });
 });

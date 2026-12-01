@@ -125,4 +125,6 @@ export const MUTATE_TARGETS = [
   'src/app/lib/photoAdjustment.ts',
   'src/app/lib/adjustJob.ts',
   'src/app/components/ItemList/useAdjustDraft.ts',
+  'src/app/components/ItemList/editSession.ts',
+  'src/app/components/ItemList/useEditSession.ts',
 ];

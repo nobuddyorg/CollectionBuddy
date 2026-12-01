@@ -7,8 +7,6 @@ import { ToastWrapper } from '../providers.test-support';
 import type { ImageEntry } from './types';
 import { useManualCrop, type ManualCrop } from './useManualCrop';
 
-const downloadImageObject = vi.hoisted(() => vi.fn());
-vi.mock('../../data/images', () => ({ downloadImageObject }));
 const cropPhotoToFrame = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/photoFrameCrop', () => ({ cropPhotoToFrame }));
 
@@ -18,7 +16,7 @@ const image: ImageEntry = {
   urlFull: 'https://example.test/photo.webp',
 };
 const SIZE = { width: 1000, height: 600 };
-const stored = new Blob(['stored'], { type: 'image/webp' });
+const source = new Blob(['session'], { type: 'image/png' });
 const cropped: PhotoUpload = {
   file: new File(['png'], 'cropped.png', { type: 'image/png' }),
   encoding: 'opaque',
@@ -31,22 +29,28 @@ const framing = (crop: ManualCrop): Framing => {
   return crop;
 };
 
-function renderCrop(
-  onSave = vi.fn<(image: ImageEntry, photo: PhotoUpload) => Promise<void>>(
-    async () => {},
-  ),
-) {
-  const hook = renderHook(() => useManualCrop(onSave), {
+function renderCrop(onApply = vi.fn<(photo: PhotoUpload) => void>()) {
+  const hook = renderHook(() => useManualCrop(onApply), {
     wrapper: ToastWrapper,
   });
-  act(() => hook.result.current.start(image, SIZE));
-  return { ...hook, onSave };
+  act(() => hook.result.current.start(image, { size: SIZE, source }));
+  return { ...hook, onApply };
+}
+
+/** A crop that waits until the test lets it finish. */
+function pendingCrop() {
+  let finish!: (photo: PhotoUpload) => void;
+  cropPhotoToFrame.mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }),
+  );
+  return (photo: PhotoUpload) => finish(photo);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.setItem('lang', 'en');
-  downloadImageObject.mockResolvedValue({ data: stored, error: null });
   cropPhotoToFrame.mockResolvedValue(cropped);
 });
 
@@ -66,10 +70,11 @@ describe('useManualCrop', () => {
     expect(result.current.crop).toEqual({
       kind: 'framing',
       image,
+      source,
       size: SIZE,
       frame: { x: 140, y: 30, width: 720, height: 540 },
       locked: true,
-      saving: false,
+      applying: false,
     });
   });
 
@@ -122,88 +127,76 @@ describe('useManualCrop', () => {
   });
 
   it('cancels without touching the photo', () => {
-    const { result, onSave } = renderCrop();
+    const { result, onApply } = renderCrop();
 
     act(() => result.current.cancel());
 
     expect(result.current.crop).toEqual({ kind: 'closed' });
-    expect(downloadImageObject).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(cropPhotoToFrame).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
   });
 
-  it('crops the stored photo to the frame in whole pixels, and hands the crop on to be saved', async () => {
-    const { result, onSave } = renderCrop();
+  it('crops the session’s photo to the frame in whole pixels, and hands the crop on as a step', async () => {
+    const { result, onApply } = renderCrop();
     const from = framing(result.current.crop).frame;
     act(() => result.current.move(from, { x: 0.4, y: -0.6 }));
 
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
-    expect(downloadImageObject).toHaveBeenCalledWith(image.pathFull);
-    expect(cropPhotoToFrame).toHaveBeenCalledWith(stored, {
+    expect(cropPhotoToFrame).toHaveBeenCalledWith(source, {
       x: 140,
       y: 29,
       width: 720,
       height: 540,
     });
-    expect(onSave).toHaveBeenCalledWith(image, cropped);
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(cropped);
     expect(result.current.crop).toEqual({ kind: 'closed' });
   });
 
-  it('holds the frame still while saving, and saves only once', async () => {
-    let release!: () => void;
-    const onSave = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          release = resolve;
-        }),
-    );
-    const { result } = renderCrop(onSave);
+  it('holds the frame still while applying, and applies only once', async () => {
+    const finish = pendingCrop();
+    const { result, onApply } = renderCrop();
     const from = framing(result.current.crop).frame;
 
-    let saving!: Promise<void>;
+    let applying!: Promise<void>;
     act(() => {
-      saving = result.current.save();
+      applying = result.current.apply();
     });
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(framing(result.current.crop).saving).toBe(true);
+    expect(framing(result.current.crop).applying).toBe(true);
     act(() => result.current.move(from, { x: 50, y: 0 }));
     act(() => result.current.toggleLock());
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
     expect(framing(result.current.crop)).toMatchObject({
       frame: from,
       locked: true,
     });
-    expect(downloadImageObject).toHaveBeenCalledOnce();
+    expect(cropPhotoToFrame).toHaveBeenCalledOnce();
     await act(async () => {
-      release();
-      await saving;
+      finish(cropped);
+      await applying;
     });
+    expect(onApply).toHaveBeenCalledOnce();
     expect(result.current.crop).toEqual({ kind: 'closed' });
   });
 
-  it('says so, and keeps the original, when the stored photo cannot be loaded', async () => {
-    downloadImageObject.mockResolvedValue({
-      data: null,
-      error: new Error('offline'),
+  it('drops a crop that lands after Cancel, leaving a newer frame open', async () => {
+    const finish = pendingCrop();
+    const { result, onApply } = renderCrop();
+    let applying!: Promise<void>;
+    act(() => {
+      applying = result.current.apply();
     });
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    const { result, onSave } = renderCrop();
 
-    await act(() => result.current.save());
+    act(() => result.current.cancel());
+    act(() => result.current.start(image, { size: SIZE, source }));
+    await act(async () => {
+      finish(cropped);
+      await applying;
+    });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This photo could not be loaded to crop it. Please try again.',
-    );
-    expect(cropPhotoToFrame).not.toHaveBeenCalled();
-    expect(onSave).not.toHaveBeenCalled();
-    expect(result.current.crop).toEqual({ kind: 'closed' });
-    consoleError.mockRestore();
+    expect(onApply).not.toHaveBeenCalled();
+    expect(result.current.crop.kind).toBe('framing');
   });
 
   it('says so, and keeps the original, when the crop itself fails', async () => {
@@ -211,29 +204,33 @@ describe('useManualCrop', () => {
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
-    const { result, onSave } = renderCrop();
+    const { result, onApply } = renderCrop();
 
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This photo could not be cropped. The original is unchanged; please try again.',
     );
-    expect(onSave).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith(
+      'crop photo',
+      new Error('no canvas'),
+    );
+    expect(onApply).not.toHaveBeenCalled();
     expect(result.current.crop).toEqual({ kind: 'closed' });
     consoleError.mockRestore();
   });
 
-  it('does nothing on save or a change while closed', async () => {
-    const { result, onSave } = renderCrop();
+  it('does nothing on Apply or a change while closed', async () => {
+    const { result, onApply } = renderCrop();
     act(() => result.current.cancel());
 
     act(() => result.current.toggleLock());
     act(() =>
       result.current.move({ x: 0, y: 0, width: 1, height: 1 }, { x: 1, y: 1 }),
     );
-    await act(() => result.current.save());
+    await act(() => result.current.apply());
 
     expect(result.current.crop).toEqual({ kind: 'closed' });
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
   });
 });

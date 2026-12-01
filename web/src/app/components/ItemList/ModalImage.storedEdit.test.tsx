@@ -12,7 +12,7 @@ import {
   mountAppRoot,
   removeAppRoot,
 } from '../CenteredModal/appRoot.test-support';
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
 import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
@@ -63,17 +63,17 @@ function renderModal(
     ...overrides,
   };
   const view = render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return {
     ...props,
     rerender: (next: Partial<Parameters<typeof ModalImage>[0]>) =>
       view.rerender(
-        <ToastWrapper>
+        <ToastConfirmWrapper>
           <ModalImage {...{ ...props, ...next }} />
-        </ToastWrapper>,
+        </ToastConfirmWrapper>,
       ),
   };
 }
@@ -153,14 +153,14 @@ describe('cropping the shown photo to its item', () => {
       within(screen.getByRole('group', { name: 'Crop photo' })).getByTestId(
         'edit-status',
       ),
-    ).toHaveTextContent('Reading the photo…');
+    ).toHaveTextContent('Finding the item…');
     await vi.waitFor(() => expect(cropToObject).toHaveBeenCalled());
     act(() => report!({ stage: 'download', loaded: 1, total: 2 }));
     expect(status()).toHaveTextContent('Downloading model: 50%');
     act(() => report!({ stage: 'analyze' }));
     expect(status()).toHaveTextContent('Finding the item…');
 
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
+    expect(screen.getByTestId('edit-apply')).toBeDisabled();
     expect(screen.queryByTestId('previous-image')).not.toBeInTheDocument();
     for (const tool of ['delete-image', 'edit-photo']) {
       expect(screen.getByTestId(tool)).toBeDisabled();
@@ -168,7 +168,7 @@ describe('cropping the shown photo to its item', () => {
     expect(screen.queryByTestId('edit-tools')).not.toBeInTheDocument();
   });
 
-  it('shows the crop in the original’s place, and saves it as the upload', async () => {
+  it('shows the crop in the original’s place, and applies it as a step that Save stores', async () => {
     const { onEdit } = renderModal();
     await startCropping();
 
@@ -182,23 +182,28 @@ describe('cropping the shown photo to its item', () => {
     );
     expect(screen.queryByTestId('viewer-photo')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByTestId('edit-save'));
+    await userEvent.click(screen.getByTestId('edit-apply'));
 
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('viewer-photo')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('session-save'));
     expect(onEdit).toHaveBeenCalledExactlyOnceWith(
       photo('a'),
       expect.objectContaining({ encoding: 'opaque' }),
     );
-    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
-    expect(screen.getByTestId('viewer-photo')).toBeInTheDocument();
   });
 
-  it('saves to nothing without a handler, by default', async () => {
-    renderModal({ onEdit: undefined });
+  it('shows the applied crop from memory, in the photo’s place', async () => {
+    renderModal();
     await startCropping();
 
-    await userEvent.click(screen.getByTestId('edit-save'));
+    await userEvent.click(screen.getByTestId('edit-apply'));
 
-    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
+    expect(screen.getByTestId('viewer-photo')).toHaveAttribute(
+      'src',
+      'blob:crop',
+    );
   });
 
   it('lays a see-through crop on the chosen backdrop, and an opaque one on none', async () => {
@@ -217,38 +222,16 @@ describe('cropping the shown photo to its item', () => {
     expect(screen.getByTestId('edit-preview')).not.toHaveClass('bg-black');
   });
 
-  it('shows it is saving and holds Cancel until the save is in', async () => {
-    let finish!: () => void;
-    renderModal({
-      onEdit: () =>
-        new Promise<void>((resolve) => {
-          finish = resolve;
-        }),
-    });
-    await startCropping();
-
-    await userEvent.click(screen.getByTestId('edit-save'));
-
-    expect(screen.getByTestId('edit-save')).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
-    expect(screen.getByTestId('edit-cancel')).toBeDisabled();
-    await act(async () => finish());
-    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
-  });
-
-  it('cannot save while another change to the entry’s photos is on its way', async () => {
+  it('cannot apply while another change to the entry’s photos is on its way', async () => {
     const view = renderModal();
     await startCropping();
 
     view.rerender({ busy: true });
 
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
+    expect(screen.getByTestId('edit-apply')).toBeDisabled();
   });
 
-  it('says the photo is cropped to its item already, with nothing to save', async () => {
+  it('says the photo is cropped to its item already, with nothing to apply', async () => {
     cropToObject.mockResolvedValue({ kind: 'already-framed' });
     renderModal();
     await startCropping();
@@ -256,7 +239,7 @@ describe('cropping the shown photo to its item', () => {
     expect(status()).toHaveTextContent(
       'This photo is cropped to its item already.',
     );
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
+    expect(screen.getByTestId('edit-apply')).toBeDisabled();
     expect(screen.getByTestId('viewer-photo')).toBeInTheDocument();
   });
 
@@ -347,10 +330,10 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     expect(status()).toHaveTextContent('Downloading model: 75%');
     act(() => report!({ stage: 'analyze' }));
     expect(status()).toHaveTextContent('Removing the background…');
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
+    expect(screen.getByTestId('edit-apply')).toBeDisabled();
   });
 
-  it('shows the cut-out in the photo’s place on the chosen backdrop, and saves it see-through', async () => {
+  it('shows the cut-out in the photo’s place on the chosen backdrop, and Save stores it see-through', async () => {
     window.localStorage.setItem('photoBackdrop', 'white');
     const { onEdit } = renderModal();
     await startRemoving();
@@ -362,16 +345,17 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     );
     expect(preview).toHaveClass('bg-white');
 
-    await userEvent.click(screen.getByTestId('edit-save'));
+    await userEvent.click(screen.getByTestId('edit-apply'));
+    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('session-save'));
 
     expect(onEdit).toHaveBeenCalledExactlyOnceWith(
       photo('a'),
       expect.objectContaining({ encoding: 'transparent' }),
     );
-    expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
   });
 
-  it('says when no item was found, with nothing to save', async () => {
+  it('says when no item was found, with nothing to apply', async () => {
     removeBackground.mockRejectedValue(new NoObjectFoundError());
     renderModal();
     await startRemoving();
@@ -379,7 +363,7 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     expect(status()).toHaveTextContent(
       'No item was found in this photo, so there is no background to remove.',
     );
-    expect(screen.getByTestId('edit-save')).toBeDisabled();
+    expect(screen.getByTestId('edit-apply')).toBeDisabled();
   });
 
   it('closes and says so when the background cannot be removed', async () => {
@@ -394,18 +378,18 @@ describe('removing the shown photo’s background, in the viewer as a crop is', 
     );
   });
 
-  it('closes and says so when the stored photo cannot be loaded', async () => {
+  it('offers no edit and says so when the stored photo cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     downloadImageObject.mockResolvedValue({
       data: null,
       error: new Error('Object not found'),
     });
     renderModal();
-    await startRemoving();
+    await openEdits();
 
-    expect(removeBackground).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('edit-tools')).not.toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This photo could not be loaded to remove its background.',
+      'This photo could not be loaded to edit it.',
     );
   });
 

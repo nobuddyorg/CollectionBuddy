@@ -18,8 +18,9 @@ import { StatusSpinner } from '../ui/Spinner';
 import type { PhotoUpload } from '../../data/photoType';
 import { StoredEditControls, StoredEditPreview } from './StoredEditControls';
 import { RotationControls } from './RotationControls';
-import { bottomReserve, usePhotoEdits } from './usePhotoEdits';
-import type { RotationEdit } from './useRotationDraft';
+import { EditSessionControls } from './EditSessionControls';
+import type { SessionState } from './useEditSession';
+import { bottomReserve, shownPhotoOf, usePhotoEdits } from './usePhotoEdits';
 import { ViewerPhoto, type Shown } from './ViewerPhoto';
 import { ViewerTools } from './ViewerTools';
 import { AdjustControls } from './AdjustControls';
@@ -34,7 +35,6 @@ export function ModalImage({
   onClose,
   onDelete,
   offerRemoveBackground = false,
-  onRotate = async () => {},
   onEdit = async () => {},
   onMakeCover = () => {},
   busy = false,
@@ -50,9 +50,7 @@ export function ModalImage({
   onDelete: (image: ImageEntry) => void;
   /** Only where this browser opted in to background removal, and only to an editor. */
   offerRemoveBackground?: boolean;
-  /** Saves a confirmed rotation; the viewer previews it until then. */
-  onRotate?: (image: ImageEntry, edit: RotationEdit) => Promise<void>;
-  /** Saves a confirmed crop, drawn by hand or found by the model, or a cut-out, in the photo's place. */
+  /** Saves an edit session's photo, however many edits made it, in the photo's place. */
   onEdit?: (image: ImageEntry, photo: PhotoUpload) => Promise<void>;
   /** Makes the shown photo its entry's cover; not offered on the cover itself, the first. */
   onMakeCover?: (image: ImageEntry) => void;
@@ -72,12 +70,9 @@ export function ModalImage({
   const open = clampedIndex !== null;
   const current = open ? images[clampedIndex] : null;
 
-  // The photo whose edits show under Edit: another photo, or a closed viewer, shows them closed.
-  const [editsOpenOn, setEditsOpenOn] = useState<string | null>(null);
   const editToggleRef = useRef<HTMLButtonElement>(null);
   const goTo = useCallback(
     (position: number) => {
-      setEditsOpenOn(null);
       onIndexChange(((position % count) + count) % count);
     },
     [count, onIndexChange],
@@ -91,28 +86,23 @@ export function ModalImage({
   // The chosen backdrop behind a cut-out's see-through background; not behind a failed photo's alt text.
   const [shown, setShown] = useState<Shown>({ path: '', width: 0, height: 0 });
   const { backdrop } = usePhotoBackdrop();
-  const tools = usePhotoEdits({ current, onRotate, onEdit });
-  const { rotation, storedEdit, manualCrop, adjust, editing } = tools;
-  const { draft, edit, crop, adjustDraft } = tools.open;
-  const editsExpanded =
-    !editing && current !== null && editsOpenOn === current.id;
-  const cancelTools = tools.cancel;
-  // Starting an edit closes the group: its own panel takes over.
-  const startingEdit =
-    (run: (image: ImageEntry) => void) => (image: ImageEntry) => {
-      setEditsOpenOn(null);
-      run(image);
-    };
-  // Framed over the photo as shown, so only once it has loaded, at its stored size.
-  const photoShown = current !== null && shown.path === current.pathFull;
-  const cropByHand = (image: ImageEntry) => {
-    storedEdit.cancel();
-    manualCrop.start(image, { width: shown.width, height: shown.height });
+  const edits = usePhotoEdits({ current, onSave: onEdit });
+  const { session, sessionState, rotation, storedEdit, manualCrop, adjust } =
+    edits;
+  const { draft, edit, crop, adjustDraft } = edits.open;
+  // An open session holds the viewer: no paging, delete or cover until it is saved or left.
+  const editing = sessionState.kind !== 'closed';
+  const editsExpanded = editing && !edits.toolOpen;
+  const photo = current ? shownPhotoOf(current, sessionState) : null;
+  // Framed over the photo as shown, so only once it has loaded, at its size.
+  const photoShown = photo !== null && shown.path === photo.key;
+  const cropByHand = (image: ImageEntry) =>
+    edits.tools.cropByHand(image, { width: shown.width, height: shown.height });
+  const close = async () => {
+    if (await edits.leave()) onClose();
   };
-  const close = () => {
-    cancelTools();
-    setEditsOpenOn(null);
-    onClose();
+  const leaveSession = async () => {
+    if (await edits.leave()) editToggleRef.current?.focus();
   };
 
   const onTouchStart = useCallback((event: React.TouchEvent) => {
@@ -150,14 +140,13 @@ export function ModalImage({
   useInertBackground(open);
 
   // One layer for Escape and the arrows alike, so a confirm raised on top takes all three.
-  // While editing, Escape ends the edit and the arrows belong to the rotation's slider.
+  // While editing, Escape ends the open tool, then the session, and the arrows belong to the rotation's slider.
   useTopmostKeydown(open, (event) => {
     if (editing) {
-      if (event.key === 'Escape') cancelTools();
-    } else if (event.key === 'Escape' && editsExpanded) {
-      setEditsOpenOn(null);
-      editToggleRef.current?.focus();
-    } else if (event.key === 'Escape') close();
+      if (event.key !== 'Escape') return;
+      if (edits.toolOpen) edits.cancelTools();
+      else void leaveSession();
+    } else if (event.key === 'Escape') void close();
     else if (count > 1 && event.key === 'ArrowLeft') goTo(clampedIndex! - 1);
     else if (count > 1 && event.key === 'ArrowRight') goTo(clampedIndex! + 1);
   });
@@ -184,7 +173,7 @@ export function ModalImage({
         {/* Pinned to the corner: stacked under a max-h-full image it landed past the bottom of the overlay. */}
         <button
           data-testid="close-image"
-          onClick={close}
+          onClick={() => void close()}
           className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 w-11 h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted transition-colors"
           title={t('common.close')}
           aria-label={t('common.close')}
@@ -197,16 +186,12 @@ export function ModalImage({
             image={current}
             actions={{
               delete: onDelete,
-              removeBackground: startingEdit(
-                (image) => void storedEdit.start(image, 'cut-out'),
-              ),
-              rotate: startingEdit((image) => void rotation.start(image)),
+              removeBackground: edits.tools.removeBackground,
+              rotate: edits.tools.rotate,
               makeCover: onMakeCover,
-              cropToItem: startingEdit(
-                (image) => void storedEdit.start(image, 'crop'),
-              ),
-              cropByHand: startingEdit(cropByHand),
-              adjust: startingEdit(adjust.start),
+              cropToItem: edits.tools.cropToItem,
+              cropByHand,
+              adjust: edits.tools.adjust,
             }}
             offerRemoveBackground={offerRemoveBackground}
             isCover={clampedIndex === 0}
@@ -214,7 +199,10 @@ export function ModalImage({
             photoShown={photoShown}
             edits={{
               expanded: editsExpanded,
-              toggle: () => setEditsOpenOn(editsExpanded ? null : current.id),
+              toggle: () =>
+                editing ? void leaveSession() : void session.start(current),
+              disabled: busy || edits.toolOpen || isSaving(sessionState),
+              ready: !busy && sessionState.kind === 'open',
             }}
             toggleRef={editToggleRef}
           />
@@ -239,6 +227,13 @@ export function ModalImage({
         )}
         {adjustDraft.kind === 'adjusting' && (
           <AdjustControls draft={adjustDraft} actions={adjust} busy={busy} />
+        )}
+        {editsExpanded && (
+          <EditSessionControls
+            state={sessionState}
+            actions={{ ...session, cancel: () => void leaveSession() }}
+            busy={busy}
+          />
         )}
 
         {count > 1 && !editing && (
@@ -281,7 +276,7 @@ export function ModalImage({
 
         {/* pb reserves the bottom bar, or the open tool's panel, plus safe area, so a tall photo's edge sits above it. */}
         <div
-          className={`absolute inset-0 flex items-center justify-center p-4 pt-16 ${bottomReserve(tools.open)}`}
+          className={`absolute inset-0 flex items-center justify-center p-4 pt-16 ${bottomReserve(edits.open, sessionState)}`}
           // The preview sizes itself in container units: no measuring, and it follows a resize.
           style={{ containerType: 'size' }}
         >
@@ -291,9 +286,9 @@ export function ModalImage({
               backdropClass={photoBackdropClass(backdrop)}
             />
           )}
-          {crop.kind === 'framing' && current.urlFull && (
+          {crop.kind === 'framing' && photo && current.urlFull && (
             <ManualCropView
-              image={current}
+              photo={photo}
               alt={alt}
               crop={crop}
               actions={manualCrop}
@@ -302,20 +297,21 @@ export function ModalImage({
           )}
           {edit.kind !== 'ready' &&
             crop.kind === 'closed' &&
+            photo &&
             current.urlFull && (
               <ViewerPhoto
-                key={current.pathFull}
-                image={current}
+                key={photo.key}
+                photo={photo}
                 alt={alt}
                 draft={draft}
                 adjust={adjustDraft}
                 shown={shown}
                 backdropClass={photoBackdropClass(backdrop)}
-                onLoad={(photo) =>
+                onLoad={(loaded) =>
                   setShown({
-                    path: current.pathFull,
-                    width: photo.naturalWidth,
-                    height: photo.naturalHeight,
+                    path: photo.key,
+                    width: loaded.naturalWidth,
+                    height: loaded.naturalHeight,
                   })
                 }
                 onClick={() => {
@@ -323,7 +319,7 @@ export function ModalImage({
                     suppressImageClickRef.current = false;
                     return;
                   }
-                  if (!editing) close();
+                  if (!editing) void close();
                 }}
               />
             )}
@@ -335,4 +331,8 @@ export function ModalImage({
       </div>
     </Portal>
   );
+}
+
+function isSaving(state: SessionState): boolean {
+  return state.kind === 'open' && state.saving;
 }

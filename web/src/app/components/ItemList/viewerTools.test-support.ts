@@ -1,7 +1,10 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-/** Opens the edits under the viewer's Edit button, where every edit tool waits. */
+/** Opens the photo's edit session under the viewer's Edit button, unless it is open: clicked again, Edit leaves it. */
 export async function openEdits() {
-  await userEvent.click(screen.getByTestId('edit-photo'));
+  const edit = screen.getByTestId('edit-photo');
+  if (edit.getAttribute('aria-expanded') === 'true') return;
+  await userEvent.click(edit);
+  await act(async () => {});
 }

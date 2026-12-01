@@ -11,26 +11,26 @@ import {
 import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
 import { Spinner } from '../ui/Spinner';
 import {
-  canSaveAdjustment,
+  canApplyAdjustment,
   type AdjustDraft,
   type AdjustDraftApi,
 } from './useAdjustDraft';
 
-/** The adjustment's sliders under the photo they preview, then Reset, Cancel and Save. */
+/** The adjustment's sliders under the photo they preview, then Reset, Cancel and Apply. */
 export function AdjustControls({
   draft,
   actions,
   busy,
 }: {
   draft: Extract<AdjustDraft, { kind: 'adjusting' }>;
-  actions: Pick<AdjustDraftApi, 'set' | 'reset' | 'cancel' | 'save'>;
+  actions: Pick<AdjustDraftApi, 'set' | 'reset' | 'cancel' | 'apply'>;
   /** Another change to this entry's photos is still on its way. */
   busy: boolean;
 }) {
   const { t } = useI18n();
   const id = useId();
-  const { adjustment, saving } = draft;
-  const locked = busy || saving;
+  const { adjustment, applying } = draft;
+  const locked = busy || applying;
   const sliders: { property: AdjustmentProperty; label: string }[] = [
     { property: 'brightness', label: t('item_list.adjust_brightness') },
     { property: 'contrast', label: t('item_list.adjust_contrast') },
@@ -96,24 +96,24 @@ export function AdjustControls({
           type="button"
           data-testid="adjust-cancel"
           onClick={actions.cancel}
-          disabled={saving}
+          disabled={applying}
           className={buttonClasses('w-full disabled:opacity-60')}
         >
           {t('common.cancel')}
         </button>
         <button
           type="button"
-          data-testid="adjust-save"
-          onClick={() => void actions.save()}
-          disabled={busy || !canSaveAdjustment(draft)}
-          aria-busy={saving}
+          data-testid="adjust-apply"
+          onClick={() => void actions.apply()}
+          disabled={busy || !canApplyAdjustment(draft)}
+          aria-busy={applying}
           className={filledButtonClasses(
             'primary',
             'flex w-full items-center justify-center gap-2 disabled:opacity-60',
           )}
         >
-          {saving && <Spinner size="sm" />}
-          {t('common.save')}
+          {applying && <Spinner size="sm" />}
+          {t('item_list.apply_edit')}
         </button>
       </div>
     </div>

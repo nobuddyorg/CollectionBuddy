@@ -2,10 +2,11 @@
 
 import { useRef, useState } from 'react';
 
-import { downloadImageObject } from '../../data/images';
+import type { PhotoUpload } from '../../data/photoType';
 import { useI18n } from '../../i18n/useI18n';
 import {
   inspectForRotation,
+  rotatePhoto,
   type PhotoInspection,
 } from '../../lib/photoRotation';
 import {
@@ -20,9 +21,6 @@ import type { Straightening } from '../../lib/straighten';
 import { useToast } from '../Toast/ToastProvider';
 import type { ImageEntry } from './types';
 
-/** The stored photo's bytes, turned clockwise by `degrees`: what a confirmed rotation saves. */
-export type RotationEdit = { source: Blob; degrees: number };
-
 /** The photo is read and inspected while the collector already turns it; only then can it be saved. */
 type Inspection =
   | { kind: 'reading' }
@@ -35,7 +33,7 @@ export type RotationDraft =
       image: ImageEntry;
       rotation: Rotation;
       inspection: Inspection;
-      saving: boolean;
+      applying: boolean;
     };
 
 type Editing = Extract<RotationDraft, { kind: 'editing' }>;
@@ -53,20 +51,18 @@ type Ready = Editing & {
   inspection: Extract<Inspection, { kind: 'ready' }>;
 };
 
-/** Whether Save has anything to save, and the bytes to save it from. */
-export function canSave(draft: RotationDraft): draft is Ready {
+/** Whether Apply has a turn to apply, and the bytes to turn. */
+export function canApply(draft: RotationDraft): draft is Ready {
   return (
     draft.kind === 'editing' &&
     draft.inspection.kind === 'ready' &&
-    !draft.saving &&
+    !draft.applying &&
     !isUnturned(draft.rotation)
   );
 }
 
-/** One photo's rotation, from Rotate to Save or Cancel: previewed only, until `save` hands it on. */
-export function useRotationDraft(
-  onSave: (image: ImageEntry, edit: RotationEdit) => Promise<void>,
-) {
+/** One rotation of the session's photo, from Rotate to Apply or Cancel: previewed only, until `apply` turns it. */
+export function useRotationDraft(onApply: (photo: PhotoUpload) => void) {
   const { t } = useI18n();
   const toast = useToast();
   const [draft, setDraft] = useState<RotationDraft>(CLOSED);
@@ -79,7 +75,7 @@ export function useRotationDraft(
       current.kind === 'editing' ? update(current) : current,
     );
 
-  const start = async (image: ImageEntry) => {
+  const start = async (image: ImageEntry, source: Blob) => {
     opened.current += 1;
     const attempt = opened.current;
     setDraft({
@@ -87,24 +83,22 @@ export function useRotationDraft(
       image,
       rotation: NO_ROTATION,
       inspection: { kind: 'reading' },
-      saving: false,
+      applying: false,
     });
     try {
-      const downloaded = await downloadImageObject(image.pathFull);
-      if (downloaded.error) throw downloaded.error;
-      const inspection = await inspectForRotation(downloaded.data);
+      const inspection = await inspectForRotation(source);
       if (attempt !== opened.current) return;
       editing((current) => ({
         ...current,
-        inspection: { kind: 'ready', source: downloaded.data, inspection },
+        inspection: { kind: 'ready', source, inspection },
       }));
     } catch (error: unknown) {
       if (attempt !== opened.current) return;
       setDraft(CLOSED);
       toast.reportError(
-        'load photo for rotation',
+        'inspect photo for rotation',
         error,
-        t('item_list.rotate_load_error'),
+        t('item_list.rotate_error'),
       );
     }
   };
@@ -129,21 +123,25 @@ export function useRotationDraft(
   const reset = () =>
     editing((current) => ({ ...current, rotation: NO_ROTATION }));
 
-  const save = async () => {
-    if (!canSave(draft)) return;
-    const { image, rotation, inspection } = draft;
-    editing((current) => ({ ...current, saving: true }));
+  const apply = async () => {
+    if (!canApply(draft)) return;
+    const { rotation, inspection } = draft;
+    const attempt = opened.current;
+    editing((current) => ({ ...current, applying: true }));
     try {
-      await onSave(image, {
-        source: inspection.source,
-        degrees: totalDegrees(rotation),
-      });
+      const rotated = await rotatePhoto(
+        inspection.source,
+        totalDegrees(rotation),
+      );
+      if (attempt === opened.current) onApply(rotated);
+    } catch (error: unknown) {
+      toast.reportError('rotate image', error, t('item_list.rotate_error'));
     } finally {
-      cancel();
+      if (attempt === opened.current) cancel();
     }
   };
 
-  return { draft, start, cancel, turn, setAngle, reset, save };
+  return { draft, start, cancel, turn, setAngle, reset, apply };
 }
 
 export type RotationDraftApi = ReturnType<typeof useRotationDraft>;

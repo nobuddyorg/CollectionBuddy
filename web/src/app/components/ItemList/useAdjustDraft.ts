@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-import { downloadImageObject } from '../../data/images';
 import type { PhotoUpload } from '../../data/photoType';
 import { useI18n } from '../../i18n/useI18n';
 import { adjustPhoto } from '../../lib/photoAdjust';
@@ -21,45 +20,49 @@ export type AdjustDraft =
   | {
       kind: 'adjusting';
       image: ImageEntry;
+      source: Blob;
       adjustment: Adjustment;
-      saving: boolean;
+      applying: boolean;
     };
 
 type Adjusting = Extract<AdjustDraft, { kind: 'adjusting' }>;
 
 const CLOSED: AdjustDraft = { kind: 'closed' };
 
-/** Whether Save has anything to save: an untouched panel stores nothing. */
-export function canSaveAdjustment(draft: AdjustDraft): draft is Adjusting {
+/** Whether Apply has anything to apply: an untouched panel changes nothing. */
+export function canApplyAdjustment(draft: AdjustDraft): draft is Adjusting {
   return (
     draft.kind === 'adjusting' &&
-    !draft.saving &&
+    !draft.applying &&
     !isUnadjusted(draft.adjustment)
   );
 }
 
-/** One photo's brightness, contrast and saturation, from Adjust to Save or Cancel: previewed only, until `save` bakes them in. */
-export function useAdjustDraft(
-  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<void>,
-) {
+/** Brightness, contrast and saturation of the session's photo, from Adjust to Apply or Cancel: previewed only, until `apply` bakes them in. */
+export function useAdjustDraft(onApply: (photo: PhotoUpload) => void) {
   const { t } = useI18n();
   const toast = useToast();
   const [draft, setDraft] = useState<AdjustDraft>(CLOSED);
+  // A result that lands after Cancel or Escape must not become a step.
+  const opened = useRef(0);
 
   const adjusting = (update: (draft: Adjusting) => Adjustment) =>
     setDraft((current) =>
-      current.kind === 'adjusting' && !current.saving
+      current.kind === 'adjusting' && !current.applying
         ? { ...current, adjustment: update(current) }
         : current,
     );
 
-  const start = (image: ImageEntry) =>
+  const start = (image: ImageEntry, source: Blob) => {
+    opened.current += 1;
     setDraft({
       kind: 'adjusting',
       image,
+      source,
       adjustment: UNADJUSTED,
-      saving: false,
+      applying: false,
     });
+  };
 
   const set = (property: AdjustmentProperty, value: number) =>
     adjusting(({ adjustment }) =>
@@ -68,36 +71,27 @@ export function useAdjustDraft(
 
   const reset = () => adjusting(() => UNADJUSTED);
 
-  const cancel = () => setDraft(CLOSED);
+  const cancel = () => {
+    opened.current += 1;
+    setDraft(CLOSED);
+  };
 
-  const save = async () => {
-    if (!canSaveAdjustment(draft)) return;
-    const { image, adjustment } = draft;
-    setDraft({ ...draft, saving: true });
+  const apply = async () => {
+    if (!canApplyAdjustment(draft)) return;
+    const { source, adjustment } = draft;
+    const attempt = opened.current;
+    setDraft({ ...draft, applying: true });
     try {
-      const downloaded = await downloadImageObject(image.pathFull);
-      if (downloaded.error) {
-        toast.reportError(
-          'adjust photo',
-          downloaded.error,
-          t('item_list.adjust_load_error'),
-        );
-        return;
-      }
-      let adjusted: PhotoUpload;
-      try {
-        adjusted = await adjustPhoto(downloaded.data, adjustment);
-      } catch (error: unknown) {
-        toast.reportError('adjust photo', error, t('item_list.adjust_error'));
-        return;
-      }
-      await onSave(image, adjusted);
+      const adjusted = await adjustPhoto(source, adjustment);
+      if (attempt === opened.current) onApply(adjusted);
+    } catch (error: unknown) {
+      toast.reportError('adjust photo', error, t('item_list.adjust_error'));
     } finally {
-      setDraft(CLOSED);
+      if (attempt === opened.current) cancel();
     }
   };
 
-  return { draft, start, set, reset, cancel, save };
+  return { draft, start, set, reset, cancel, apply };
 }
 
 export type AdjustDraftApi = ReturnType<typeof useAdjustDraft>;

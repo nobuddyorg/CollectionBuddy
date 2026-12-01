@@ -195,7 +195,7 @@ test.describe('rotating a stored photo', () => {
       await app.viewer.do.rotate();
       // The photo is read before Save can be enabled; only then is there nothing to straighten.
       await app.viewer.do.rotateRight();
-      await expect(app.viewer.locators.rotation.save).toBeEnabled();
+      await expect(app.viewer.locators.rotation.apply).toBeEnabled();
       await expect(app.viewer.locators.rotation.straighten).toHaveCount(0);
       await app.viewer.do.cancelRotation();
     } finally {

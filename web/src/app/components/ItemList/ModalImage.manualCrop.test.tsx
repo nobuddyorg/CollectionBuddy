@@ -9,7 +9,7 @@ import {
   mountAppRoot,
   removeAppRoot,
 } from '../CenteredModal/appRoot.test-support';
-import { ToastWrapper } from '../providers.test-support';
+import { ToastConfirmWrapper } from '../providers.test-support';
 import { ModalImage } from './ModalImage';
 import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
@@ -57,9 +57,9 @@ function renderModal(
     ...overrides,
   };
   render(
-    <ToastWrapper>
+    <ToastConfirmWrapper>
       <ModalImage {...props} />
-    </ToastWrapper>,
+    </ToastConfirmWrapper>,
   );
   return props;
 }
@@ -126,14 +126,15 @@ describe('ModalImage: crop by hand', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('saves the crop in the photo’s place, in its stored pixels', async () => {
+  it('applies the crop in the session photo’s pixels, which Save stores in the photo’s place', async () => {
     const { onEdit } = renderModal();
     photoLoads({ width: 800, height: 600 });
     await openEdits();
     await userEvent.click(screen.getByTestId('crop-by-hand'));
 
-    await userEvent.click(screen.getByTestId('manual-crop-save'));
+    await userEvent.click(screen.getByTestId('manual-crop-apply'));
     await act(async () => {});
+    await userEvent.click(screen.getByTestId('session-save'));
 
     // The starting 4:3 frame at nine tenths of an 800 x 600 photo.
     expect(cropPhotoToFrame).toHaveBeenCalledWith(source, {
@@ -142,7 +143,10 @@ describe('ModalImage: crop by hand', () => {
       width: 720,
       height: 540,
     });
-    expect(onEdit).toHaveBeenCalledWith(photo('a'), cropped);
+    expect(onEdit).toHaveBeenCalledWith(
+      photo('a'),
+      expect.objectContaining({ encoding: cropped.encoding }),
+    );
     expect(screen.queryByTestId('manual-crop')).not.toBeInTheDocument();
   });
 
