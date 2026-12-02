@@ -19,6 +19,10 @@ import type { ImageEntry } from './types';
 
 vi.mock('../../data/auth', () => ({ verifiedUserId: vi.fn() }));
 
+// The lookup's own tests cover what indexing does; here only which row and thumbnail it is handed.
+const indexInBackground = vi.hoisted(() => vi.fn());
+vi.mock('../Lookup/indexInBackground', () => ({ indexInBackground }));
+
 const moveItemCover = vi.hoisted(() => vi.fn());
 vi.mock('../../data/cover', () => ({ moveItemCover }));
 
@@ -110,6 +114,29 @@ describe('useItemImages replaceImage', () => {
     expect(inserted.path_thumb).toMatch(
       /^uid\/item-1\/[0-9a-f-]+\.thumb\.webp$/,
     );
+  });
+
+  it('indexes the edited photo under its new row, from its new thumbnail', async () => {
+    await replace();
+
+    expect(indexInBackground).toHaveBeenCalledOnce();
+    const [imageId, thumbnail] = indexInBackground.mock.calls[0] as [
+      string,
+      File,
+    ];
+    expect(imageId).toBe(AFTER_OLD_ID);
+    expect(await thumbnail.text()).toBe('compressed-600');
+  });
+
+  it('indexes nothing when the new row is not recorded', async () => {
+    vi.mocked(createImageRow).mockResolvedValue({
+      data: null,
+      error: new Error('refused'),
+    } as never);
+
+    await replace();
+
+    expect(indexInBackground).not.toHaveBeenCalled();
   });
 
   it('hands a chosen cover on to the new photo, before the old one goes', async () => {

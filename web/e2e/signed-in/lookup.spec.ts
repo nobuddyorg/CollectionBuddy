@@ -83,6 +83,37 @@ test.describe('photo lookup', () => {
     expect(fetched).toEqual([]);
   });
 
+  test('is reached, used and closed by keyboard alone', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await turnOnLookup(app, page);
+    const open = app.catalogue.locators.buttons.openLookup;
+
+    await app.catalogue.locators.inputs.search.focus();
+    await page.keyboard.press('Tab');
+    await expect(open).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(app.lookup()).toBeVisible();
+
+    // The dialog traps focus, so Tab cycles through it and reaches Choose photo.
+    const choose = app.lookup.locators.fileInput;
+    await expect
+      .poll(
+        async () => {
+          await page.keyboard.press('Tab');
+          return choose.evaluate((input) => input === document.activeElement);
+        },
+        { intervals: [0], timeout: 5_000 },
+      )
+      .toBe(true);
+
+    await page.keyboard.press('Escape');
+    await expect(app.lookup()).toHaveCount(0);
+    await expect(open).toBeFocused();
+  });
+
   test('finds an entry by a photo of it without uploading the photo, and opens it', async ({
     on,
     page,

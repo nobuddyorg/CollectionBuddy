@@ -50,8 +50,7 @@ with check (
 revoke all on table public.image_embeddings from anon, authenticated;
 grant select, insert on table public.image_embeddings to authenticated;
 
--- The photographs the caller reads, by the two paths the images policy allows: as the entry's owner, or through an active grant.
--- Collected first, so each call's fingerprint read is planned for its own ids (idx_images_user_sizes, idx_item_categories_cat_created).
+-- The photographs the caller reads, owned or through an active grant, collected first so each read is planned for its own ids.
 create function public.readable_photograph_ids()
 returns uuid[]
 language plpgsql
@@ -79,8 +78,7 @@ $$;
 revoke execute on function public.readable_photograph_ids() from public, anon;
 grant execute on function public.readable_photograph_ids() to authenticated;
 
--- The entries whose photographs look most like the query, best photograph per entry, nearest first, from every collection the caller reads.
--- Exact cosine distance, no vector index: one owner's photographs are bounded by the photo quota, and each fingerprint is read by image_embeddings_pkey.
+-- Nearest entries first, best photograph each, by exact cosine distance: the photo quota bounds the scan, so no vector index.
 create function public.find_similar_photographs(
   query_embedding extensions.halfvec,
   model_name text,
