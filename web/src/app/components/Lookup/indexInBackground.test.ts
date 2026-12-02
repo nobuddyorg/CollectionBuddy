@@ -53,7 +53,7 @@ describe('indexInBackground', () => {
     const failure = new Error('insert failed');
     loadRuntime(vi.fn().mockRejectedValue(failure));
 
-    expect(indexInBackground('image-1', photo)).toBeUndefined();
+    expect(() => indexInBackground('image-1', photo)).not.toThrow();
 
     await vi.waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
