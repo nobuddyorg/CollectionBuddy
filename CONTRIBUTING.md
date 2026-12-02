@@ -25,7 +25,7 @@ mode. The local stack in [`supabase/`](supabase/) runs one in Docker.
   behaviour.
 - **Docker**, running.
 - **[Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
-  2.110.0** — the version CI pins and applies the migrations with.
+  2.122.1** — the version CI pins and applies the migrations with.
 
 ## Try the local demo
 
