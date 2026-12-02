@@ -6,6 +6,11 @@ runs:
   steps:
     - uses: ./.github/actions/setup-supabase-cli
 
+    # The stack's ports sit in the kernel's ephemeral range, where image pulls' outbound sockets can take one first.
+    - name: Reserve the stack's ports
+      shell: bash
+      run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
     - name: Start Supabase
       shell: bash
       working-directory: ${{ github.workspace }}
