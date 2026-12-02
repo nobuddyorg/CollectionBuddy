@@ -71,6 +71,18 @@ select ok(
   not (select prosecdef from pg_catalog.pg_proc where oid = 'public.create_items_in_category(uuid, jsonb)'::regprocedure),
   'create_items_in_category runs as its caller, so the items policies and the link trigger decide as for two inserts'
 );
+select ok(
+  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.find_similar_photographs(extensions.halfvec, text, int)'::regprocedure),
+  'find_similar_photographs runs as its caller, so the fingerprints it compares are only those the caller reads'
+);
+select ok(
+  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.list_unindexed_photographs(text, uuid)'::regprocedure),
+  'list_unindexed_photographs runs as its caller, so it lists only photographs the caller reads'
+);
+select ok(
+  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.readable_photograph_ids()'::regprocedure),
+  'readable_photograph_ids runs as its caller, so the images policy decides what it returns'
+);
 
 -- Called inside policy predicates; as definers they would escape the category_shares RLS that scopes what they see.
 select ok(

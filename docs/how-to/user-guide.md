@@ -293,6 +293,34 @@ first on screen stays on the page you land on. Up to seven pages, every page
 number is shown; beyond that the control shows first, last, and a window
 around the current page.
 
+## Do I already have this?
+
+At a market or a fair, a photo answers whether an item is already in your
+collection. Tick **Look up by photo** in the user menu; a camera button then
+sits beside the search. It opens **Do I already have this?**: **Take photo**
+(on a phone or tablet) or **Choose photo**, and the entries whose photos look
+like it appear as cards, with photo, title, collection and place. The answer
+is one of three: **Looks like one you have**, **Similar entries**, or **Nothing
+like this in your collection**. It looks through every collection you can see,
+the ones shared with you included. **Open** takes you to an entry, in its
+collection, searched for its title; **Add as new entry** opens the new-entry
+form in the open collection with the photo already attached, and uploads it
+once you save.
+
+It says "looks like", never "you have this": two coins of one type look the
+same to it, and photos without their background are matched less surely than
+photos of the item on a table, so they show more often under **Similar entries**.
+
+The photo you look up stays in your browser; only a numeric fingerprint of it
+is compared, and not stored. A photo you add on a device with the setting on
+gets its fingerprint as it uploads. Photos added before, on another device,
+by an import or by someone else are counted in the dialog ("214 photos are not
+indexed yet"); **Index now** indexes them, with progress, and can be stopped
+and started again later. Someone a collection is only shared with to view
+cannot index it, so their lookups find its photos once its owner or an editor
+has indexed them. The first lookup downloads a model of about 24 MB once;
+**Download model now** in the menu does that ahead of time.
+
 ## Map
 
 The map icon next to **+** opens a map of every item in the category that has

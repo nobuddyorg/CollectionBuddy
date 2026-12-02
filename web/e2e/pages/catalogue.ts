@@ -16,6 +16,8 @@ interface Catalogue {
     removeEntryByKeyboard(title: string): Promise<void>;
     openEntryForm(): Promise<void>;
     openMap(): Promise<void>;
+    /** "Do I already have this?", offered only once the lookup is on. */
+    openLookup(): Promise<void>;
     search(term: string): Promise<void>;
     waitForCardsSettled(): Promise<void>;
   };
@@ -23,6 +25,7 @@ interface Catalogue {
     buttons: {
       newEntry: Locator;
       openMap: Locator;
+      openLookup: Locator;
       clearSearch: Locator;
       clearSearchFromEmptyState: Locator;
       nextPage: Locator;
@@ -120,6 +123,7 @@ export function initCatalogue(page: Page): Catalogue {
     buttons: {
       newEntry: root.getByTestId('new-entry'),
       openMap: root.getByTestId('open-map'),
+      openLookup: root.getByTestId('open-lookup'),
       clearSearch: root.getByTestId('search-clear'),
       clearSearchFromEmptyState: root.getByTestId('empty-clear-search'),
       nextPage: pagination.getByTestId('page-next'),
@@ -184,6 +188,9 @@ export function initCatalogue(page: Page): Catalogue {
     },
     openMap: async () => {
       await locators.buttons.openMap.click();
+    },
+    openLookup: async () => {
+      await locators.buttons.openLookup.click();
     },
     search: async (term: string) => {
       await locators.inputs.search.fill(term);

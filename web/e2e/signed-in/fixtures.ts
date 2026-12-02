@@ -105,6 +105,8 @@ export const SEED = {
     'Tauschkiste',
     'Neuzugänge',
     'Titelbilder',
+    'Wiedererkennung',
+    'Flohmarkt',
   ],
   /** For entries.spec.ts. */
   scratchCategory: 'Werkstatt',
@@ -179,6 +181,10 @@ export const SEED = {
   createCategory: 'Neuzugänge',
   /** For rls/cover.spec.ts, whose grantees try to choose the covers of the owner's entries. */
   coverCategory: 'Titelbilder',
+  /** For rls/fingerprints.spec.ts, whose grantees read, write and search the owner's photograph fingerprints. */
+  fingerprintCategory: 'Wiedererkennung',
+  /** For lookup.spec.ts, whose collector photographs an entry and looks it up again. */
+  lookupCategory: 'Flohmarkt',
 
   // Oldest first; the list sorts newest first, so the last one here is the first card on the page.
   items: [
@@ -230,6 +236,13 @@ export const SEED = {
       category: 'Fotostudio',
       title: 'Studiostück',
       description: 'Bleibt liegen, damit das Studio nie leer bleibt.',
+      ...UNPLACED,
+      tags: [],
+    },
+    {
+      category: 'Flohmarkt',
+      title: 'Marktstand',
+      description: 'Bleibt liegen, damit der Flohmarkt nie leer bleibt.',
       ...UNPLACED,
       tags: [],
     },

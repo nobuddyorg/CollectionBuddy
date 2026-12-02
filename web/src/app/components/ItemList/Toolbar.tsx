@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { prefetchOnIntent } from '../../lib/prefetchOnIntent';
 import Icon, { IconType } from '../Icon';
 import { prefetchItemForm } from '../ItemForm/load';
+import { useLookupPreference } from '../Lookup/useLookupPreference';
 import { filledButtonClasses } from '../ui/buttonClasses';
 import { prefetchMap } from './MapModal';
 import { SearchInput } from './SearchInput';
@@ -13,19 +14,36 @@ export function Toolbar({
   canEdit,
   onNewEntry,
   onOpenMap,
+  onOpenLookup,
 }: {
   query: string;
   onQueryChange: (query: string) => void;
   canEdit: boolean;
   onNewEntry: () => void;
   onOpenMap: () => void;
+  onOpenLookup: () => void;
 }) {
   const { t } = useI18n();
+  const { enabled: looksUp } = useLookupPreference();
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="flex-1">
-        <SearchInput value={query} onChange={onQueryChange} />
+      <div className="flex flex-1 gap-2">
+        <div className="flex-1">
+          <SearchInput value={query} onChange={onQueryChange} />
+        </div>
+        {looksUp && (
+          <button
+            type="button"
+            data-testid="open-lookup"
+            onClick={onOpenLookup}
+            className="min-h-11 w-11 shrink-0 flex items-center justify-center rounded-sm ring-1 ring-inset ring-control-border text-foreground hover:bg-muted transition-colors"
+            aria-label={t('lookup.title')}
+            title={t('lookup.title')}
+          >
+            <Icon icon={IconType.Camera} className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
       <div className="flex gap-2 sm:shrink-0">

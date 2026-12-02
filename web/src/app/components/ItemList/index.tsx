@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useI18n } from '../../i18n/useI18n';
 import ItemCreate from '../ItemCreate';
 import { EntriesEmptyState } from './EntriesEmptyState';
@@ -30,32 +31,49 @@ import { Toolbar } from './Toolbar';
 import { useBackgroundRemovalPreference } from '../BackgroundRemoval/useBackgroundRemovalPreference';
 import { useBackgroundRemovalUpload } from '../BackgroundRemoval/useBackgroundRemovalUpload';
 import { BackgroundRemovalDialog } from '../BackgroundRemoval/BackgroundRemovalDialog';
+import { loadLookupDialog } from '../Lookup/loadDialog';
+import type { OpenEntry } from '../Lookup/LookupResults';
 
 // Stable identity: a fresh [] per render would defeat ItemCard's reference-equality memo.
 const EMPTY_IMAGES: ImageEntry[] = [];
+const NO_PHOTOS: File[] = [];
+
+// Loaded on the first lookup: a device that never turns the lookup on never downloads it.
+const LookupDialog = dynamic(loadLookupDialog, { ssr: false });
 
 export default function ItemList({
   categoryId,
   canEdit,
+  initialQuery = '',
+  onOpenEntry,
 }: {
   categoryId: string;
   /** Viewer-role share: write controls hide (UX only; RLS authorizes), "New entry" stays disabled. */
   canEdit: boolean;
+  /** The search a lookup's "Open" starts with; the list is keyed afresh for each. */
+  initialQuery?: string;
+  onOpenEntry: (target: OpenEntry) => void;
 }) {
   const { t, tCount } = useI18n();
 
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [isCreateDirty, setCreateDirty] = useState(false);
+  // A lookup's photo, carried into the new entry; closing the form drops it.
+  const [createPhotos, setCreatePhotos] = useState(NO_PHOTOS);
+  const [isLookupOpen, setLookupOpen] = useState(false);
 
-  const closeCreate = useCallback(() => setCreateOpen(false), []);
+  const closeCreate = useCallback(() => {
+    setCreateOpen(false);
+    setCreatePhotos(NO_PHOTOS);
+  }, []);
   const discardCreate = useCallback(() => setCreateDirty(false), []);
   const guardedCloseCreate = useGuardedModalClose({
-    isDirty: isCreateDirty,
+    isDirty: isCreateDirty || createPhotos.length > 0,
     onClose: closeCreate,
     onDiscard: discardCreate,
   });
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const debouncedQuery = useDebouncedValue(query, 200).trim();
 
   const [mapOpen, setMapOpen] = useState(false);
@@ -79,6 +97,7 @@ export default function ItemList({
 
   const handleCreated = useCallback(() => {
     setCreateOpen(false);
+    setCreatePhotos(NO_PHOTOS);
     // New entries sort to page 1: setPage(1) fetches on its own; already there, only a reload does.
     if (page !== 1) {
       setPage(1);
@@ -103,6 +122,14 @@ export default function ItemList({
   } = useItemImages();
   const makeCover = useMakeCover({ updateItemImages, refreshAllImages });
   const backgroundRemoval = useBackgroundRemovalUpload(uploadImage);
+  const { pickPhotos } = backgroundRemoval;
+  const handleEntryCreated = useCallback(
+    (id: string) => {
+      if (createPhotos.length > 0) pickPhotos(id, createPhotos);
+      handleCreated();
+    },
+    [createPhotos, pickPhotos, handleCreated],
+  );
   const { enabled: removesBackgrounds } = useBackgroundRemovalPreference();
   // Read through a ref so a reload that keeps the same items re-signs nothing.
   const pageImagesRef = useSyncedRef(pageImages);
@@ -169,6 +196,7 @@ export default function ItemList({
         canEdit={canEdit}
         onNewEntry={() => setCreateOpen(true)}
         onOpenMap={() => setMapOpen(true)}
+        onOpenLookup={() => setLookupOpen(true)}
       />
 
       {place && <PlaceFilterChip place={place} onClear={() => setPlace('')} />}
@@ -256,6 +284,18 @@ export default function ItemList({
         readOnly={!canEdit}
       />
 
+      {isLookupOpen && (
+        <LookupDialog
+          onClose={() => setLookupOpen(false)}
+          canAdd={canEdit}
+          onOpenEntry={onOpenEntry}
+          onAddAsNew={(photo) => {
+            setCreatePhotos([photo]);
+            setCreateOpen(true);
+          }}
+        />
+      )}
+
       <BackgroundRemovalDialog
         pending={backgroundRemoval.pending}
         onChoose={backgroundRemoval.choose}
@@ -285,7 +325,8 @@ export default function ItemList({
       >
         <ItemCreate
           categoryId={categoryId}
-          onCreated={handleCreated}
+          onCreated={handleEntryCreated}
+          photos={createPhotos}
           onDirtyChange={setCreateDirty}
         />
       </CenteredModal>

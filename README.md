@@ -47,6 +47,7 @@ It is designed for keeping a structured personal record of collected items rathe
 
 - **Photo-first entries**: one photo, a pair, or a whole strip. Add several photos at once, or take one with the camera on a phone; a blurry one is flagged before it uploads. Photos are compressed to WebP (JPEG in Safari and on iOS) in the browser before upload, so there's no manual resizing.
 - **Background removal, if you want it**: turn on **Remove backgrounds** in the account menu and each photo is offered without its background, next to the original, before it uploads: a coin, a stamp, whatever you collect. A photo already added can lose its background too, and keeps its place. It runs entirely in your browser; the model is downloaded once (about 90 MB), and nothing changes for anyone who leaves it off.
+- **Do I already have this?**: turn on **Look up by photo** in the account menu, then take or pick a photo beside the search, and your own and shared collections are checked for an entry that looks like it. The photo stays on your device: it is compared in your browser, and only its fingerprint, 384 numbers, is sent. The model is downloaded once (about 24 MB); an entry without a fingerprint yet is indexed when you choose **Index now**.
 - **Choose the cover**: any photo of an entry can be its cover, the one its card shows large.
 - **Crop to the item**: with background removal on, a stored photo is cropped to its item in the card's 4:3 frame, its background kept, in one tap.
 - **Rotate and straighten**: turn a stored photo a quarter at a time or by any angle, and a rectangular item without its background, a stamp or a card, is squared in one tap. The photo keeps its place.
@@ -87,3 +88,5 @@ CollectionBuddy is a personal hobby project and doesn't accept outside pull requ
 This project is licensed under the MIT License.
 
 The optional background removal downloads the [ISNet](https://github.com/xuebinqin/DIS) segmentation model (Apache-2.0), in the ONNX export published by [rembg](https://github.com/danielgatis/rembg) (MIT).
+
+The optional photo lookup downloads Meta's [DINOv2](https://github.com/facebookresearch/dinov2) ViT-S/14 model (Apache-2.0), in the int8 ONNX export published by [onnx-community](https://huggingface.co/onnx-community/dinov2-small).

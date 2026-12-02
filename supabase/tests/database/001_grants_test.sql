@@ -64,6 +64,18 @@ select table_privs_are('public', t, 'authenticated',
   'authenticated holds no UPDATE on ' || t || ' -- it has no UPDATE policy either')
 from unnest(array['item_categories', 'images']) as t;
 
+-- A fingerprint is written once and goes with its photograph (0040): no UPDATE or DELETE to reanimate.
+select table_privs_are('public', 'image_embeddings', 'authenticated',
+  array['SELECT', 'INSERT'],
+  'authenticated holds exactly SELECT and INSERT on image_embeddings');
+select is(
+  (select array_agg(distinct cmd order by cmd)
+   from pg_catalog.pg_policies
+   where schemaname = 'public' and tablename = 'image_embeddings'),
+  array['INSERT', 'SELECT'],
+  'image_embeddings carries policies for exactly the two verbs it grants'
+);
+
 -- Grants and policies agree both ways: a grant with no policy is a silent no-op, a policy with no grant unreachable.
 select is(
   (select array_agg(distinct cmd order by cmd)
@@ -98,6 +110,9 @@ from (values
   ('list_category_places', array['uuid', 'text']),
   ('create_items_in_category', array['uuid', 'jsonb']),
   ('search_category_entries', array['uuid', 'int', 'int', 'text', 'text']),
+  ('find_similar_photographs', array['extensions.halfvec', 'text', 'int']),
+  ('list_unindexed_photographs', array['text', 'uuid']),
+  ('readable_photograph_ids', array[]::text[]),
   ('storage_item_id', array['text']),
   ('photo_upload_has_room', array[]::text[]),
   ('delete_own_account', array[]::text[]),

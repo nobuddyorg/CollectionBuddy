@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { basePath, requireEnv, withBasePath } from './env';
+import { basePath, modelFileUrl, requireEnv, withBasePath } from './env';
 
 describe('requireEnv', () => {
   it('hands back a value that is set', () => {
@@ -38,5 +38,31 @@ describe('the base path', () => {
     expect(basePath()).toBe('/repo');
     expect(withBasePath('/sw.js')).toBe('/repo/sw.js');
     expect(withBasePath('/')).toBe('/repo/');
+  });
+});
+
+describe('a model file', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is served from the site's own models folder, under its base path", () => {
+    vi.stubEnv('NEXT_PUBLIC_SEGMENTATION_MODEL_PATH', '');
+    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/repo');
+
+    expect(modelFileUrl('model.onnx', 'https://site.test/repo/')).toBe(
+      'https://site.test/repo/models/model.onnx',
+    );
+  });
+
+  it('is served from the configured folder when one is set', () => {
+    vi.stubEnv(
+      'NEXT_PUBLIC_SEGMENTATION_MODEL_PATH',
+      'https://assets.example.test/cb/',
+    );
+
+    expect(modelFileUrl('model.onnx', 'https://site.test/repo/')).toBe(
+      'https://assets.example.test/cb/model.onnx',
+    );
   });
 });

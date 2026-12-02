@@ -15,3 +15,10 @@ export function basePath(): string {
 export function withBasePath(path: `/${string}`): string {
   return `${basePath()}${path}`;
 }
+
+/** A model file's URL: in NEXT_PUBLIC_SEGMENTATION_MODEL_PATH's folder when set, else this site's own `models/` folder. */
+export function modelFileUrl(file: string, documentUrl: string): string {
+  const folder =
+    process.env.NEXT_PUBLIC_SEGMENTATION_MODEL_PATH || `${basePath()}/models/`;
+  return new URL(file, new URL(folder, documentUrl)).href;
+}

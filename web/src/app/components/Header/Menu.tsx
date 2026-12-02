@@ -9,6 +9,7 @@ import Icon, { IconType } from '../Icon';
 import type { MenuProps } from './types';
 import { labelClasses } from '../ui/labelClasses';
 import { BackgroundRemovalSetting } from '../BackgroundRemoval/BackgroundRemovalSetting';
+import { LookupSetting } from '../Lookup/LookupSetting';
 import { PasskeySetting } from './PasskeySetting';
 
 const MENU_ITEM =
@@ -71,7 +72,7 @@ export default function Menu({
       id={menuId}
       data-testid="user-menu"
       aria-labelledby="user-menu-button"
-      className="fixed inset-0 z-modal overflow-y-auto overscroll-contain bg-card text-card-foreground p-1 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-72 sm:max-w-[calc(100vw-2rem)] sm:overflow-visible sm:rounded-sm sm:border sm:p-1 sm:shadow-lg sm:backdrop-blur"
+      className="fixed inset-0 z-modal overflow-y-auto overscroll-contain bg-card text-card-foreground p-1 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-72 sm:max-w-[calc(100vw-2rem)] sm:max-h-[calc(100dvh-5.5rem)] sm:rounded-sm sm:border sm:p-1 sm:shadow-lg sm:backdrop-blur"
     >
       <div className="flex items-center gap-2">
         <div className={labelClasses('flex-1 min-w-0 px-3 py-2 truncate')}>
@@ -131,6 +132,7 @@ export default function Menu({
       </div>
 
       <BackgroundRemovalSetting />
+      <LookupSetting />
 
       {/* Auth saves a passkey only for a confirmed email; the demo's anonymous user has none. */}
       {user.email && <PasskeySetting />}

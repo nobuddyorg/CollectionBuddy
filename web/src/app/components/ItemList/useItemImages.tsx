@@ -30,6 +30,7 @@ import { idAfter } from '../../lib/idAfter';
 import { restoreAt } from '../../lib/optimistic';
 import { useSyncedRef } from '../../lib/useSyncedRef';
 import { storePhotoPair } from './storePhoto';
+import { indexInBackground } from '../Lookup/indexInBackground';
 import { useSignedUrlRefresh } from './useSignedUrlRefresh';
 
 function withoutItems(loading: Set<string>, itemIds: string[]): Set<string> {
@@ -176,10 +177,10 @@ export function useItemImages() {
     (itemId: string, photo: PhotoUpload) =>
       whilePending(itemId, async () => {
         try {
-          const { error } = await createImageRow(
-            await storePhotoPair(itemId, photo),
-          );
+          const stored = await storePhotoPair(itemId, photo);
+          const { data, error } = await createImageRow(stored.row);
           if (error) throw error;
+          indexInBackground(data.id, stored.thumbnail);
           await showListed(itemId);
         } catch (error: unknown) {
           toast.reportError(
@@ -200,12 +201,14 @@ export function useItemImages() {
           const added = await readImageCreatedAt(image.id);
           if (added.error) throw added.error;
           const id = idAfter(image.id);
+          const stored = await storePhotoPair(itemId, photo);
           const { error } = await createImageRow({
-            ...(await storePhotoPair(itemId, photo)),
+            ...stored.row,
             id,
             created_at: added.data.created_at,
           });
           if (error) throw error;
+          indexInBackground(id, stored.thumbnail);
           // A chosen cover stays the cover in its new form; a failure here keeps the original too.
           const moved = await moveItemCover({ itemId, from: image.id, to: id });
           if (moved.error) throw moved.error;

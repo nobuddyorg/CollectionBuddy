@@ -24,6 +24,8 @@ interface EntryForm {
       tags: Locator;
       title: Locator;
     };
+    /** A lookup's photo, shown above a new entry's fields. */
+    attachedPhoto: Locator;
     placeOptions: Locator;
     tags: Locator;
     texts: {
@@ -49,6 +51,7 @@ export function initEntryForm(page: Page): EntryForm {
       tags: page.getByTestId('item-tags'),
       title: page.getByTestId('item-title'),
     },
+    attachedPhoto: page.getByTestId('item-create-photo'),
     placeOptions: page.getByTestId('place-option'),
     tags: page.getByTestId('tag-chip'),
     texts: {

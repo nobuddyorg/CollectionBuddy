@@ -11,6 +11,7 @@ import { initEntryForm } from './entry-form';
 import { initHelp } from './help';
 import { initLoadError } from './load-error';
 import { initLoginPage } from './login';
+import { initLookup } from './lookup';
 import { initMap } from './map';
 import { initPrivacyPage } from './privacy';
 import { initSharingPanel } from './sharing';
@@ -55,6 +56,9 @@ export function createPageTree(page: Page) {
     },
     get login() {
       return initLoginPage(page);
+    },
+    get lookup() {
+      return initLookup(page);
     },
     get map() {
       return initMap(page);

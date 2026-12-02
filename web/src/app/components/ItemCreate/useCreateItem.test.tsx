@@ -34,7 +34,7 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create(values('   '));
+      ok = await result.current.create(values('   '), 'new-entry');
     });
 
     expect(ok).toBe(false);
@@ -52,12 +52,14 @@ describe('useCreateItem', () => {
     const { result } = renderHook(() => useCreateItem('cat-1'), { wrapper });
 
     act(() => {
-      void result.current.create(values());
+      void result.current.create(values(), 'new-entry');
     });
     await waitFor(() => expect(result.current.isCreating).toBe(true));
 
     await act(async () => {
-      await expect(result.current.create(values())).resolves.toBe(false);
+      await expect(result.current.create(values(), 'new-entry')).resolves.toBe(
+        false,
+      );
     });
 
     expect(createItemsInCategory).toHaveBeenCalledTimes(1);
@@ -78,13 +80,16 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create({ ...values(), tags: ['silver'] });
+      ok = await result.current.create(
+        { ...values(), tags: ['silver'] },
+        'new-entry',
+      );
     });
 
     expect(ok).toBe(true);
     expect(createItemsInCategory).toHaveBeenCalledOnce();
     expect(createItemsInCategory).toHaveBeenCalledWith('cat-1', [
-      { ...values(), tags: ['silver'] },
+      { ...values(), tags: ['silver'], id: 'new-entry' },
     ]);
     expect(liveRegion()).toHaveTextContent('Entry added.');
     expect(result.current.isCreating).toBe(false);
@@ -99,12 +104,18 @@ describe('useCreateItem', () => {
     const { result } = renderHook(() => useCreateItem('cat-1'), { wrapper });
 
     await act(async () => {
-      await result.current.create({ ...values(), place: 'Trier' });
+      await result.current.create({ ...values(), place: 'Trier' }, 'new-entry');
     });
 
     expect(geocodeOnce).toHaveBeenCalledWith('Trier', { lang: 'en' });
     expect(createItemsInCategory).toHaveBeenCalledWith('cat-1', [
-      { ...values(), place: 'Trier', place_lat: 49.75, place_lng: 6.64 },
+      {
+        ...values(),
+        place: 'Trier',
+        place_lat: 49.75,
+        place_lng: 6.64,
+        id: 'new-entry',
+      },
     ]);
   });
 
@@ -118,12 +129,15 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create({ ...values(), place: 'Entenhausen' });
+      ok = await result.current.create(
+        { ...values(), place: 'Entenhausen' },
+        'new-entry',
+      );
     });
 
     expect(ok).toBe(true);
     expect(createItemsInCategory).toHaveBeenCalledWith('cat-1', [
-      { ...values(), place: 'Entenhausen' },
+      { ...values(), place: 'Entenhausen', id: 'new-entry' },
     ]);
   });
 
@@ -140,7 +154,7 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create(values());
+      ok = await result.current.create(values(), 'new-entry');
     });
 
     expect(ok).toBe(false);
@@ -164,7 +178,7 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create(values());
+      ok = await result.current.create(values(), 'new-entry');
     });
 
     expect(ok).toBe(false);
@@ -188,7 +202,7 @@ describe('useCreateItem', () => {
 
     let ok: boolean | undefined;
     await act(async () => {
-      ok = await result.current.create(values());
+      ok = await result.current.create(values(), 'new-entry');
     });
 
     expect(ok).toBe(false);

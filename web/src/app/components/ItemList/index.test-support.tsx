@@ -74,7 +74,12 @@ export function resetHookMocks({
 export function listTree(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
   return (
     <ToastConfirmWrapper>
-      <ItemList categoryId="cat-1" canEdit={true} {...props} />
+      <ItemList
+        categoryId="cat-1"
+        canEdit={true}
+        onOpenEntry={vi.fn()}
+        {...props}
+      />
     </ToastConfirmWrapper>
   );
 }

@@ -17,6 +17,10 @@ import {
 
 vi.mock('../../data/auth', () => ({ verifiedUserId: vi.fn() }));
 
+// The lookup's own tests cover what indexing does; here only which row and thumbnail it is handed.
+const indexInBackground = vi.hoisted(() => vi.fn());
+vi.mock('../Lookup/indexInBackground', () => ({ indexInBackground }));
+
 vi.mock('../../data/images', async () => {
   const actual =
     await vi.importActual<typeof import('../../data/images')>(
@@ -92,6 +96,41 @@ describe('useItemImages uploadImage', () => {
   });
 
   // WebKit cannot encode WebP, so there the files are JPEG and named so: never a PNG under a .webp name.
+  it('hands the new row and its thumbnail to the lookup index', async () => {
+    const { result } = renderItemImages();
+
+    await act(async () => {
+      await result.current.uploadImage('item-1', {
+        file: new File(['x'], 'photo.jpg', { type: 'image/jpeg' }),
+      });
+    });
+
+    expect(indexInBackground).toHaveBeenCalledOnce();
+    const [imageId, thumbnail] = indexInBackground.mock.calls[0] as [
+      string,
+      File,
+    ];
+    expect(imageId).toBe(row('uploaded', 'item').id);
+    expect(await thumbnail.text()).toBe('compressed-600');
+  });
+
+  it('indexes nothing when the row is not recorded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(createImageRow).mockResolvedValue({
+      data: null,
+      error: new Error('refused'),
+    } as never);
+    const { result } = renderItemImages();
+
+    await act(async () => {
+      await result.current.uploadImage('item-1', {
+        file: new File(['x'], 'photo.jpg', { type: 'image/jpeg' }),
+      });
+    });
+
+    expect(indexInBackground).not.toHaveBeenCalled();
+  });
+
   it('names each file after the type it was actually encoded as', async () => {
     encodedAs = { 1000: 'image/jpeg', 600: 'image/png' };
     const { result } = renderItemImages();

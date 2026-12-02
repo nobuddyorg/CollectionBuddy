@@ -16,18 +16,21 @@ export function useCreateItem(categoryId: string) {
   const [isCreating, setIsCreating] = useState(false);
 
   const create = useCallback(
-    async (values: ItemFormValues): Promise<boolean> => {
+    async (values: ItemFormValues, id: string): Promise<boolean> => {
       if (isCreating) return false;
       // The DB normalizes everything else; only a blank title is worth refusing client-side.
       if (!values.title.trim()) return false;
 
       setIsCreating(true);
       try {
-        // Before the one write, not after: the RPC returns no id to write coordinates back to.
+        // Before the one write, not after: one transaction, nothing to write coordinates back to.
         const located = await withLocatedPlace(values, (place) =>
           geocodeOnce(place, { lang: photonLang(language) }),
         );
-        const { error } = await createItemsInCategory(categoryId, [located]);
+        // The caller names the id, so a photo can follow the entry it was picked for.
+        const { error } = await createItemsInCategory(categoryId, [
+          { ...located, id },
+        ]);
         if (error) throw error;
 
         toast.announce(t('item_create.entry_added'));

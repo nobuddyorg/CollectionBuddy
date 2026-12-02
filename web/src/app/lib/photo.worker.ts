@@ -9,6 +9,11 @@ import {
   type CutoutRequest,
 } from './backgroundRemovalJob';
 import { compressOffscreen } from './compressOffscreen';
+import {
+  handleFingerprintRequest,
+  type FingerprintReply,
+  type FingerprintRequest,
+} from './fingerprintJob';
 import type { CompressionRequest } from './drawPhoto';
 import {
   cropFrameOffscreen,
@@ -44,6 +49,7 @@ const scope = self as unknown as {
           | InspectionRequest
           | FrameCropRequest
           | AdjustRequest
+          | FingerprintRequest
         >,
       ) => void)
     | null;
@@ -55,7 +61,8 @@ const scope = self as unknown as {
       | RotationAnswer
       | InspectionAnswer
       | FrameCropAnswer
-      | AdjustAnswer,
+      | AdjustAnswer
+      | FingerprintReply,
   ) => void;
 };
 
@@ -85,6 +92,10 @@ scope.onmessage = ({ data: job }) => {
       (inspection) => scope.postMessage({ inspection }),
       failed,
     );
+    return;
+  }
+  if (job.kind === 'fingerprint' || job.kind === 'preload-fingerprint') {
+    void handleFingerprintRequest(job, (reply) => scope.postMessage(reply));
     return;
   }
   if (job.kind === 'sharpness') {

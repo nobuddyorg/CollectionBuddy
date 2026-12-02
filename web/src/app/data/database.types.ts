@@ -82,6 +82,36 @@ export type Database = {
           },
         ];
       };
+      image_embeddings: {
+        Row: {
+          created_at: string;
+          embedding: unknown;
+          image_id: string;
+          model: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          embedding: unknown;
+          image_id: string;
+          model: string;
+        };
+        Update: {
+          created_at?: string;
+          embedding?: unknown;
+          image_id?: string;
+          model?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'image_embeddings_image_id_fkey';
+            columns: ['image_id'];
+            isOneToOne: false;
+            referencedRelation: 'images';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       images: {
         Row: {
           created_at: string;
@@ -221,6 +251,24 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
       };
+      find_similar_photographs: {
+        Args: {
+          match_count?: number;
+          model_name: string;
+          query_embedding: unknown;
+        };
+        Returns: {
+          category_id: string;
+          category_name: string;
+          distance: number;
+          image_id: string;
+          item_id: string;
+          path_full: string;
+          path_thumb: string;
+          place: string;
+          title: string;
+        }[];
+      };
       granted_category_ids: {
         Args: Record<PropertyKey, never>;
         Returns: string[];
@@ -243,6 +291,14 @@ export type Database = {
           titles: string[];
         }[];
       };
+      list_unindexed_photographs: {
+        Args: { after_id?: string; model_name: string };
+        Returns: {
+          image_id: string;
+          path_full: string;
+          path_thumb: string;
+        }[];
+      };
       longest_tag_length: { Args: { tags: string[] }; Returns: number };
       normalize_multiline_text: { Args: { txt: string }; Returns: string };
       normalize_text: { Args: { txt: string }; Returns: string };
@@ -259,6 +315,10 @@ export type Database = {
       photo_upload_has_room: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;
+      };
+      readable_photograph_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
       };
       search_category_entries: {
         Args: {

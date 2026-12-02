@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isModelCached } from './modelCache';
 
 const MODEL_URL = 'https://example.test/models/isnet.onnx';
+const MODEL = { url: MODEL_URL, cache: 'cb-segmentation-model' };
 
 function cacheHolding(urls: string[]) {
   return {
@@ -22,7 +23,7 @@ describe('isModelCached', () => {
     const open = vi.fn(async () => cacheHolding([MODEL_URL]));
     vi.stubGlobal('caches', { open });
 
-    expect(await isModelCached(MODEL_URL)).toBe(true);
+    expect(await isModelCached(MODEL)).toBe(true);
     expect(open).toHaveBeenCalledWith('cb-segmentation-model');
   });
 
@@ -33,7 +34,7 @@ describe('isModelCached', () => {
       ),
     });
 
-    expect(await isModelCached(MODEL_URL)).toBe(false);
+    expect(await isModelCached(MODEL)).toBe(false);
   });
 
   it('counts a browser that refuses Cache Storage as not having it', async () => {
@@ -45,9 +46,10 @@ describe('isModelCached', () => {
       }),
     });
 
-    expect(await isModelCached(MODEL_URL)).toBe(false);
+    expect(await isModelCached(MODEL)).toBe(false);
     expect(warn).toHaveBeenCalledWith(
-      'No Cache Storage for the segmentation model',
+      'No Cache Storage for model cache',
+      'cb-segmentation-model',
       refusal,
     );
   });

@@ -5,7 +5,8 @@ import type {
   CutoutReply,
   CutoutRequest,
 } from './backgroundRemovalJob';
-import { isModelCached } from './modelCache';
+import { modelFileUrl } from './env';
+import { isModelCached, SEGMENTATION_MODEL_CACHE } from './modelCache';
 
 export type { Crop, Cutout, CutoutProgress };
 
@@ -33,12 +34,9 @@ export type CutOutOptions = {
   margin?: number;
 };
 
-/** Where the model is served from: NEXT_PUBLIC_SEGMENTATION_MODEL_PATH, else this site's own `models/` folder. */
+/** Where the model is served from: the folder every model shares (env.ts). */
 export function segmentationModelUrl(): string {
-  const folder =
-    process.env.NEXT_PUBLIC_SEGMENTATION_MODEL_PATH ||
-    `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/models/`;
-  return new URL(MODEL_FILE, new URL(folder, document.baseURI)).href;
+  return modelFileUrl(MODEL_FILE, document.baseURI);
 }
 
 // One worker per job, ended with it, so the ~200 MB the runtime holds is freed as soon as the answer is in.
@@ -139,5 +137,8 @@ export async function preloadSegmentationModel(
 
 /** Whether this browser already cached the model, from a preload or an earlier cut-out. */
 export function isSegmentationModelCached(): Promise<boolean> {
-  return isModelCached(segmentationModelUrl());
+  return isModelCached({
+    url: segmentationModelUrl(),
+    cache: SEGMENTATION_MODEL_CACHE,
+  });
 }
