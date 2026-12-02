@@ -73,6 +73,23 @@ test.describe('the account menu', () => {
     await expect(account.locators.buttons.deleteAccount).toBeInViewport();
   });
 
+  test('shows every setting and action in a laptop window, both photo features on, without scrolling', async ({
+    on,
+    page,
+  }) => {
+    const account = on(page).account;
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await account.do.toggleBackgroundRemoval();
+    await account.do.toggleLookup();
+    await expect(account.locators.lookup.download).toBeVisible();
+
+    const menu = await account().boundingBox();
+    expect(menu!.y + menu!.height).toBeLessThanOrEqual(720);
+    await expect(account.locators.buttons.deleteAccount).toBeInViewport({
+      ratio: 1,
+    });
+  });
+
   test('links the privacy notice, which leads back to the catalogue', async ({
     on,
     page,

@@ -362,7 +362,8 @@
     "index_skipped": "{count} could not be read and were skipped.",
     "index_skipped_one": "{count} could not be read and was skipped.",
     "index_cancelled": "Indexing stopped. The rest can be indexed later.",
-    "index_failed": "Indexing stopped with an error. Please try again."
+    "index_failed": "Indexing stopped with an error. Please try again.",
+    "index_failed_reason": "Details: {reason}"
   },
   "sharpness": {
     "title": "Blurry photo",

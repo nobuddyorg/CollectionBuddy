@@ -26,6 +26,8 @@ interface Lookup {
     failed: Locator;
     /** How many photos are not indexed yet, or that all are. */
     indexCount: Locator;
+    /** Why the last run stopped, under its alert. */
+    indexError: Locator;
     indexOutcome: Locator;
     indexProgress: Locator;
     matches: Locator;
@@ -52,6 +54,7 @@ export function initLookup(page: Page): Lookup {
     fileInput: root.getByTestId('lookup-choose-photo'),
     failed: root.getByTestId('lookup-failed'),
     indexCount: root.getByTestId('lookup-index-count'),
+    indexError: root.getByTestId('lookup-index-error'),
     indexOutcome: root.getByTestId('lookup-index-outcome'),
     indexProgress: root.getByTestId('lookup-index-progress'),
     matches: root.getByTestId('lookup-match'),

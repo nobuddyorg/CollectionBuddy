@@ -72,7 +72,7 @@ export default function Menu({
       id={menuId}
       data-testid="user-menu"
       aria-labelledby="user-menu-button"
-      className="fixed inset-0 z-modal overflow-y-auto overscroll-contain bg-card text-card-foreground p-1 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-72 sm:max-w-[calc(100vw-2rem)] sm:max-h-[calc(100dvh-5.5rem)] sm:rounded-sm sm:border sm:p-1 sm:shadow-lg sm:backdrop-blur"
+      className="fixed inset-0 z-modal overflow-y-auto overscroll-contain bg-card text-card-foreground p-1 pt-[max(0.25rem,env(safe-area-inset-top))] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-[36rem] sm:max-w-[calc(100vw-2rem)] sm:max-h-[calc(100dvh-5.5rem)] sm:rounded-sm sm:border sm:p-1 sm:shadow-lg sm:backdrop-blur"
     >
       <div className="flex items-center gap-2">
         <div className={labelClasses('flex-1 min-w-0 px-3 py-2 truncate')}>
@@ -89,92 +89,102 @@ export default function Menu({
         </button>
       </div>
 
-      {/* Caption above, not beside: the layout must not depend on a translation's length. */}
-      <div className="px-3 py-2 space-y-1.5">
-        <span className="block text-sm">{t('header.language')}</span>
-        <SegmentedControl
-          value={language}
-          options={['de', 'en']}
-          labels={{ de: t('header.language_de'), en: t('header.language_en') }}
-          onChange={setLanguage}
-          testIdPrefix="lang"
-        />
+      {/* Two columns where a dropdown has the width, so a laptop window shows it all without scrolling. */}
+      <div className="sm:grid sm:grid-cols-2">
+        <div>
+          {/* Caption above, not beside: the layout must not depend on a translation's length. */}
+          <div className="px-3 py-2 space-y-1.5">
+            <span className="block text-sm">{t('header.language')}</span>
+            <SegmentedControl
+              value={language}
+              options={['de', 'en']}
+              labels={{
+                de: t('header.language_de'),
+                en: t('header.language_en'),
+              }}
+              onChange={setLanguage}
+              testIdPrefix="lang"
+            />
+          </div>
+
+          <div className="px-3 py-2 space-y-1.5">
+            <span className="block text-sm">{t('header.theme')}</span>
+            <SegmentedControl
+              value={preference}
+              options={THEME_PREFERENCES}
+              labels={{
+                system: t('header.theme_system'),
+                light: t('header.theme_light'),
+                dark: t('header.theme_dark'),
+              }}
+              onChange={setThemePreference}
+              testIdPrefix="theme"
+            />
+          </div>
+
+          <div className="px-3 py-2 space-y-1.5">
+            <span className="block text-sm">{t('header.photo_backdrop')}</span>
+            <SegmentedControl
+              value={backdrop}
+              options={PHOTO_BACKDROPS}
+              labels={{
+                theme: t('header.photo_backdrop_theme'),
+                black: t('header.photo_backdrop_black'),
+                white: t('header.photo_backdrop_white'),
+              }}
+              onChange={setPhotoBackdrop}
+              testIdPrefix="photo-backdrop"
+            />
+          </div>
+        </div>
+        <div>
+          <BackgroundRemovalSetting />
+          <LookupSetting />
+          {/* Auth saves a passkey only for a confirmed email; the demo's anonymous user has none. */}
+          {user.email && <PasskeySetting />}
+        </div>
       </div>
-
-      <div className="px-3 py-2 space-y-1.5">
-        <span className="block text-sm">{t('header.theme')}</span>
-        <SegmentedControl
-          value={preference}
-          options={THEME_PREFERENCES}
-          labels={{
-            system: t('header.theme_system'),
-            light: t('header.theme_light'),
-            dark: t('header.theme_dark'),
-          }}
-          onChange={setThemePreference}
-          testIdPrefix="theme"
-        />
-      </div>
-
-      <div className="px-3 py-2 space-y-1.5">
-        <span className="block text-sm">{t('header.photo_backdrop')}</span>
-        <SegmentedControl
-          value={backdrop}
-          options={PHOTO_BACKDROPS}
-          labels={{
-            theme: t('header.photo_backdrop_theme'),
-            black: t('header.photo_backdrop_black'),
-            white: t('header.photo_backdrop_white'),
-          }}
-          onChange={setPhotoBackdrop}
-          testIdPrefix="photo-backdrop"
-        />
-      </div>
-
-      <BackgroundRemovalSetting />
-      <LookupSetting />
-
-      {/* Auth saves a passkey only for a confirmed email; the demo's anonymous user has none. */}
-      {user.email && <PasskeySetting />}
 
       <div className="my-1 border-t" />
 
-      <button
-        type="button"
-        data-testid="open-help"
-        onClick={onOpenHelp}
-        aria-keyshortcuts="Control+/ Meta+/"
-        className={`${MENU_ITEM} justify-between gap-3 hover:bg-muted`}
-      >
-        {t('header.help')}
-        {/* Hidden from the name: aria-keyshortcuts already announces it. */}
-        <kbd aria-hidden="true" className={labelClasses()}>
-          {t('header.help_shortcut')}
-        </kbd>
-      </button>
+      <div className="sm:grid sm:grid-cols-3">
+        <button
+          type="button"
+          data-testid="open-help"
+          onClick={onOpenHelp}
+          aria-keyshortcuts="Control+/ Meta+/"
+          className={`${MENU_ITEM} justify-between gap-3 hover:bg-muted sm:justify-start`}
+        >
+          {t('header.help')}
+          {/* Hidden from the name: aria-keyshortcuts already announces it. */}
+          <kbd aria-hidden="true" className={labelClasses()}>
+            {t('header.help_shortcut')}
+          </kbd>
+        </button>
 
-      <Link
-        href="/privacy"
-        data-testid="menu-privacy-link"
-        onClick={onClose}
-        className={`${MENU_ITEM} hover:bg-muted`}
-      >
-        {t('privacy.link')}
-      </Link>
+        <Link
+          href="/privacy"
+          data-testid="menu-privacy-link"
+          onClick={onClose}
+          className={`${MENU_ITEM} hover:bg-muted`}
+        >
+          {t('privacy.link')}
+        </Link>
 
-      <button
-        type="button"
-        data-testid="sign-out"
-        onClick={() => {
-          void (async () => {
-            await onSignOut();
-            onClose();
-          })();
-        }}
-        className={`${MENU_ITEM} hover:bg-muted`}
-      >
-        {t('header.sign_out')}
-      </button>
+        <button
+          type="button"
+          data-testid="sign-out"
+          onClick={() => {
+            void (async () => {
+              await onSignOut();
+              onClose();
+            })();
+          }}
+          className={`${MENU_ITEM} hover:bg-muted`}
+        >
+          {t('header.sign_out')}
+        </button>
+      </div>
 
       <div className="my-1 border-t" />
 

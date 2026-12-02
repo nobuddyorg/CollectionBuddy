@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { UnindexedPhotograph } from '../../data/fingerprints';
+import { errorText } from '../../lib/errorText';
 import type { DownloadProgress } from '../../lib/fingerprint';
 import type { BackfillProgress } from './backfill';
 import { loadLookupRuntime } from './load';
@@ -12,7 +13,7 @@ export type BackfillOutcome =
   | { kind: 'none' }
   | { kind: 'finished'; indexed: number; failed: number }
   | { kind: 'cancelled' }
-  | { kind: 'failed' };
+  | { kind: 'failed'; reason: string };
 
 export type BackfillState =
   | { kind: 'counting' }
@@ -99,7 +100,7 @@ export function useBackfill() {
         outcome = { kind: 'cancelled' };
       } else {
         console.error('Indexing the photographs failed', error);
-        outcome = { kind: 'failed' };
+        outcome = { kind: 'failed', reason: errorText(error) };
       }
     }
     // Re-listed, not subtracted: another device may have indexed some meanwhile.
