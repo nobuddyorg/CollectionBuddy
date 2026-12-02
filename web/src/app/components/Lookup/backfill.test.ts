@@ -96,9 +96,16 @@ describe('indexPhotographs', () => {
       }),
     });
 
-    const result = await indexPhotographs(job(3), given);
+    const backfill = job(3);
+
+    const result = await indexPhotographs(backfill, given);
 
     expect(result).toEqual({ indexed: 2, failed: 1, total: 3 });
+    expect(backfill.onProgress).toHaveBeenNthCalledWith(2, {
+      indexed: 0,
+      failed: 1,
+      total: 3,
+    });
     expect(vi.mocked(given.store).mock.calls[0][0]).toHaveLength(2);
     expect(warn).toHaveBeenCalledWith(
       'A photograph could not be indexed',

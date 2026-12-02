@@ -260,7 +260,10 @@ describe('listUnindexed', () => {
       error: failure,
     });
 
-    await expect(listUnindexed()).rejects.toMatchObject({ cause: failure });
+    await expect(listUnindexed()).rejects.toMatchObject({
+      message: 'The unindexed photographs could not be listed',
+      cause: failure,
+    });
   });
 });
 

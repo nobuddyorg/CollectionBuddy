@@ -36,6 +36,10 @@ describe('useLookupPreference', () => {
     expect(localStorage.getItem(LOOKUP_STORAGE_KEY)).toBeNull();
   });
 
+  it('keeps the choice under its own key, apart from background removal', () => {
+    expect(LOOKUP_STORAGE_KEY).toBe('photoLookup');
+  });
+
   it('follows a change made in another tab', () => {
     const { result } = renderHook(() => useLookupPreference());
 
