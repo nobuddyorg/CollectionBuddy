@@ -14,10 +14,7 @@ vi.mock('onnxruntime-web/wasm', () => ({
     }
   },
 }));
-vi.mock('./modelCache', async (importActual) => ({
-  ...(await importActual<typeof import('./modelCache')>()),
-  loadModel: runtime.loadModel,
-}));
+vi.mock('./modelDownload', () => ({ loadModel: runtime.loadModel }));
 // DINOv2's real 224 input is 150k values per photo under Stryker's instrumentation; the job only passes the size through.
 vi.mock('./fingerprintTensor', async (importActual) => ({
   ...(await importActual<typeof import('./fingerprintTensor')>()),

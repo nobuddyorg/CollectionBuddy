@@ -5,10 +5,7 @@ const model = vi.hoisted(() => ({
   runModel: vi.fn(),
 }));
 vi.mock('./segmentationModel', () => ({ runModel: model.runModel }));
-vi.mock('./modelCache', async (importActual) => ({
-  ...(await importActual<typeof import('./modelCache')>()),
-  loadModel: model.loadModel,
-}));
+vi.mock('./modelDownload', () => ({ loadModel: model.loadModel }));
 // ISNet's real 1024 input takes seconds per test under Stryker's instrumentation; the job only passes the size through.
 vi.mock('./isnetTensor', async (importActual) => ({
   ...(await importActual<typeof import('./isnetTensor')>()),

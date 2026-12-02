@@ -6,7 +6,8 @@ import {
   fingerprintOf,
   toFingerprintInput,
 } from './fingerprintTensor';
-import { FINGERPRINT_MODEL_CACHE, loadModel } from './modelCache';
+import { FINGERPRINT_MODEL_CACHE } from './modelCache';
+import { loadModel } from './modelDownload';
 
 export type FingerprintRequest =
   | { kind: 'fingerprint'; file: Blob; modelUrl: string }

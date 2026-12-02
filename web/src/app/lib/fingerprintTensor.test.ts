@@ -5,7 +5,6 @@ import {
   FINGERPRINT_DIMENSIONS,
   fingerprintOf,
   toFingerprintInput,
-  toVectorText,
 } from './fingerprintTensor';
 
 describe('centreSquare', () => {
@@ -81,14 +80,6 @@ describe('fingerprintOf', () => {
     broken[5] = Number.NaN;
     expect(() => fingerprintOf(broken)).toThrow(
       'The fingerprint model returned no usable fingerprint',
-    );
-  });
-});
-
-describe('toVectorText', () => {
-  it('writes pgvector’s bracketed form, at four significant digits', () => {
-    expect(toVectorText([0.123456, -0.0009876543, 1])).toBe(
-      '[0.1235,-0.0009877,1]',
     );
   });
 });

@@ -14,7 +14,8 @@ import {
   marginFrame,
   objectFrame,
 } from './cropFrame';
-import { loadModel, SEGMENTATION_MODEL_CACHE } from './modelCache';
+import { SEGMENTATION_MODEL_CACHE } from './modelCache';
+import { loadModel } from './modelDownload';
 import { runModel } from './segmentationModel';
 import { MODEL_SIZE, toAlphaMask, toModelInput } from './isnetTensor';
 

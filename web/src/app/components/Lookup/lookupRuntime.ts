@@ -12,7 +12,7 @@ import {
   openFingerprinter,
   type DownloadProgress,
 } from '../../lib/fingerprint';
-import { toVectorText } from '../../lib/fingerprintTensor';
+import { toVectorText } from '../../lib/vectorText';
 import { indexPhotographs, type BackfillProgress } from './backfill';
 import { lookupResultOf, shownPath, type LookupResult } from './lookupResult';
 
