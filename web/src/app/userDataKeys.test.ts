@@ -25,6 +25,13 @@ describe('storageOwner', () => {
     expect(storageOwner()).toBe('user-a');
   });
 
+  // A renamed key would read as no owner: an upgrade would forget the signed-in account's own data.
+  it('reads the owner under the key earlier versions wrote it under', () => {
+    window.localStorage.setItem('collectionbuddy.storageOwner', 'user-a');
+
+    expect(storageOwner()).toBe('user-a');
+  });
+
   it('names no one once forgotten', () => {
     expect(storageOwner()).toBeNull();
   });

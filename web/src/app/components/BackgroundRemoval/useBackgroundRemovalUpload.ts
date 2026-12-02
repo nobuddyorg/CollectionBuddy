@@ -62,7 +62,6 @@ export function useBackgroundRemovalUpload(upload: Upload) {
         latest.current.t('background_removal.not_an_image'),
       );
     }
-    if (images.length === 0) return;
     picks.current += 1;
     const pick = {
       pick: picks.current,

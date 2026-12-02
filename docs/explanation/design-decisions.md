@@ -399,7 +399,7 @@ What would regress under load is gated deterministically instead: `075_query_pla
 
 `web/package.json`'s `overrides` pin transitive dependencies that `npm audit` flagged and that have a same-major patched version:
 
-- `qs` → `6.16.0`, via `typed-rest-client` and `@lhci/cli`'s `express` (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx). Dev-only.
+- `qs` → `6.16.2`, via `typed-rest-client` and `@lhci/cli`'s `express` (GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx, GHSA-6pq8-jhm2-2vcw). Dev-only.
 - `@babel/core` → `7.29.7` (GHSA-4x5r-pxfx-6jf8). Stryker's toolchain, never shipped.
 - `minimatch` → `10.2.6`, which brings a patched `brace-expansion`. Three `minimatch` majors used to be installed across `eslint`, `typescript-eslint` and Stryker, two with vulnerable `brace-expansion` ranges. Overriding `brace-expansion` directly broke `npm audit`'s own advisory correlation into a bogus 20-vulnerability cascade; overriding `minimatch` sidesteps that and dedupes the install.
 - `sharp` → `0.35.4` (GHSA-rgj7-g3m4-5g8c), in range of `next`'s own `optionalDependencies`. It was accepted risk while the only fix was a 7-major `next` downgrade; a same-range patch shipped later. Check for that before assuming a downgrade is the only option.
@@ -408,5 +408,9 @@ What would regress under load is gated deterministically instead: `075_query_pla
 - `tmp` → `0.2.7` and `uuid` → `^14.0.2`, from `@lhci/cli` (#651). Both dev-only, reached only by `lhci open`, which this project never runs; the calls each package makes stayed source-compatible, checked against the installed packages.
 
 Accepted risk: `extract-zip` (GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3), unresolved upstream, four levels under `@lhci/cli`. Only `@puppeteer/browsers`' Chrome-download path calls it, and this project's Lighthouse config points at the runner's or Playwright's existing Chrome, so that path never executes. Revisit if `@lhci/cli` moves past `lighthouse@13.3.0` / `puppeteer-core@24.43.1`.
+
+Accepted risk: `basic-ftp` 5.3.1 (GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr), under `@lhci/cli` → `proxy-agent` → `get-uri`. Each is a crash or slowdown of the FTP client, caused by a malicious FTP server or a CR/LF in a password, and Lighthouse CI never opens an FTP connection here. The fixes are only in `basic-ftp` 6, outside `get-uri`'s `^5.3.1`. Revisit when `get-uri` moves to 6.
+
+Accepted risk: `minimatch` 10.2.6 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Both need a crafted glob pattern, and every pattern here comes from the repo's own config (ESLint, Stryker, `glob` callers). The fixes are only in `minimatch` 11, which drops APIs `glob` and `eslint-plugin-sonarjs` still call. Revisit when those accept 11.
 
 **Do not run `npm audit fix` here**, not even without `--force`: it reshuffled unrelated transitive versions and made the audit output worse. A from-scratch `rm -rf node_modules package-lock.json && npm install` re-resolves the whole tree against current advisories and was observed to produce a worse baseline than the committed lockfile. Add a targeted `overrides` entry and run `npm install`.
