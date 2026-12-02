@@ -60,6 +60,19 @@ test.describe('the account menu', () => {
     await expect(account.locators.buttons.open).toBeFocused();
   });
 
+  test('stays inside a short window and scrolls to its last item', async ({
+    on,
+    page,
+  }) => {
+    const account = on(page).account;
+    await page.setViewportSize({ width: 1280, height: 600 });
+
+    const menu = await account().boundingBox();
+    expect(menu!.y + menu!.height).toBeLessThanOrEqual(600);
+    await account.locators.buttons.deleteAccount.scrollIntoViewIfNeeded();
+    await expect(account.locators.buttons.deleteAccount).toBeInViewport();
+  });
+
   test('links the privacy notice, which leads back to the catalogue', async ({
     on,
     page,
