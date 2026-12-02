@@ -316,7 +316,8 @@ is compared, and not stored. A photo you add on a device with the setting on
 gets its fingerprint as it uploads. Photos added before, on another device,
 by an import or by someone else are counted in the dialog ("214 photos are not
 indexed yet"); **Index now** indexes them, with progress, and can be stopped
-and started again later. Someone a collection is only shared with to view
+and started again later. If indexing stops with an error, the dialog shows the
+technical details under the message, to pass on when reporting it. Someone a collection is only shared with to view
 cannot index it, so their lookups find its photos once its owner or an editor
 has indexed them. The first lookup downloads a model of about 24 MB once;
 **Download model now** in the menu does that ahead of time.

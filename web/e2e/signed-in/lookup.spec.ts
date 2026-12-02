@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { type Page } from '@playwright/test';
 
 import { expect, test } from './test';
@@ -9,39 +6,17 @@ import { expectNoSeriousA11yViolations } from '../axe';
 import { removeEntriesTitled } from './cleanup';
 import { SEED } from './fixtures';
 import { discPhoto, uniqueName } from './helpers';
-import type { PageTree } from '../pages';
+import { serveStandInModel, turnOnLookup } from './lookupModel';
 
-// The lookup runs for real, in the photo worker and against the database; only the 24 MB model is swapped for a stand-in.
 test.use({ locale: 'en-GB' });
 
 test.describe.configure({ timeout: 120_000 });
 const ARRIVES = 45_000;
 
-const MODEL = '**/models/dinov2-small-int8.onnx';
-// DINOv2's input and output, its fingerprint the photo's mean colour: built with onnx.helper (GlobalAveragePool, MatMul).
-const MEAN_COLOUR_MODEL = readFileSync(
-  resolve(process.cwd(), 'e2e/fixtures/mean-colour.onnx'),
-);
 // Colours no other spec photographs, so to the stand-in no other stored photo looks like either.
 const KNOWN = { table: '#f2f2f2', disc: '#1e50ff' };
 const UNKNOWN = { table: '#00c040', disc: '#000000' };
 const UNINDEXED = { table: '#c00000', disc: '#ffffff' };
-
-async function serveStandInModel(page: Page) {
-  await page.context().route(MODEL, (route) =>
-    route.fulfill({
-      body: MEAN_COLOUR_MODEL,
-      contentType: 'application/octet-stream',
-    }),
-  );
-}
-
-async function turnOnLookup(app: PageTree, page: Page) {
-  await app.account.do.open();
-  await app.account.do.toggleLookup();
-  await expect(app.account.locators.lookup.toggle).toBeChecked();
-  await page.keyboard.press('Escape');
-}
 
 /** Every upload to Storage while the page is open: a lookup must make none. */
 function storageUploads(page: Page): string[] {

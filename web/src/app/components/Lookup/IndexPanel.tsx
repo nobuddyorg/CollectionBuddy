@@ -27,9 +27,16 @@ function Outcome({ outcome }: { outcome: BackfillOutcome }) {
   }
   if (outcome.kind === 'failed') {
     return (
-      <p role="alert" className="text-xs text-destructive">
-        {t('lookup.index_failed')}
-      </p>
+      <div role="alert" className="space-y-1 text-xs">
+        <p className="text-destructive">{t('lookup.index_failed')}</p>
+        {/* Shown, not only logged: an installed app on a phone has no console to read it from. */}
+        <p
+          data-testid="lookup-index-error"
+          className="break-words text-muted-foreground select-text"
+        >
+          {t('lookup.index_failed_reason', { reason: outcome.reason })}
+        </p>
+      </div>
     );
   }
   return null;

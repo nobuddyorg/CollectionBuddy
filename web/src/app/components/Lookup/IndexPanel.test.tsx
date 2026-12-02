@@ -186,15 +186,15 @@ describe('IndexPanel', () => {
     expect(screen.getByRole('button', { name: 'Index now' })).toBeEnabled();
   });
 
-  it('reports a failed run as an alert', () => {
+  it('reports a failed run as an alert that says why', () => {
     renderPanel({
       kind: 'counted',
       unindexed: [photograph('a')],
-      outcome: { kind: 'failed' },
+      outcome: { kind: 'failed', reason: 'TypeError: Load failed' },
     });
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Indexing stopped with an error. Please try again.',
+      'Indexing stopped with an error. Please try again.Details: TypeError: Load failed',
     );
   });
 });

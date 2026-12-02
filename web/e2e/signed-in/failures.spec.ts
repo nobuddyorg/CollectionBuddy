@@ -13,6 +13,7 @@ import {
   PHOTO_ARRIVES,
   uniqueName,
 } from './helpers';
+import { serveStandInModel, turnOnLookup } from './lookupModel';
 import {
   apiAs,
   context,
@@ -242,6 +243,43 @@ test.describe('when something outside the app fails', () => {
   });
 
   // A deploy removes the previous build's chunks; a tab still running that build must recover, not crash.
+  // Said on screen as well as logged: an installed app on a phone has no console to read it from.
+  test('an index run the database refuses says why it stopped', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await serveStandInModel(page);
+    const title = uniqueName('Index kaputt');
+    try {
+      await app.catalogue.do.addEntry(title);
+      const card = app.catalogue.card(title);
+      await card.do.uploadPhoto(PHOTO);
+      await expect(card.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+      await turnOnLookup(app, page);
+      await page.route('**/rest/v1/image_embeddings*', (route) =>
+        route.fulfill({
+          status: 503,
+          json: { message: 'stand-in outage', code: 'PGRST000' },
+        }),
+      );
+
+      await app.catalogue.do.openLookup();
+      await app.lookup.do.indexNow();
+
+      await expect(app.lookup.locators.indexError).toHaveText(
+        /stand-in outage \(code PGRST000/,
+        { timeout: PHOTO_ARRIVES },
+      );
+      await expect(app.lookup.locators.buttons.indexNow).toBeEnabled();
+    } finally {
+      await page.unroute('**/rest/v1/image_embeddings*');
+      await removeEntriesTitled(title);
+    }
+  });
+
   test.describe("after a deploy removed a screen's code", () => {
     // A page route never sees what the service worker fetches; the worker has its own spec.
     test.use({ serviceWorkers: 'block' });

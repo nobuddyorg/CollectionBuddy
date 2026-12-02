@@ -230,7 +230,7 @@ describe('useBackfill', () => {
       expect(result.current.state).toEqual({
         kind: 'counted',
         unindexed: lastCoin,
-        outcome: { kind: 'failed' },
+        outcome: { kind: 'failed', reason: 'Error: storage down' },
       });
       expect(log).toHaveBeenCalledWith(
         'Indexing the photographs failed',

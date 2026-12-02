@@ -362,7 +362,8 @@
     "index_skipped": "{count} konnten nicht gelesen werden und wurden übersprungen.",
     "index_skipped_one": "{count} konnte nicht gelesen werden und wurde übersprungen.",
     "index_cancelled": "Erfassen angehalten. Der Rest kann später erfasst werden.",
-    "index_failed": "Das Erfassen ist mit einem Fehler abgebrochen. Bitte erneut versuchen."
+    "index_failed": "Das Erfassen ist mit einem Fehler abgebrochen. Bitte erneut versuchen.",
+    "index_failed_reason": "Details: {reason}"
   },
   "sharpness": {
     "title": "Unscharfes Foto",
