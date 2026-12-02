@@ -53,7 +53,10 @@ export function listsNoImages() {
 export function acceptsUploads() {
   vi.mocked(verifiedUserId).mockResolvedValue('uid');
   vi.mocked(uploadImageObject).mockResolvedValue({ error: null } as never);
-  vi.mocked(createImageRow).mockResolvedValue({ error: null } as never);
+  vi.mocked(createImageRow).mockResolvedValue({
+    data: row('uploaded', 'item'),
+    error: null,
+  } as never);
 }
 
 export function resetImageTestState() {

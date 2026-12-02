@@ -418,6 +418,70 @@ select pg_temp.plan_uses_index(
   'preferred: the entry quota counts one owner''s entries through idx_items_user_created_at'
 );
 
+-- The lookup (0040) beside another collector's 5,000 fingerprinted photographs: the caller's own candidates by owner, each fingerprint by its key, none of the other's scanned.
+reset role;
+select c.user_id as other_owner_id from public.categories c where c.id = :'other_category_id'::uuid \gset
+alter table public.images disable trigger trg_images_quota;
+select pg_temp.auth_as(:'other_owner_id'::uuid, 'plans-other@collectionbuddy.test');
+insert into public.images (item_id, path_full)
+select i.id, i.user_id::text || '/' || i.id::text || '/plan.webp'
+from public.items i
+where i.title like 'Plan other %'
+limit 5000;
+reset role;
+alter table public.images enable trigger trg_images_quota;
+insert into public.image_embeddings (image_id, model, embedding)
+select
+  im.id,
+  'dinov2-small-int8' as model,
+  array_fill(((random() * 2) - 1)::real, array[384])::extensions.halfvec(384) as embedding
+from public.images im;
+analyze public.images, public.image_embeddings;
+
+select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
+select quote_literal(public.readable_photograph_ids()) || '::uuid[]' as owner_candidates \gset
+reset role;
+select
+  regexp_replace(
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(
+          substring(p.prosrc from 'return query(.*);\s*end'),
+          '\mquery_embedding\M', quote_literal(array_fill(0.5::real, array[384])::extensions.halfvec(384)::text) || '::extensions.halfvec', 'g'
+        ),
+        '\mmodel_name\M', quote_literal('dinov2-small-int8'), 'g'
+      ),
+      '\mmatch_count\M', '12', 'g'
+    ),
+    '\mcandidates\M', :'owner_candidates', 'g'
+  ) as lookup_sql
+from pg_catalog.pg_proc p
+where p.oid = 'public.find_similar_photographs(extensions.halfvec, text, int)'::regprocedure \gset
+select
+  substring(p.prosrc from 'return array\((.*)\);\s*end') as candidates_sql
+from pg_catalog.pg_proc p
+where p.oid = 'public.readable_photograph_ids()'::regprocedure \gset
+
+select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
+select pg_temp.plan_uses_index(
+  :'lookup_sql', 'image_embeddings_pkey',
+  'preferred: the lookup reads each candidate''s fingerprint through image_embeddings_pkey'
+);
+select pg_temp.plan_has_no_seq_scan_on(
+  :'lookup_sql', 'image_embeddings', 'preferred: the lookup does not scan every collector''s fingerprints'
+);
+select pg_temp.plan_has_no_seq_scan_on(
+  :'lookup_sql', 'images', 'preferred: the lookup does not scan every collector''s photographs'
+);
+select pg_temp.plan_uses_index(
+  replace(:'candidates_sql', 'granted', 'array[]::uuid[]'), 'idx_images_user_sizes',
+  'preferred: the lookup''s candidates are the caller''s own photographs through idx_images_user_sizes'
+);
+select pg_temp.plan_has_no_seq_scan_on(
+  replace(:'candidates_sql', 'granted', 'array[]::uuid[]'), 'images',
+  'preferred: the lookup''s candidates scan no other collector''s photographs'
+);
+
 -- A SQL function's body gets a generic plan in Postgres 17, costed on an average category rather than the one named (0018); a trigger's, on its connection's first calls (0031, 0032).
 select is(
   (select array_agg(p.proname::text order by p.proname)
@@ -426,10 +490,11 @@ select is(
    where n.nspname = 'public'
      and coalesce(p.proconfig, '{}') @> array['plan_cache_mode=force_custom_plan']),
   array[
-    'create_items_in_category', 'delete_item_if_orphan', 'list_category_places',
+    'create_items_in_category', 'delete_item_if_orphan', 'find_similar_photographs',
+    'list_category_places', 'list_unindexed_photographs', 'readable_photograph_ids',
     'search_category_entries', 'tg_item_categories_quota', 'tg_items_quota'
   ],
-  'the map and search RPCs plan each call for the category it names, entry creation and its quotas for the rows it adds, the orphan cleanup for the links it lost'
+  'the map, search and lookup RPCs plan each call for the caller and arguments they name, entry creation and its quotas for the rows it adds, the orphan cleanup for the links it lost'
 );
 
 select * from finish();

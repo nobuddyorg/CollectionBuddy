@@ -14,7 +14,8 @@ import {
   marginFrame,
   objectFrame,
 } from './cropFrame';
-import { loadModel, runModel } from './segmentationModel';
+import { loadModel, SEGMENTATION_MODEL_CACHE } from './modelCache';
+import { runModel } from './segmentationModel';
 import { MODEL_SIZE, toAlphaMask, toModelInput } from './isnetTensor';
 
 export type CutoutProgress =
@@ -102,7 +103,8 @@ async function decode(file: Blob, maxSide: number) {
 }
 
 function fetchModel(modelUrl: string, reply: Reply) {
-  return loadModel(modelUrl, (loaded, total) =>
+  const model = { url: modelUrl, cache: SEGMENTATION_MODEL_CACHE };
+  return loadModel(model, (loaded, total) =>
     reply({ kind: 'progress', progress: { stage: 'download', loaded, total } }),
   );
 }

@@ -138,6 +138,8 @@ jobs:
 
       # The background removal model, pinned by hash and converted here, never committed (docs/how-to/developer-guide.md#the-background-removal-model).
       - run: npm run fetch-segmentation-model
+      # The photo lookup model, pinned by revision and hash, never committed (docs/how-to/developer-guide.md#the-photo-lookup-model).
+      - run: npm run fetch-fingerprint-model
       - run: npm run build
       - run: test -d out && test -f out/index.html
       - run: touch out/.nojekyll

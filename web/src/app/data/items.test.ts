@@ -87,13 +87,14 @@ describe('the queries behind creating, editing and deleting an entry', () => {
 
   // One request is one transaction: an entry whose link fails is never left behind in no category.
   it('creates entries and their links through one RPC call, naming the category', () => {
-    const request = requestOf(createItemsInCategory('cat-1', [fields]));
+    const entry = { ...fields, id: 'new-entry' };
+    const request = requestOf(createItemsInCategory('cat-1', [entry]));
 
     expect(request.url.pathname).toMatch(/\/rpc\/create_items_in_category$/);
     expect(request.method).toBe('POST');
     expect(request.body).toEqual({
       target_category_id: 'cat-1',
-      entries: [fields],
+      entries: [entry],
     });
   });
 

@@ -41,24 +41,34 @@ export async function blurryPhoto(page: Page, path: string): Promise<string> {
   return path;
 }
 
-/** An opaque, sharp photo drawn by the browser: a red disc on a dark table, exactly what the stand-in model sees. */
-export async function itemPhoto(page: Page, path: string): Promise<string> {
-  const dataUrl = await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#202020';
-    context.fillRect(0, 0, 640, 480);
-    context.fillStyle = '#ff2000';
-    context.beginPath();
-    context.arc(320, 240, 150, 0, Math.PI * 2);
-    context.fill();
-    return canvas.toDataURL('image/png');
-  });
+/** An opaque, sharp photo drawn by the browser: a disc of one colour on a table of another. */
+export async function discPhoto(
+  page: Page,
+  { path, table, disc }: { path: string; table: string; disc: string },
+): Promise<string> {
+  const dataUrl = await page.evaluate(
+    (colours) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 480;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = colours.table;
+      context.fillRect(0, 0, 640, 480);
+      context.fillStyle = colours.disc;
+      context.beginPath();
+      context.arc(320, 240, 150, 0, Math.PI * 2);
+      context.fill();
+      return canvas.toDataURL('image/png');
+    },
+    { table, disc },
+  );
   writeFileSync(path, Buffer.from(dataUrl.split(',')[1], 'base64'));
   return path;
 }
+
+/** A red disc on a dark table, exactly what the stand-in cut-out model sees. */
+export const itemPhoto = (page: Page, path: string) =>
+  discPhoto(page, { path, table: '#202020', disc: '#ff2000' });
 
 /** A cut-out of a card tilted `tilt` degrees clockwise, on a see-through background: checked, so it reads as sharp. */
 export async function tiltedCardPhoto(

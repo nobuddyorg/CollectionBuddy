@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdjustAnswer, Adjusted, AdjustRequest } from './adjustJob';
 import type { CutoutReply, CutoutRequest } from './backgroundRemovalJob';
 import type { CompressionRequest } from './drawPhoto';
+import type { FingerprintReply, FingerprintRequest } from './fingerprintJob';
 import type {
   FrameCrop,
   FrameCropAnswer,
@@ -26,7 +27,8 @@ type Job =
   | RotationRequest
   | InspectionRequest
   | FrameCropRequest
-  | AdjustRequest;
+  | AdjustRequest
+  | FingerprintRequest;
 type Answer =
   | CompressionAnswer
   | SharpnessAnswer
@@ -34,7 +36,8 @@ type Answer =
   | RotationAnswer
   | InspectionAnswer
   | FrameCropAnswer
-  | AdjustAnswer;
+  | AdjustAnswer
+  | FingerprintReply;
 
 const handleRequest = vi.hoisted(() =>
   vi.fn<
@@ -67,6 +70,15 @@ const adjustOffscreen = vi.hoisted(() =>
   vi.fn<(request: AdjustRequest) => Promise<Adjusted>>(),
 );
 vi.mock('./adjustJob', () => ({ adjustOffscreen }));
+const handleFingerprintRequest = vi.hoisted(() =>
+  vi.fn<
+    (
+      request: FingerprintRequest,
+      reply: (reply: FingerprintReply) => void,
+    ) => Promise<void>
+  >(),
+);
+vi.mock('./fingerprintJob', () => ({ handleFingerprintRequest }));
 
 /** The worker's global scope: the page's messages arrive at `onmessage`, and its answers are recorded. */
 const scope = {
@@ -294,5 +306,46 @@ describe('the photo worker', () => {
     await send({ kind: 'inspect-rotation', file: new Blob(['photo']) }, [
       { error: 'Error: Undecodable' },
     ]);
+  });
+
+  it('hands a fingerprint, and its model preload, to the fingerprint job and posts each of its replies', async () => {
+    const fingerprint: FingerprintRequest = {
+      kind: 'fingerprint',
+      file: new Blob(['photo']),
+      modelUrl: 'https://example.test/models/dinov2.onnx',
+    };
+    const preload: FingerprintRequest = {
+      kind: 'preload-fingerprint',
+      modelUrl: fingerprint.modelUrl,
+    };
+    const vector = Float32Array.from([1, 0]);
+    handleFingerprintRequest.mockImplementation(async (request, reply) => {
+      reply({ kind: 'progress', loaded: 1, total: 2 });
+      reply(
+        request.kind === 'fingerprint'
+          ? { kind: 'fingerprint', fingerprint: vector }
+          : { kind: 'fingerprint-preloaded' },
+      );
+    });
+
+    await send(fingerprint, [
+      { kind: 'progress', loaded: 1, total: 2 },
+      { kind: 'fingerprint', fingerprint: vector },
+    ]);
+    scope.answers.length = 0;
+    await send(preload, [
+      { kind: 'progress', loaded: 1, total: 2 },
+      { kind: 'fingerprint-preloaded' },
+    ]);
+
+    expect(handleFingerprintRequest).toHaveBeenCalledWith(
+      fingerprint,
+      expect.any(Function),
+    );
+    expect(handleFingerprintRequest).toHaveBeenCalledWith(
+      preload,
+      expect.any(Function),
+    );
+    expect(handleRequest).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,7 @@ import Icon, { IconType } from '../Icon';
 import type { MenuProps } from './types';
 import { labelClasses } from '../ui/labelClasses';
 import { BackgroundRemovalSetting } from '../BackgroundRemoval/BackgroundRemovalSetting';
+import { LookupSetting } from '../Lookup/LookupSetting';
 import { PasskeySetting } from './PasskeySetting';
 
 const MENU_ITEM =
@@ -131,6 +132,7 @@ export default function Menu({
       </div>
 
       <BackgroundRemovalSetting />
+      <LookupSetting />
 
       {/* Auth saves a passkey only for a confirmed email; the demo's anonymous user has none. */}
       {user.email && <PasskeySetting />}

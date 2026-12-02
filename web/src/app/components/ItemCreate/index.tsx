@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
 
 import { useI18n } from '../../i18n/useI18n';
+import { Preview } from '../BackgroundRemoval/PhotoPreview';
 import { EMPTY_ITEM_FORM_VALUES, ItemFormValues } from '../ItemForm/types';
 import { loadItemForm } from '../ItemForm/load';
 import { useCreateItem } from './useCreateItem';
@@ -16,6 +17,7 @@ export default function ItemCreate({
   categoryId,
   onCreated,
   onDirtyChange,
+  photos = [],
 }: Props) {
   const { t } = useI18n();
   const [formKey, setFormKey] = useState(0);
@@ -23,9 +25,10 @@ export default function ItemCreate({
 
   const handleCreate = useCallback(
     async (values: ItemFormValues) => {
-      const ok = await create(values);
+      const id = crypto.randomUUID();
+      const ok = await create(values, id);
       if (!ok) return;
-      onCreated();
+      onCreated(id);
       setFormKey((key) => key + 1);
     },
     [create, onCreated],
@@ -33,6 +36,21 @@ export default function ItemCreate({
 
   return (
     <section className="relative p-4 sm:p-5 space-y-3">
+      {photos.map((photo) => (
+        <figure key={photo.name} className="flex items-center gap-3">
+          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-muted">
+            <Preview
+              blob={photo}
+              alt={t('item_create.attached_photo_alt')}
+              testId="item-create-photo"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <figcaption className="text-xs text-muted-foreground">
+            {t('item_create.attached_photo')}
+          </figcaption>
+        </figure>
+      ))}
       <ItemForm
         key={formKey}
         initial={EMPTY_ITEM_FORM_VALUES}

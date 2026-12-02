@@ -3,7 +3,7 @@ import { imagePrefix, uploadImageObject } from '../../data/images';
 import { extensionForType, type PhotoUpload } from '../../data/photoType';
 import { compressPhoto } from '../../lib/imageCompression';
 
-/** A photograph compressed to its two sizes and stored under the uploader's prefix: the `images` row to insert for it. */
+/** A photograph compressed to its two sizes and stored under the uploader's prefix: the `images` row to insert, and the thumbnail it fingerprints from. */
 export async function storePhotoPair(
   itemId: string,
   { file, encoding = 'opaque' }: PhotoUpload,
@@ -35,9 +35,12 @@ export async function storePhotoPair(
   }
 
   return {
-    item_id: itemId,
-    path_full: pathFull,
-    path_thumb: thumbnailUploaded ? pathThumb : null,
-    size_bytes: fullFile.size,
+    row: {
+      item_id: itemId,
+      path_full: pathFull,
+      path_thumb: thumbnailUploaded ? pathThumb : null,
+      size_bytes: fullFile.size,
+    },
+    thumbnail: thumbnailFile,
   };
 }

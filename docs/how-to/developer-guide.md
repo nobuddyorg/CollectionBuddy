@@ -67,7 +67,7 @@ bypass the interface almost entirely: they ask Postgres, with a real token, the
 questions the app never would, one file per boundary (`isolation`,
 `viewer-share`, `editor-share`, each with a `-photographs` half for Storage,
 and `editor-share` a `-limits` one, plus `search-rpc`, `create-rpc`,
-`orphan-sweep-rpc`, `orphan-entries`, `quotas` and `account-deletion`; shared
+`fingerprints`, `orphan-sweep-rpc`, `orphan-entries`, `quotas` and `account-deletion`; shared
 helpers in `rls/helpers.ts` and `collectors.ts`). Change a policy and these
 files say whether it holds.
 
@@ -188,24 +188,24 @@ supabase start   # repository root
 supabase test db
 ```
 
-| File | Covers |
-| --- | --- |
-| `000_schema_test.sql` | Trigger shape, every constraint, the delete cascades — as real writes |
-| `001_grants_test.sql` | What each role may address at all, before RLS runs |
-| `002_function_hardening_test.sql` | `search_path` pinning; which functions run as their owner |
-| `005_impersonation_sanity_test.sql` | That the impersonation the suite relies on works |
-| `010`, `020`, `025`, `030` | Ownership, viewer grants, a grant's lifecycle, the editor role |
-| `015_create_items_in_category_test.sql` | `create_items_in_category()`: entries and their links in one transaction, as the caller, so a refused link takes its entries with it |
-| `032`, `034` | What an editor keeps once its grant ends: the entries it filed, and the photographs it added to the owner's entries |
-| `040_storage_policy_surface_test.sql` | Bucket configuration; the storage verbs two security fixes removed |
-| `050`, `055` | The SQL functions and every branch of the write-path triggers |
-| `057_orphan_cleanup_test.sql` | `delete_item_if_orphan()`: an entry goes exactly when its last link does, one link or a collection's worth at a time |
-| `060`, `065` | The two read RPCs: who may call them, what they return |
-| `070_quotas_test.sql` | The quotas: photographs and thumbnails per owner, the bucket's ceilings at record and upload time, and entries, categories, shares, links and text |
-| `075_query_plans_test.sql` | That every index-backed query can reach its index, and picks it at a realistic size |
-| `080_orphan_sweep_test.sql` | What the orphan sweep may delete: both path columns, no uuid cast, the 48 h grace, other buckets, the mass-deletion ceiling; `supabase_read_only_user` and no API role runs it, in a read-only transaction |
-| `085_delete_own_account_test.sql` | Deleting one's own account: the objects-first guard, what goes (rows, grants to its email, the Auth user) and what another account keeps |
-| `090_owned_rows_follow_the_auth_user_test.sql` | Deleting the Auth user as the dashboard does: every owner key cascades and is validated, what goes and what another account keeps, what the sweep may then take, and a leftover token's refused write |
+| File                                           | Covers                                                                                                                                                                                                     |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `000_schema_test.sql`                          | Trigger shape, every constraint, the delete cascades — as real writes                                                                                                                                      |
+| `001_grants_test.sql`                          | What each role may address at all, before RLS runs                                                                                                                                                         |
+| `002_function_hardening_test.sql`              | `search_path` pinning; which functions run as their owner                                                                                                                                                  |
+| `005_impersonation_sanity_test.sql`            | That the impersonation the suite relies on works                                                                                                                                                           |
+| `010`, `020`, `025`, `030`                     | Ownership, viewer grants, a grant's lifecycle, the editor role                                                                                                                                             |
+| `015_create_items_in_category_test.sql`        | `create_items_in_category()`: entries and their links in one transaction, as the caller, so a refused link takes its entries with it                                                                       |
+| `032`, `034`                                   | What an editor keeps once its grant ends: the entries it filed, and the photographs it added to the owner's entries                                                                                        |
+| `040_storage_policy_surface_test.sql`          | Bucket configuration; the storage verbs two security fixes removed                                                                                                                                         |
+| `050`, `055`                                   | The SQL functions and every branch of the write-path triggers                                                                                                                                              |
+| `057_orphan_cleanup_test.sql`                  | `delete_item_if_orphan()`: an entry goes exactly when its last link does, one link or a collection's worth at a time                                                                                       |
+| `060`, `065`                                   | The two read RPCs: who may call them, what they return                                                                                                                                                     |
+| `070_quotas_test.sql`                          | The quotas: photographs and thumbnails per owner, the bucket's ceilings at record and upload time, and entries, categories, shares, links and text                                                         |
+| `075_query_plans_test.sql`                     | That every index-backed query can reach its index, and picks it at a realistic size                                                                                                                        |
+| `080_orphan_sweep_test.sql`                    | What the orphan sweep may delete: both path columns, no uuid cast, the 48 h grace, other buckets, the mass-deletion ceiling; `supabase_read_only_user` and no API role runs it, in a read-only transaction |
+| `085_delete_own_account_test.sql`              | Deleting one's own account: the objects-first guard, what goes (rows, grants to its email, the Auth user) and what another account keeps                                                                   |
+| `090_owned_rows_follow_the_auth_user_test.sql` | Deleting the Auth user as the dashboard does: every owner key cascades and is validated, what goes and what another account keeps, what the sweep may then take, and a leftover token's refused write      |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,
@@ -232,7 +232,7 @@ a plan case in `075_query_plans_test.sql`, at both levels the file runs.
 **Reachability** plans the query on fixture rows with every cheaper path
 switched off (`enable_seqscan`, and whichever of `enable_indexscan`,
 `enable_nestloop`, `enable_sort` leave another route), so it fails only when
-the planner *cannot* use the index; that is what broke under RLS in #621.
+the planner _cannot_ use the index; that is what broke under RLS in #621.
 **Preference** plans it again on generated rows after `analyze`, with default
 settings, and fails when the planner would rather not. Plan the text the app
 actually sends: read a function body from `pg_proc` rather than pasting it,
@@ -429,14 +429,14 @@ Dependabot's `github-actions` ecosystem scans both and moves those pins. It
 does not see what a job downloads at run time, so these pins move only by
 hand, in a reviewed PR:
 
-| Tool | Pinned in | Pin |
-| --- | --- | --- |
-| gitleaks | `ci.yml` (`prek`) | `GITLEAKS_VERSION`, `GITLEAKS_SHA256`: the `linux_x64` line of the release's `gitleaks_<version>_checksums.txt`. Keep it equal to the gitleaks hook's `# frozen:` tag in `.pre-commit-config.yaml`. |
-| Opengrep | `ci.yml` (`opengrep`) | `OPENGREP_VERSION`, `OPENGREP_SHA256`: `sha256sum` of the release's `opengrep_manylinux_x86` asset (the release publishes no checksum file), once `cosign verify-blob --cert <asset>.cert --signature <asset>.sig --certificate-identity-regexp 'https://github.com/opengrep/opengrep/.+' --certificate-oidc-issuer https://token.actions.githubusercontent.com <asset>` accepts it. Also the version in [Run Opengrep](#run-opengrep). |
-| prek | `ci.yml` (`prek`) | `prek-version` on `j178/prek-action`. |
-| ZAP | `ci.yml` (`zap_baseline`) | `ZAP_IMAGE`: a release tag plus its digest, from `docker buildx imagetools inspect ghcr.io/zaproxy/zaproxy:<tag>`. Also the tag in [Run the OWASP ZAP baseline scan](#run-the-owasp-zap-baseline-scan). |
-| Supabase CLI | `.github/actions/setup-supabase-cli` | `version`: the one CLI for CI's stack and production's `db push`. |
-| k6 | `k6-load-test.yml` | `k6-version`. |
+| Tool         | Pinned in                            | Pin                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| gitleaks     | `ci.yml` (`prek`)                    | `GITLEAKS_VERSION`, `GITLEAKS_SHA256`: the `linux_x64` line of the release's `gitleaks_<version>_checksums.txt`. Keep it equal to the gitleaks hook's `# frozen:` tag in `.pre-commit-config.yaml`.                                                                                                                                                                                                                                     |
+| Opengrep     | `ci.yml` (`opengrep`)                | `OPENGREP_VERSION`, `OPENGREP_SHA256`: `sha256sum` of the release's `opengrep_manylinux_x86` asset (the release publishes no checksum file), once `cosign verify-blob --cert <asset>.cert --signature <asset>.sig --certificate-identity-regexp 'https://github.com/opengrep/opengrep/.+' --certificate-oidc-issuer https://token.actions.githubusercontent.com <asset>` accepts it. Also the version in [Run Opengrep](#run-opengrep). |
+| prek         | `ci.yml` (`prek`)                    | `prek-version` on `j178/prek-action`.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ZAP          | `ci.yml` (`zap_baseline`)            | `ZAP_IMAGE`: a release tag plus its digest, from `docker buildx imagetools inspect ghcr.io/zaproxy/zaproxy:<tag>`. Also the tag in [Run the OWASP ZAP baseline scan](#run-the-owasp-zap-baseline-scan).                                                                                                                                                                                                                                 |
+| Supabase CLI | `.github/actions/setup-supabase-cli` | `version`: the one CLI for CI's stack and production's `db push`.                                                                                                                                                                                                                                                                                                                                                                       |
+| k6           | `k6-load-test.yml`                   | `k6-version`.                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 The hook revisions in `.pre-commit-config.yaml` are pinned by commit SHA, with
 the tag in a `# frozen:` comment; Dependabot's `pre-commit` ecosystem resolves
@@ -542,11 +542,11 @@ check's one override.
 
 The last step is the repository owner's, by hand: it runs SQL against the
 hosted project, which an assistant never does, so an assistant stops here and
-hands it over. Right before merging, disable *Deploy Pages* (Actions →
-*Deploy Pages* → ⋯ → *Disable workflow*), then in the hosted project's SQL editor delete the rows
+hands it over. Right before merging, disable _Deploy Pages_ (Actions →
+_Deploy Pages_ → ⋯ → _Disable workflow_), then in the hosted project's SQL editor delete the rows
 of the files that no longer exist so `db push` stops looking for them. Merge,
-check the table holds `0001`–`0007` only, enable *Deploy Pages* and run it by
-hand from `main`; its *Show pending migrations* step must list nothing:
+check the table holds `0001`–`0007` only, enable _Deploy Pages_ and run it by
+hand from `main`; its _Show pending migrations_ step must list nothing:
 
 ```sql
 delete from supabase_migrations.schema_migrations where version > '0007';
@@ -612,8 +612,8 @@ previous schema. Nothing deploys from a developer machine.
   it starts no `workflow_run`; the deploy's own hourly run (`41 * * * *`)
   deploys `main`'s tip once CI passed on it and no run has tried it. A human merge
   landing before that hour is up still carries the bump untested on its own.
-  To run it sooner: Actions → *CI* → *Run workflow* from `main`.
-- **By hand:** Actions → *Deploy Pages* → *Run workflow* from `main`
+  To run it sooner: Actions → _CI_ → _Run workflow_ from `main`.
+- **By hand:** Actions → _Deploy Pages_ → _Run workflow_ from `main`
   redeploys `main`'s tip, and only if CI passed on it. Nothing redeploys an
   older commit: going back is a new commit on `main`
   ([Roll back a bad deploy](#roll-back-a-bad-deploy)).
@@ -692,6 +692,42 @@ since visitors' browsers then contact that host. The ONNX Runtime WebAssembly
 `MODEL_FILE` in `web/src/app/lib/backgroundRemoval.ts` in the same change. The new
 name is what makes browsers drop their cached copy of the old one.
 
+## The photo lookup model
+
+"Do I already have this?" loads DINOv2 ViT-S/14 from
+`web/public/models/dinov2-small-int8.onnx` (24 MB, onnx-community's int8
+export). It is never committed (`.gitignore`); `pages-deploy.yml` fetches it
+before every build with:
+
+```bash
+cd web && npm run fetch-fingerprint-model   # needs bash, curl and sha256sum
+```
+
+The script downloads the file from Hugging Face at a pinned revision, checks
+its SHA-256 and moves it into place, and skips all of that when the file is
+already there with the right hash. Nothing else needs it: CI and
+`npm run e2e:local` never download it, since `e2e/signed-in/lookup.spec.ts`
+serves a 5 KB stand-in, `e2e/fixtures/mean-colour.onnx`, whose fingerprint
+is a photo's mean colour. It is built with `onnx.helper` (GlobalAveragePool,
+Reshape, MatMul into the first three of 384 values); the spec's photos use
+colours no other spec photographs, so to the stand-in nothing else looks like
+them.
+
+It is served from the same folder as the background removal model:
+`NEXT_PUBLIC_SEGMENTATION_MODEL_PATH`, where set, moves both (above).
+
+**Replace the model**: change the revision, file and hash in
+`scripts/fingerprint-model/fetch.sh`, the file name there and `MODEL_FILE` in
+`web/src/app/lib/fingerprint.ts`, and `FINGERPRINT_MODEL` beside it. A new
+model's fingerprints are not comparable with the old one's, so the change is
+expand-then-contract: a migration adds the new name to
+`image_embeddings_known_model`, the bundle writes and compares the new model
+(every collector's photos read as unindexed again until **Index now** or new
+uploads cover them), and a later migration deletes the old model's rows and
+drops its name. Re-run the evaluation in
+[design-decisions.md](../explanation/design-decisions.md#why-the-lookup-compares-dinov2-fingerprints-exactly-in-postgres)
+for its thresholds.
+
 ## Roll back a bad deploy
 
 Production only rolls forward
@@ -723,7 +759,7 @@ writes a migration from production's schema.
   It deploys like any other.
 - **A migration failed in production:** it ran in one transaction, so none of
   it was applied and no version recorded, but every deploy stops at `migrate`
-  until it passes. Check that the failed run's *Show pending migrations* step
+  until it passes. Check that the failed run's _Show pending migrations_ step
   lists the file, then fix or remove that file itself, with a
   `Rewrites-migrations: <why>` trailer on the commit, since production never
   applied it.
@@ -830,8 +866,8 @@ than 48 h that no `images` row names as `path_full` or `path_thumb`, the oldest
 lists what a real run would delete and never fetches the secret key.
 
 **If rows or photographs may have been lost, disable the sweep first**, before
-anything else: Actions → *Clean up orphaned photographs* → ⋯ → *Disable
-workflow* (or `gh workflow disable cleanup-orphaned-photos.yml`). To it, every
+anything else: Actions → _Clean up orphaned photographs_ → ⋯ → _Disable
+workflow_ (or `gh workflow disable cleanup-orphaned-photos.yml`). To it, every
 photograph whose `images` row is gone is an orphan, deleted for good once it is
 48 h old. Then find the cause.
 
@@ -901,7 +937,7 @@ assistant's.
 3. **Delete the grants made to the email**, which nothing ties to the user,
    so no cascade reaches them:
    `delete from public.category_shares where invited_email = lower('<email>');`
-4. **Delete the user**: Authentication → Users → ⋯ → *Delete user*. Since
+4. **Delete the user**: Authentication → Users → ⋯ → _Delete user_. Since
    `0034` every row it owns cascades: collections with their shares and
    links, entries, including the ones it filed in other people's collections,
    and photograph records. Entries editors filed in its collections go with
@@ -922,7 +958,7 @@ Nothing reports a failure beyond GitHub's own email
 ([why](../explanation/design-decisions.md#why-production-has-no-alerting)):
 it goes to the account that triggered the run, and for a scheduled run to
 whoever last changed its `cron` line, if their notification settings send
-Actions email. So after merging, check that *Deploy Pages* went green, and
+Actions email. So after merging, check that _Deploy Pages_ went green, and
 look at the Actions tab now and then for `keep-alive.yml` and
 `cleanup-orphaned-photos.yml`. A render error in a visitor's browser shows a
 translated screen with a reload button (`error.tsx`, and `global-error.tsx`
@@ -950,7 +986,7 @@ gh workflow list --all                     # a disabled one shows disabled_inact
 gh workflow enable keep-alive.yml          # likewise pages-deploy.yml, cleanup-orphaned-photos.yml, auto-merge.yml
 ```
 
-or Actions → the workflow → *Enable workflow*. Re-enabling
+or Actions → the workflow → _Enable workflow_. Re-enabling
 `cleanup-orphaned-photos.yml` is safe only if it was not disabled on purpose
 ([Sweep orphaned photographs](#sweep-orphaned-photographs)).
 
@@ -972,19 +1008,19 @@ reversible. Budget a quiet evening, well before December.
 3. **Swap the public key.** Repository Settings → Secrets and variables →
    Actions → `NEXT_PUBLIC_SUPABASE_ANON_KEY` → **Update**, paste the
    publishable key (`sb_publishable_…`). The name stays.
-4. **Redeploy.** Actions → *Deploy Pages* → *Run workflow* from `main`.
+4. **Redeploy.** Actions → _Deploy Pages_ → _Run workflow_ from `main`.
    `build` calls `keepalive()` with the key it baked in and stops before
    publishing if the project rejects it. Then sign in on the live site, open a
-   category and a photograph, and run Actions → *CollectionBuddy Keepalive*
+   category and a photograph, and run Actions → _CollectionBuddy Keepalive_
    by hand.
 5. **Look for other holders.** Nothing else in this project uses a legacy
    key: no Edge Functions, no `pg_net` or Database Webhooks. A fork that
    added one follows [Supabase's migration guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
 6. **Deactivate the legacy keys**, a day after step 4 so open tabs have
    reloaded the new bundle: Settings → API Keys → tab **Legacy API keys** →
-   disable. Reversible from the same tab. Afterwards run *CollectionBuddy
-   Keepalive* again, and watch the next scheduled *Clean up orphaned
-   photographs* run.
+   disable. Reversible from the same tab. Afterwards run _CollectionBuddy
+   Keepalive_ again, and watch the next scheduled _Clean up orphaned
+   photographs_ run.
 
 Supabase's separate JWT signing-keys migration (the key that signs users'
 sessions) is independent of this one and has no deadline attached here.
@@ -1001,7 +1037,7 @@ has deployed.
    **Generate new token**, named for its use, expiry 90 days, resource
    access this one project, with **Database**: Read, **API Keys**: Read and
    **API Key Secrets**: Read, and update `SUPABASE_ACCESS_TOKEN` with it.
-2. **Prove it.** Run *Clean up orphaned photographs* with the defaults (a dry
+2. **Prove it.** Run _Clean up orphaned photographs_ with the defaults (a dry
    run: the read-only query); the next scheduled run fetches the secret key.
 3. **Revoke the classic token** on the Access Tokens page, once nothing else
    uses it. `supabase login` on a laptop stores its own token and is
@@ -1018,7 +1054,7 @@ password, which Supabase replaces at once.
 
 - **Publishable key** (`NEXT_PUBLIC_SUPABASE_ANON_KEY`). Public by design, so
   rotation only cuts off copies of old bundles. Settings → API Keys → add a
-  publishable key, update the repository secret, run *Deploy Pages* (its
+  publishable key, update the repository secret, run _Deploy Pages_ (its
   `build` step checks the new key), then delete the old key a day later. The
   legacy anon key cannot be rotated on its own: its JWT secret also signs
   `service_role` and every user session. Migrate instead.
@@ -1029,17 +1065,17 @@ password, which Supabase replaces at once.
   deactivate the legacy keys.
 - **Database password** (`SUPABASE_DB_URL`, a `production` environment
   secret). Only `migrate` uses it; the app never
-  does. Wait until no *Deploy Pages* run is in
+  does. Wait until no _Deploy Pages_ run is in
   progress, then Dashboard → Database → Settings → **Reset database
   password**; it can take a few minutes to apply. Build the new session
   pooler string with the password percent-encoded ([Configuration](../reference/configuration.md#github-actions-secrets)),
-  update the secret, and run *Deploy Pages*: `migrate` must pass.
+  update the secret, and run _Deploy Pages_: `migrate` must pass.
 - **Management API token** (`SUPABASE_ACCESS_TOKEN`, `production`). Every
   90 days, a week before it expires, with a calendar reminder for the next time. Supabase Dashboard
   → Account → Access Tokens → generate a scoped token with the same project,
   permissions and 90-day expiry ([Configuration](../reference/configuration.md#management-api-tokens)),
-  and update its secret. Prove it with *Clean up orphaned
-  photographs* (a dry run by default); it must
+  and update its secret. Prove it with _Clean up orphaned
+  photographs_ (a dry run by default); it must
   pass. Then revoke the old token on the same page. A classic token still in
   the secret: [Scope the Management API
   tokens](#scope-the-management-api-tokens).

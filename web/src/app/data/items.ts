@@ -74,8 +74,11 @@ export function deleteItem(id: string) {
     .single<{ id: string }>();
 }
 
-/** An entry as the form sends it: its id and timestamp are the database's to choose. */
-export type NewItem = Pick<ItemInsert, ItemEditableFieldKey>;
+/** An entry's own fields, as the form edits them. */
+type NewItem = Pick<ItemInsert, ItemEditableFieldKey>;
+
+/** An entry the form sends: its id chosen by the caller, so a photo can follow it; its timestamp the database's. */
+export type NamedNewItem = NewItem & { id: string };
 
 /** An entry an import sends: its id and timestamp are chosen by the caller. */
 export type ImportedItemInsert = NewItem & { id: string; created_at: string };
@@ -83,7 +86,7 @@ export type ImportedItemInsert = NewItem & { id: string; created_at: string };
 // One transaction for the entries and their links, so a failed request leaves no entry in no category.
 export function createItemsInCategory(
   categoryId: string,
-  entries: NewItem[] | ImportedItemInsert[],
+  entries: NamedNewItem[] | ImportedItemInsert[],
 ) {
   // user_id is never sent: enforce_user_id() fills it from the JWT, so no row changes hands.
   return supabase.rpc('create_items_in_category', {

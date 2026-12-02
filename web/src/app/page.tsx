@@ -13,6 +13,7 @@ import Header from './components/Header';
 import HelpDialog from './components/Help';
 import { useHelp } from './components/Help/useHelp';
 import ItemList from './components/ItemList';
+import { useEntryFocus } from './useEntryFocus';
 import { ItemListSkeleton } from './components/ItemList/Skeleton';
 import LoadError from './components/LoadError';
 import LoadingOverlay from './components/LoadingOverlay';
@@ -45,6 +46,7 @@ export default function Page() {
     catalogueReady,
     retryLoad,
   } = useCatalogue(loading, userId);
+  const { focus, openEntry, selectByHand } = useEntryFocus(selectCategory);
   const signOut = useSignOut();
   const accountDeletion = useDeleteAccount(userId ?? '');
   const help = useHelp();
@@ -95,7 +97,7 @@ export default function Page() {
       >
         <CategorySelect
           selectedCategoryId={selectedCategoryId}
-          onSelect={selectCategory}
+          onSelect={selectByHand}
           categories={categories}
           userId={user.id}
           ready={catalogueReady}
@@ -115,9 +117,11 @@ export default function Page() {
               {t('page.entries')}
             </h2>
             <ItemList
-              key={selectedCategoryId}
+              key={`${selectedCategoryId}:${focus.visit}`}
               categoryId={selectedCategoryId!}
               canEdit={canEditSelected}
+              initialQuery={focus.query}
+              onOpenEntry={openEntry}
             />
           </section>
         )}

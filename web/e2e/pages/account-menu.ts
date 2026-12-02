@@ -10,6 +10,8 @@ interface AccountMenu {
     downloadModel(): Promise<void>;
     toggleBackgroundRemoval(): Promise<void>;
     toggleBackgroundRemovalHint(): Promise<void>;
+    downloadLookupModel(): Promise<void>;
+    toggleLookup(): Promise<void>;
     deleteAccount(): Promise<void>;
     open(): Promise<void>;
     openHelp(): Promise<void>;
@@ -20,6 +22,13 @@ interface AccountMenu {
   };
   locators: {
     backgroundRemoval: {
+      toggle: Locator;
+      info: Locator;
+      hint: Locator;
+      download: Locator;
+      progress: Locator;
+    };
+    lookup: {
       toggle: Locator;
       info: Locator;
       hint: Locator;
@@ -57,6 +66,13 @@ export function initAccountMenu(page: Page): AccountMenu {
       hint: page.getByTestId('background-removal-hint'),
       download: page.getByTestId('model-preload'),
       progress: page.getByTestId('model-status'),
+    },
+    lookup: {
+      toggle: page.getByTestId('lookup-toggle'),
+      info: page.getByTestId('lookup-info'),
+      hint: page.getByTestId('lookup-hint'),
+      download: page.getByTestId('lookup-model-preload'),
+      progress: page.getByTestId('lookup-model-status'),
     },
     buttons: {
       close: page.getByTestId('close-user-menu'),
@@ -110,6 +126,12 @@ export function initAccountMenu(page: Page): AccountMenu {
     },
     toggleBackgroundRemoval: async () => {
       await locators.backgroundRemoval.toggle.click();
+    },
+    downloadLookupModel: async () => {
+      await locators.lookup.download.click();
+    },
+    toggleLookup: async () => {
+      await locators.lookup.toggle.click();
     },
     // Only starts it: the confirmation decides.
     deleteAccount: async () => {
