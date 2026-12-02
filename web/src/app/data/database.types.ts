@@ -26,6 +26,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -52,6 +53,7 @@ export type Database = {
           owner_user_id: string;
           role: string;
         };
+        ComputedFields: never;
         Insert: {
           category_id: string;
           created_at?: string;
@@ -91,6 +93,7 @@ export type Database = {
           thumb_size_bytes: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -128,6 +131,7 @@ export type Database = {
           item_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           category_id: string;
           created_at?: string;
@@ -172,6 +176,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           cover_image_id?: string | null;
           created_at?: string;
@@ -181,7 +186,7 @@ export type Database = {
           place_lat?: number | null;
           place_lng?: number | null;
           tags?: string[];
-          tags_text?: string | null;
+          tags_text?: never;
           title: string;
           updated_at?: string;
           user_id: string;
@@ -195,7 +200,7 @@ export type Database = {
           place_lat?: number | null;
           place_lng?: number | null;
           tags?: string[];
-          tags_text?: string | null;
+          tags_text?: never;
           title?: string;
           updated_at?: string;
           user_id?: string;
@@ -207,13 +212,19 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      caller_email: { Args: never; Returns: string };
+      caller_email: { Args: Record<PropertyKey, never>; Returns: string };
       create_items_in_category: {
         Args: { entries: Json; target_category_id: string };
         Returns: undefined;
       };
-      delete_own_account: { Args: never; Returns: undefined };
-      granted_category_ids: { Args: never; Returns: string[] };
+      delete_own_account: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      granted_category_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
       has_category_read_access: { Args: { cat_id: string }; Returns: boolean };
       has_category_write_access: { Args: { cat_id: string }; Returns: boolean };
       has_item_write_access: {
@@ -221,7 +232,7 @@ export type Database = {
         Returns: boolean;
       };
       join_tags: { Args: { tags: string[] }; Returns: string };
-      keepalive: { Args: never; Returns: undefined };
+      keepalive: { Args: Record<PropertyKey, never>; Returns: undefined };
       list_category_places: {
         Args: { cat_id: string; like_pattern?: string };
         Returns: {
@@ -245,7 +256,10 @@ export type Database = {
           total_bytes: number;
         }[];
       };
-      photo_upload_has_room: { Args: never; Returns: boolean };
+      photo_upload_has_room: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       search_category_entries: {
         Args: {
           at_place?: string;
