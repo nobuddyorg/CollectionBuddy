@@ -165,7 +165,9 @@ Open a photo full size and choose the pencil, **Edit photo**. The photo is
 read once, and the edits open under the pencil, with **Undo**, **Cancel** and
 **Save** below the photo. Each edit shows its result in the photo's place; its
 own **Apply** keeps it and the next edit starts from there, its **Cancel** or
-Escape drops it. **Undo** takes back the last edit kept, up to ten of them.
+Escape drops it. Once an edit or **Undo** changes the photo, the edits fold
+away so the result is in full view; the pencil brings them back. **Undo**
+takes back the last edit kept, up to ten of them.
 Nothing is stored until **Save**: it stores every edit together as one new
 photo in the original's place, so the cover and the order of the photos stay
 as they were, and the photo loses quality to one compression however many

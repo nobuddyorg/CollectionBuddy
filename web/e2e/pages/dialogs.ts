@@ -293,12 +293,14 @@ export function initImageViewer(page: Page): ImageViewer {
       instead: root.getByTestId('edit-crop-by-hand'),
     },
   };
-  // Every edit waits behind Edit, in a session on the photo read once; clicking Edit again would leave it.
+  // Every edit waits behind Edit, in a session on the photo read once; clicking Edit with its list out would leave it.
   const openEdits = async () => {
     if (
       (await locators.buttons.edit.getAttribute('aria-expanded')) !== 'true'
     ) {
-      edited = (await locators.photo.getAttribute('src')) ?? '';
+      // After an edit, Edit only brings its list back: the session, and the photo it started on, go on.
+      if ((await locators.session.controls.count()) === 0)
+        edited = (await locators.photo.getAttribute('src')) ?? '';
       await locators.buttons.edit.click();
     }
     await expect(locators.editTools).toBeVisible();

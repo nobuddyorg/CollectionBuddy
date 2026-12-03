@@ -32,6 +32,8 @@ interface Lookup {
     indexProgress: Locator;
     matches: Locator;
     matchTitles: Locator;
+    /** The dialog's box: the whole screen on a phone. */
+    panel: Locator;
     photo: Locator;
     /** The answer; its `data-result` is strong, similar or nothing. */
     result: Locator;
@@ -59,6 +61,7 @@ export function initLookup(page: Page): Lookup {
     indexProgress: root.getByTestId('lookup-index-progress'),
     matches: root.getByTestId('lookup-match'),
     matchTitles: root.getByTestId('lookup-match-title'),
+    panel: page.getByTestId('dialog-panel').filter({ has: root }),
     photo: root.getByTestId('lookup-photo'),
     result: root.getByTestId('lookup-result'),
     working: root.getByTestId('lookup-working'),

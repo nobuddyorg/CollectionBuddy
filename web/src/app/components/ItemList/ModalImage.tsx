@@ -23,6 +23,7 @@ import type { SessionState } from './useEditSession';
 import { bottomReserve, shownPhotoOf, usePhotoEdits } from './usePhotoEdits';
 import { ViewerPhoto, type Shown } from './ViewerPhoto';
 import { ViewerTools } from './ViewerTools';
+import { useEditMenu } from './useEditMenu';
 import { AdjustControls } from './AdjustControls';
 import { ManualCropControls } from './ManualCropControls';
 import { ManualCropView } from './ManualCropView';
@@ -92,7 +93,9 @@ export function ModalImage({
   const { draft, edit, crop, adjustDraft } = edits.open;
   // An open session holds the viewer: no paging, delete or cover until it is saved or left.
   const editing = sessionState.kind !== 'closed';
-  const editsExpanded = editing && !edits.toolOpen;
+  const sessionShown = editing && !edits.toolOpen;
+  const menu = useEditMenu(sessionState);
+  const editsExpanded = sessionShown && menu.open;
   const photo = current ? shownPhotoOf(current, sessionState) : null;
   // Framed over the photo as shown, so only once it has loaded, at its size.
   const photoShown = photo !== null && shown.path === photo.key;
@@ -199,8 +202,11 @@ export function ModalImage({
             photoShown={photoShown}
             edits={{
               expanded: editsExpanded,
-              toggle: () =>
-                editing ? void leaveSession() : void session.start(current),
+              toggle: () => {
+                if (editsExpanded) return void leaveSession();
+                menu.show();
+                if (!editing) void session.start(current);
+              },
               disabled: busy || edits.toolOpen || isSaving(sessionState),
               ready: !busy && sessionState.kind === 'open',
             }}
@@ -228,7 +234,7 @@ export function ModalImage({
         {adjustDraft.kind === 'adjusting' && (
           <AdjustControls draft={adjustDraft} actions={adjust} busy={busy} />
         )}
-        {editsExpanded && (
+        {sessionShown && (
           <EditSessionControls
             state={sessionState}
             actions={{ ...session, cancel: () => void leaveSession() }}
