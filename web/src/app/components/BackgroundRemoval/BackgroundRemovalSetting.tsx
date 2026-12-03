@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import Icon, { IconType } from '../Icon';
 import { ModelDownloadControl } from './ModelDownloadControl';
+import { downloadPercent } from './downloadPercent';
 import { useI18n } from '../../i18n/useI18n';
 import {
   detectCachedModel,
@@ -16,6 +17,7 @@ export function BackgroundRemovalSetting() {
   const { t } = useI18n();
   const { enabled, setEnabled } = useBackgroundRemovalPreference();
   const model = usePreloadState();
+  const percent = model.status === 'downloading' ? downloadPercent(model) : 0;
   // The menu mounts this on every open, so a download since the last one counts too; never before the opt-in.
   useEffect(() => {
     if (enabled) void detectCachedModel();
@@ -41,9 +43,8 @@ export function BackgroundRemovalSetting() {
             state={model}
             labels={{
               download: t('background_removal.preload'),
-              progress: (percent) =>
-                t('background_removal.preload_progress', { percent }),
-              percent: (percent) => t('common.percent', { percent }),
+              progress: t('background_removal.preload_progress', { percent }),
+              percent: t('common.percent', { percent }),
               ready: t('background_removal.preload_ready'),
             }}
             testIds={{ download: 'model-preload', status: 'model-status' }}

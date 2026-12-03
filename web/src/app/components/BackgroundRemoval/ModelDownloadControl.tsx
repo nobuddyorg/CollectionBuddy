@@ -1,7 +1,6 @@
 'use client';
 
 import Icon, { IconType } from '../Icon';
-import { downloadPercent } from './downloadPercent';
 
 export type ModelDownloadState =
   | { status: 'idle' }
@@ -21,8 +20,8 @@ export function ModelDownloadControl({
   state: ModelDownloadState;
   labels: {
     download: string;
-    progress: (percent: number) => string;
-    percent: (percent: number) => string;
+    progress: string;
+    percent: string;
     ready: string;
   };
   testIds: { download: string; status: string };
@@ -42,15 +41,14 @@ export function ModelDownloadControl({
     );
   }
   if (state.status === 'downloading') {
-    const percent = downloadPercent(state);
     return (
       <span
         role="status"
         data-testid={testIds.status}
         className={`${SLOT} px-1 text-xs tabular-nums`}
       >
-        <span aria-hidden="true">{labels.percent(percent)}</span>
-        <span className="sr-only">{labels.progress(percent)}</span>
+        <span aria-hidden="true">{labels.percent}</span>
+        <span className="sr-only">{labels.progress}</span>
       </span>
     );
   }

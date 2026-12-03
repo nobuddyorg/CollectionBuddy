@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import Icon, { IconType } from '../Icon';
 import { ModelDownloadControl } from '../BackgroundRemoval/ModelDownloadControl';
+import { downloadPercent } from '../BackgroundRemoval/downloadPercent';
 import { useI18n } from '../../i18n/useI18n';
 import {
   detectCachedLookupModel,
@@ -16,6 +17,7 @@ export function LookupSetting() {
   const { t } = useI18n();
   const { enabled, setEnabled } = useLookupPreference();
   const model = useLookupModelState();
+  const percent = model.status === 'downloading' ? downloadPercent(model) : 0;
   // The menu mounts this on every open, so a download since the last one counts too; never before the opt-in.
   useEffect(() => {
     if (enabled) void detectCachedLookupModel();
@@ -41,8 +43,8 @@ export function LookupSetting() {
             state={model}
             labels={{
               download: t('lookup.preload'),
-              progress: (percent) => t('lookup.preload_progress', { percent }),
-              percent: (percent) => t('common.percent', { percent }),
+              progress: t('lookup.preload_progress', { percent }),
+              percent: t('common.percent', { percent }),
               ready: t('lookup.preload_ready'),
             }}
             testIds={{
