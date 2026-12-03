@@ -82,13 +82,14 @@ export function AdjustControls({
         );
       })}
 
-      <div className="grid grid-cols-3 gap-2 pt-1">
+      {/* Three labels a phone cannot fit in one row wrap, the last taking the next row whole. */}
+      <div className="flex flex-wrap gap-2 pt-1">
         <button
           type="button"
           data-testid="adjust-reset"
           onClick={actions.reset}
           disabled={locked || isUnadjusted(adjustment)}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('flex-auto disabled:opacity-60')}
         >
           {t('item_list.adjust_reset')}
         </button>
@@ -97,7 +98,7 @@ export function AdjustControls({
           data-testid="adjust-cancel"
           onClick={actions.cancel}
           disabled={applying}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('flex-auto disabled:opacity-60')}
         >
           {t('common.cancel')}
         </button>
@@ -109,7 +110,7 @@ export function AdjustControls({
           aria-busy={applying}
           className={filledButtonClasses(
             'primary',
-            'flex w-full items-center justify-center gap-2 disabled:opacity-60',
+            'flex flex-auto items-center justify-center gap-2 disabled:opacity-60',
           )}
         >
           {applying && <Spinner size="sm" />}

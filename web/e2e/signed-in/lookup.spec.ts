@@ -89,6 +89,31 @@ test.describe('photo lookup', () => {
     await expect(open).toBeFocused();
   });
 
+  test('fills a phone’s screen, so more matches fit; on a laptop it stays a panel', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await turnOnLookup(app, page);
+    const lookup = app.lookup;
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    await app.catalogue.do.openLookup();
+    expect(await lookup.locators.panel.boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: 360,
+      height: 740,
+    });
+    await lookup.do.close();
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await app.catalogue.do.openLookup();
+    const panel = (await lookup.locators.panel.boundingBox())!;
+    expect(panel.width).toBeLessThan(1280);
+    expect(panel.y).toBeGreaterThan(0);
+  });
+
   test('finds an entry by a photo of it without uploading the photo, and opens it', async ({
     on,
     page,

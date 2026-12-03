@@ -121,6 +121,7 @@ export default function LookupDialog({
       onOpenChange={onClose}
       title={t('lookup.title')}
       closeOnBackdrop={false}
+      size="full-on-phone"
     >
       <LookupBody
         canAdd={canAdd}

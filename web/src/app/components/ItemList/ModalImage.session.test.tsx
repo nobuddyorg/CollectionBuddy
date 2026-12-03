@@ -209,6 +209,23 @@ describe('the Edit button', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('stays in once an edit or Undo changes the photo, so the result is not covered, the session going on', async () => {
+    renderModal();
+    await applyStep(step('first'));
+
+    expect(tools()).toBeNull();
+    expect(panel()).not.toBeNull();
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(toggle());
+    expect(tools()).not.toBeNull();
+    expect(screen.getByTestId('session-undo')).toBeEnabled();
+
+    await userEvent.click(screen.getByTestId('session-undo'));
+    expect(tools()).toBeNull();
+    expect(panel()).not.toBeNull();
+  });
+
   it('waits while the entry is busy', () => {
     renderModal({ busy: true });
     expect(toggle()).toBeDisabled();

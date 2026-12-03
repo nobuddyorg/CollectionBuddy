@@ -90,6 +90,7 @@ export const MUTATE_TARGETS = [
   'src/app/components/ItemList/useItems.tsx',
   'src/app/components/ItemList/useItemMutations.tsx',
   'src/app/components/ItemList/useItemImages.tsx',
+  'src/app/components/ItemList/useEditMenu.ts',
   'src/app/components/ItemCreate/useCreateItem.tsx',
   'src/app/components/Header/useMenu.tsx',
   'src/app/components/CenteredModal/useFocusTrap.tsx',
