@@ -1,5 +1,7 @@
 import type React from 'react';
 
+export type ModalSize = 'default' | 'full' | 'full-on-phone';
+
 export type CenteredModalProps = {
   open: boolean;
   onOpenChange: (value: boolean) => void;
@@ -11,7 +13,7 @@ export type CenteredModalProps = {
   closeOnBackdrop?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /** 'full' fills the viewport (the map); 'full-on-phone' only below `sm` (a long list); default is a centred, width-capped panel. */
-  size?: 'default' | 'full' | 'full-on-phone';
+  size?: ModalSize;
   /** 'alertdialog' announces an interruption requiring a response: confirms, not forms. */
   role?: 'dialog' | 'alertdialog';
 };

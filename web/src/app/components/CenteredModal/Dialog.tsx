@@ -3,14 +3,14 @@
 import { useId, useRef } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
-import type { CenteredModalProps } from './types';
+import type { ModalSize } from './types';
 import { useFocusTrap } from './useFocusTrap';
 
 const FULL_SCREEN =
   'h-[100dvh] max-w-none rounded-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]';
 
 const LAYOUT: Record<
-  NonNullable<CenteredModalProps['size']>,
+  ModalSize,
   { frame: string; panel: string; body: string }
 > = {
   default: {
@@ -47,7 +47,7 @@ export function Dialog({
   onClose: () => void;
   children: React.ReactNode;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
-  size?: CenteredModalProps['size'];
+  size?: ModalSize;
   role?: 'dialog' | 'alertdialog';
 }) {
   const { t } = useI18n();
