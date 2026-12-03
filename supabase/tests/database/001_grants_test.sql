@@ -99,6 +99,13 @@ select ok(
   'authenticated holds USAGE on schema public -- the grants above are reachable'
 );
 
+-- As on hosted Supabase (0041): an extension's type or operator reaches the API roles only through public, so a local test fails where production would.
+select ok(
+  not has_schema_privilege('authenticated', 'extensions', 'USAGE')
+    and not has_schema_privilege('anon', 'extensions', 'USAGE'),
+  'neither API role holds USAGE on schema extensions, exactly as on the hosted project'
+);
+
 -- Function grants asserted apart from table grants: each denial must hold on its own (TEST_STRATEGY.md trust boundary 3).
 select function_privs_are('public', f.name, f.args, r.role, r.privileges, r.role || r.verb || f.name)
 from (values
@@ -110,7 +117,8 @@ from (values
   ('list_category_places', array['uuid', 'text']),
   ('create_items_in_category', array['uuid', 'jsonb']),
   ('search_category_entries', array['uuid', 'int', 'int', 'text', 'text']),
-  ('find_similar_photographs', array['extensions.halfvec', 'text', 'int']),
+  ('find_similar_photographs', array['public.photograph_fingerprint', 'text', 'int']),
+  ('fingerprint_distance', array['public.photograph_fingerprint', 'public.photograph_fingerprint']),
   ('list_unindexed_photographs', array['text', 'uuid']),
   ('readable_photograph_ids', array[]::text[]),
   ('storage_item_id', array['text']),

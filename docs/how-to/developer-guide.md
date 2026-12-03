@@ -488,7 +488,7 @@ names exists at the size it claims.
    migration does not duplicate an existing table, trigger or index.
 5. Merge to `main` applies it to production. Nothing is applied by hand.
 
-Three things a from-scratch reset will not tell you:
+Four things a from-scratch reset will not tell you:
 
 - **Populated data.** Production applies the migration to live rows,
   unattended. A `not null` column without a default, a unique index existing
@@ -500,6 +500,16 @@ Three things a from-scratch reset will not tell you:
 - **`storage.objects` DDL.** Policies on it are fine; `create index` or any
   other DDL raises `42501` on hosted Supabase, which owns that table as
   `supabase_storage_admin` and never grants it to `postgres`.
+- **Schema `extensions`.** The hosted project gives `anon` and
+  `authenticated` no `USAGE` on it; the local stack did until `0041` revoked
+  it there too. PostgREST names a column's or an argument's type in every
+  request, and a function body looks up its names as the caller, so an
+  extension's type or operator reaches the API roles only through `public`: a
+  domain over the type (`public.photograph_fingerprint`) and a SQL-standard
+  `begin atomic` function, resolved once by its owner
+  (`public.fingerprint_distance()`). `001_grants_test.sql` fails if the grant
+  comes back, and `_helpers.psql` moves pgTAP into a schema of its own for the
+  tests that impersonate those roles.
 - **The PostgREST schema cache.** A migration applied outside the pipeline
   (SQL editor, `db push` by hand) needs `notify pgrst, 'reload schema'`
   afterwards, or every write naming a new column fails with `PGRST204`. The

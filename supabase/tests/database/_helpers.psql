@@ -1,5 +1,11 @@
 -- Shared pg_temp fixtures, \ir-included; .psql because pg_prove collects every .sql file here as a test.
 
+-- The API roles cannot use schema extensions, where the runner installs pgTAP (0041); a schema of its own, rolled back with the test, keeps its assertions callable while one is impersonated.
+create schema tap;
+grant usage on schema tap to anon, authenticated;
+alter extension pgtap set schema tap;
+select set_config('search_path', current_setting('search_path') || ', tap', true);
+
 -- A real token's sub names an Auth user, and every owner column references one (0034); SET ROLE is refused inside a definer, hence two functions.
 create or replace function pg_temp.ensure_auth_user(p_user_id uuid, p_email text)
 returns void
