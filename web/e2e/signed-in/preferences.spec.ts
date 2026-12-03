@@ -90,6 +90,22 @@ test.describe('the account menu', () => {
     });
   });
 
+  // A Galaxy S24 is 360 px wide; an installed app keeps about 700 of its 780 px once the status and navigation bars are drawn.
+  test('fits an installed app on a phone, both photo features on, without scrolling', async ({
+    on,
+    page,
+  }) => {
+    const account = on(page).account;
+    await page.setViewportSize({ width: 360, height: 700 });
+    await account.do.toggleBackgroundRemoval();
+    await account.do.toggleLookup();
+    await expect(account.locators.lookup.download).toBeVisible();
+
+    await expect(account.locators.buttons.deleteAccount).toBeInViewport({
+      ratio: 1,
+    });
+  });
+
   test('links the privacy notice, which leads back to the catalogue', async ({
     on,
     page,

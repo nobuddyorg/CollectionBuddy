@@ -295,6 +295,7 @@
     "undo_shortcut": "Ctrl+Z",
     "undo_shortcut_hint": "Ctrl+Z undoes it.",
     "retry": "Try again",
+    "percent": "{percent}%",
     "load_error_hint": "Nothing is lost, only the loading failed. Check your connection, then try again."
   },
   "app_error": {
