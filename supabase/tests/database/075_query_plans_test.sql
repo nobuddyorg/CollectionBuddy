@@ -447,7 +447,7 @@ select
       regexp_replace(
         regexp_replace(
           substring(p.prosrc from 'return query(.*);\s*end'),
-          '\mquery_embedding\M', quote_literal(array_fill(0.5::real, array[384])::extensions.halfvec(384)::text) || '::extensions.halfvec', 'g'
+          '\mquery_embedding\M', quote_literal(array_fill(0.5::real, array[384])::extensions.halfvec(384)::text) || '::public.photograph_fingerprint', 'g'
         ),
         '\mmodel_name\M', quote_literal('dinov2-small-int8'), 'g'
       ),
@@ -456,7 +456,7 @@ select
     '\mcandidates\M', :'owner_candidates', 'g'
   ) as lookup_sql
 from pg_catalog.pg_proc p
-where p.oid = 'public.find_similar_photographs(extensions.halfvec, text, int)'::regprocedure \gset
+where p.oid = 'public.find_similar_photographs(public.photograph_fingerprint, text, int)'::regprocedure \gset
 select
   substring(p.prosrc from 'return array\((.*)\);\s*end') as candidates_sql
 from pg_catalog.pg_proc p

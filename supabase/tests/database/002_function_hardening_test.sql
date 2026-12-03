@@ -72,7 +72,7 @@ select ok(
   'create_items_in_category runs as its caller, so the items policies and the link trigger decide as for two inserts'
 );
 select ok(
-  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.find_similar_photographs(extensions.halfvec, text, int)'::regprocedure),
+  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.find_similar_photographs(public.photograph_fingerprint, text, int)'::regprocedure),
   'find_similar_photographs runs as its caller, so the fingerprints it compares are only those the caller reads'
 );
 select ok(

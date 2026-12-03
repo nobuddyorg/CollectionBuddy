@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useState } from 'react';
 import Icon, { IconType } from '../Icon';
-import { useI18n } from '../../i18n/useI18n';
+import { ModelDownloadControl } from './ModelDownloadControl';
 import { downloadPercent } from './downloadPercent';
+import { useI18n } from '../../i18n/useI18n';
 import {
   detectCachedModel,
   preloadModel,
@@ -11,52 +12,16 @@ import {
 } from './modelPreload';
 import { useBackgroundRemovalPreference } from './useBackgroundRemovalPreference';
 
-function PreloadControl() {
-  const { t } = useI18n();
-  const state = usePreloadState();
-  // The menu mounts this on every open, so a cut-out's download since the last one counts too.
-  useEffect(() => {
-    void detectCachedModel();
-  }, []);
-  if (state.status === 'ready') {
-    return (
-      <p role="status" data-testid="model-status" className="text-xs">
-        {t('background_removal.preload_ready')}
-      </p>
-    );
-  }
-  if (state.status === 'downloading') {
-    return (
-      <p role="status" data-testid="model-status" className="text-xs">
-        {t('background_removal.preload_progress', {
-          percent: downloadPercent(state),
-        })}
-      </p>
-    );
-  }
-  return (
-    <div className="space-y-1">
-      {state.status === 'failed' && (
-        <p role="alert" className="text-xs text-destructive">
-          {t('background_removal.preload_failed')}
-        </p>
-      )}
-      <button
-        type="button"
-        data-testid="model-preload"
-        onClick={() => void preloadModel()}
-        className="w-full text-left px-2 min-h-9 rounded-sm ring-1 ring-inset ring-control-border hover:bg-muted text-xs transition-colors"
-      >
-        {t('background_removal.preload')}
-      </button>
-    </div>
-  );
-}
-
 /** The opt-in, off by default: until someone ticks it, uploads work exactly as before and nothing is downloaded. */
 export function BackgroundRemovalSetting() {
   const { t } = useI18n();
   const { enabled, setEnabled } = useBackgroundRemovalPreference();
+  const model = usePreloadState();
+  const percent = model.status === 'downloading' ? downloadPercent(model) : 0;
+  // The menu mounts this on every open, so a download since the last one counts too; never before the opt-in.
+  useEffect(() => {
+    if (enabled) void detectCachedModel();
+  }, [enabled]);
   const hintId = useId();
   const [hintOpen, setHintOpen] = useState(false);
   return (
@@ -73,6 +38,19 @@ export function BackgroundRemovalSetting() {
           />
           {t('background_removal.setting_label')}
         </label>
+        {enabled && (
+          <ModelDownloadControl
+            state={model}
+            labels={{
+              download: t('background_removal.preload'),
+              progress: t('background_removal.preload_progress', { percent }),
+              percent: t('common.percent', { percent }),
+              ready: t('background_removal.preload_ready'),
+            }}
+            testIds={{ download: 'model-preload', status: 'model-status' }}
+            onDownload={() => void preloadModel()}
+          />
+        )}
         <button
           type="button"
           data-testid="background-removal-info"
@@ -93,7 +71,11 @@ export function BackgroundRemovalSetting() {
       >
         {t('background_removal.setting_hint')}
       </p>
-      {enabled && <PreloadControl />}
+      {enabled && model.status === 'failed' && (
+        <p role="alert" className="text-xs text-destructive">
+          {t('background_removal.preload_failed')}
+        </p>
+      )}
     </div>
   );
 }

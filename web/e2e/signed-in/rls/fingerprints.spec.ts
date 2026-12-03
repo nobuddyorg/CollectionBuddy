@@ -279,5 +279,33 @@ test.describe('photograph fingerprints', () => {
       },
     );
     expect(rpcError).toMatchObject({ code: '42501' });
+    const fingerprint = randomFingerprint();
+    const { error: distanceError } = await anonApi().rpc(
+      'fingerprint_distance',
+      { a: fingerprint, b: fingerprint },
+    );
+    expect(distanceError).toMatchObject({ code: '42501' });
+  });
+
+  // 0041: the hosted project gives no role here schema extensions, where pgvector's type and operator live.
+  test('a signed-in caller compares fingerprints with no access to schema extensions, and only of the right length', async () => {
+    const api = apiAs(context().token);
+    const fingerprint = randomFingerprint();
+
+    const { data, error } = await api.rpc('fingerprint_distance', {
+      a: fingerprint,
+      b: fingerprint,
+    });
+    expect(error).toBeNull();
+    expect(data).toBeCloseTo(0, 3);
+
+    const { error: shortError } = await api.rpc('fingerprint_distance', {
+      a: '[1,0,0]',
+      b: '[0,1,0]',
+    });
+    expect(shortError).toMatchObject({
+      code: '22000',
+      message: 'expected 384 dimensions, not 3',
+    });
   });
 });

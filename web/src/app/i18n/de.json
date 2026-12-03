@@ -295,6 +295,7 @@
     "undo_shortcut": "Strg+Z",
     "undo_shortcut_hint": "Strg+Z macht es rückgängig.",
     "retry": "Erneut versuchen",
+    "percent": "{percent} %",
     "load_error_hint": "Es ist nichts verloren, nur das Laden ist fehlgeschlagen. Prüfe deine Verbindung und versuche es dann erneut."
   },
   "app_error": {

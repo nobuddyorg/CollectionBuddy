@@ -147,13 +147,13 @@ export default function Menu({
 
       <div className="my-1 border-t" />
 
-      <div className="sm:grid sm:grid-cols-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3">
         <button
           type="button"
           data-testid="open-help"
           onClick={onOpenHelp}
           aria-keyshortcuts="Control+/ Meta+/"
-          className={`${MENU_ITEM} justify-between gap-3 hover:bg-muted sm:justify-start`}
+          className={`${MENU_ITEM} gap-3 hover:bg-muted`}
         >
           {t('header.help')}
           {/* Hidden from the name: aria-keyshortcuts already announces it. */}

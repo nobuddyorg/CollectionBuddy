@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useState } from 'react';
 import Icon, { IconType } from '../Icon';
-import { useI18n } from '../../i18n/useI18n';
+import { ModelDownloadControl } from '../BackgroundRemoval/ModelDownloadControl';
 import { downloadPercent } from '../BackgroundRemoval/downloadPercent';
+import { useI18n } from '../../i18n/useI18n';
 import {
   detectCachedLookupModel,
   preloadLookupModel,
@@ -11,50 +12,16 @@ import {
 } from './modelPreload';
 import { useLookupPreference } from './useLookupPreference';
 
-function PreloadControl() {
-  const { t } = useI18n();
-  const state = useLookupModelState();
-  // The menu mounts this on every open, so a lookup's download since the last one counts too.
-  useEffect(() => {
-    void detectCachedLookupModel();
-  }, []);
-  if (state.status === 'ready') {
-    return (
-      <p role="status" data-testid="lookup-model-status" className="text-xs">
-        {t('lookup.preload_ready')}
-      </p>
-    );
-  }
-  if (state.status === 'downloading') {
-    return (
-      <p role="status" data-testid="lookup-model-status" className="text-xs">
-        {t('lookup.preload_progress', { percent: downloadPercent(state) })}
-      </p>
-    );
-  }
-  return (
-    <div className="space-y-1">
-      {state.status === 'failed' && (
-        <p role="alert" className="text-xs text-destructive">
-          {t('lookup.preload_failed')}
-        </p>
-      )}
-      <button
-        type="button"
-        data-testid="lookup-model-preload"
-        onClick={() => void preloadLookupModel()}
-        className="w-full text-left px-2 min-h-9 rounded-sm ring-1 ring-inset ring-control-border hover:bg-muted text-xs transition-colors"
-      >
-        {t('lookup.preload')}
-      </button>
-    </div>
-  );
-}
-
 /** The opt-in, off by default: until someone ticks it, nothing is downloaded and no photo is fingerprinted. */
 export function LookupSetting() {
   const { t } = useI18n();
   const { enabled, setEnabled } = useLookupPreference();
+  const model = useLookupModelState();
+  const percent = model.status === 'downloading' ? downloadPercent(model) : 0;
+  // The menu mounts this on every open, so a download since the last one counts too; never before the opt-in.
+  useEffect(() => {
+    if (enabled) void detectCachedLookupModel();
+  }, [enabled]);
   const hintId = useId();
   const [hintOpen, setHintOpen] = useState(false);
   return (
@@ -71,6 +38,22 @@ export function LookupSetting() {
           />
           {t('lookup.setting_label')}
         </label>
+        {enabled && (
+          <ModelDownloadControl
+            state={model}
+            labels={{
+              download: t('lookup.preload'),
+              progress: t('lookup.preload_progress', { percent }),
+              percent: t('common.percent', { percent }),
+              ready: t('lookup.preload_ready'),
+            }}
+            testIds={{
+              download: 'lookup-model-preload',
+              status: 'lookup-model-status',
+            }}
+            onDownload={() => void preloadLookupModel()}
+          />
+        )}
         <button
           type="button"
           data-testid="lookup-info"
@@ -91,7 +74,11 @@ export function LookupSetting() {
       >
         {t('lookup.setting_hint')}
       </p>
-      {enabled && <PreloadControl />}
+      {enabled && model.status === 'failed' && (
+        <p role="alert" className="text-xs text-destructive">
+          {t('lookup.preload_failed')}
+        </p>
+      )}
     </div>
   );
 }

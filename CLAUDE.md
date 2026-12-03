@@ -58,6 +58,9 @@ design-decisions.md, not here.
   never through a DB trigger.
 - No DDL on `storage.objects` (indexes, columns). Hosted Supabase refuses with
   `42501`; a local reset will not tell you. Policies on it are fine.
+- The API roles have no `USAGE` on schema `extensions`, as on the hosted
+  project (`0041`). An extension's type or operator reaches them only through
+  `public`: a domain, or a `begin atomic` function. Never grant it back.
 - Never lower a coverage or mutation threshold (`web/vitest.config.mts`,
   `web/stryker.config.mjs`) or auto-ratchet one. An unreachable threshold is a
   design problem: redesign, or raise it with the user.

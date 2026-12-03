@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0038).
+// Generated from the migrations in supabase/migrations/ (0001-0041).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -268,6 +268,10 @@ export type Database = {
           place: string;
           title: string;
         }[];
+      };
+      fingerprint_distance: {
+        Args: { a: unknown; b: unknown };
+        Returns: number;
       };
       granted_category_ids: {
         Args: Record<PropertyKey, never>;
