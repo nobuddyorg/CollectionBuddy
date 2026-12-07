@@ -988,7 +988,7 @@ only Supabase's own email as a warning; restore it from the Supabase
 dashboard.
 
 What keeps them alive is any commit on `main`: a merged pull request,
-Dependabot's weekly auto-merged patch bumps included. Nothing guarantees one,
+Dependabot's monthly auto-merged bumps included. Nothing guarantees one,
 so after a quiet spell, or on GitHub's warning:
 
 ```bash
