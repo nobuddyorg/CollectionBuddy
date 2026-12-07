@@ -58,7 +58,7 @@
     "eslint-plugin-sonarjs": "^4.2.3",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
-    "knip": "^6.48.0",
+    "knip": "^6.49.0",
     "monocart-coverage-reports": "^3.3.1",
     "mutation-testing-metrics": "^3.9.0",
     "prettier": "^3.10.1",
