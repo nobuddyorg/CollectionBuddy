@@ -28,7 +28,8 @@ jobs:
 
             - name: Check out the merge result
               if: |
-                  steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+                  (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+                  steps.metadata.outputs.update-type == 'version-update:semver-minor') &&
                   steps.metadata.outputs.dependency-type == 'direct:development'
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -39,7 +40,8 @@ jobs:
             - name: Check the bump changes only dev-only lockfile entries
               id: lockfile
               if: |
-                  steps.metadata.outputs.update-type == 'version-update:semver-patch' &&
+                  (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+                  steps.metadata.outputs.update-type == 'version-update:semver-minor') &&
                   steps.metadata.outputs.dependency-type == 'direct:development'
               run: |
                   set -euo pipefail
@@ -54,7 +56,7 @@ jobs:
                   fi
 
             # `--auto` waits for every *required* check, so branch protection must require e2e_local_stack and prek, not only build_and_test.
-            - name: Merge devDependency patch-level updates only
+            - name: Merge devDependency patch and minor updates only
               if: steps.lockfile.outputs.dev-only == 'true'
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

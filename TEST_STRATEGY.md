@@ -648,8 +648,8 @@ Three lessons for the query itself:
    that applies them.
 
 **Scheduled jobs:** a destructive sweep (dry-run by default, §12); a keep-alive
-(a mitigation, not a test); dependency updates — auto-merge patch-level
-bumps at most, and only of packages the build that produces the deployed
+(a mitigation, not a test); dependency updates — auto-merge bumps below a
+major at most, and only of packages the build that produces the deployed
 artifact never runs. A package that only reaches the CI runner is a smaller
 risk than one that reaches every user's browser, and that asymmetry is a
 security control only if it is true: the manifest's dev/runtime split does not
