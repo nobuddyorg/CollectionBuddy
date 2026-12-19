@@ -81,7 +81,7 @@
       "eslint": "$eslint"
     },
     "@stryker-mutator/instrumenter": {
-      "semver": "7.8.6"
+      "semver@~7.7.0": "7.8.6"
     }
   }
 }
