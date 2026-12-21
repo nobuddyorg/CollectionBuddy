@@ -55,7 +55,7 @@ It is designed for keeping a structured personal record of collected items rathe
 - **One edit session**: cut out, crop, turn and adjust a stored photo one after another, with Undo, in memory; Save stores the result once, as one new photo with one compression.
 - **Categories** to keep collections apart, with **sharing** so someone else can browse yours — read-only by default, or with edit access if you grant it.
 - **Place and map**: give an item a location, then see your whole collection pinned on a map, and any pin's items in the list.
-- **Tags and search** across title, description, place, and tags at once.
+- **Tags and search** across title, description, place, and tags at once; press a tag on a card to list just the items carrying it.
 - **Import/export** a category you own as a portable archive.
 - **Bilingual, themeable**: German/English and light/dark/system, both remembered per visitor.
 - **Sign in with a passkey**: after the first Google sign-in, save a passkey from the account menu, confirmed by your fingerprint, face or screen lock, and skip Google next time.

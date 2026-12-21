@@ -11,12 +11,13 @@ EXCUSED=$(
   cat <<'EOF'
 unused_index
 authenticated_security_definer_function_executable_public_search_category_entries_cat_id uuid, page_from integer, page_to integer, like_pattern text, at_place text
+authenticated_security_definer_function_executable_public_filter_category_entries_cat_id uuid, page_from integer, page_to integer, like_pattern text, at_place text, with_tag text
 authenticated_security_definer_function_executable_public_photo_upload_has_room_
 authenticated_security_definer_function_executable_public_delete_own_account_
 EOF
 )
 # unused_index: reads runtime statistics, which a freshly reset database does not have.
-# search_category_entries: SECURITY DEFINER on purpose, so the trigram indexes stay reachable under RLS (design-decisions.md).
+# search_category_entries, filter_category_entries: SECURITY DEFINER on purpose, so the trigram indexes stay reachable under RLS (design-decisions.md); 0038's goes once no live bundle calls it.
 # photo_upload_has_room: SECURITY DEFINER on purpose, the upload policy's count of the whole bucket; it answers only yes or no.
 # delete_own_account: SECURITY DEFINER on purpose, the one way to remove the caller's own auth.users row; it acts on auth.uid() alone.
 

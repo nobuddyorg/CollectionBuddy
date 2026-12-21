@@ -192,7 +192,7 @@ Three things to keep in mind:
   `INSERT`s and their per-row trigger lookups show up. They are recognisable
   by their shape: a few calls, many rows each.
 - `pg_stat_statements` tracks top-level statements only, so the statements
-  inside `search_category_entries` count toward the call that ran it.
+  inside `filter_category_entries` count toward the call that ran it.
 - The wrapper waits 11 s after k6 before the second snapshot, because an idle
   backend can hold its table counters for up to 10 s before flushing them.
 

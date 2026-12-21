@@ -75,11 +75,12 @@ export function rawCountItems({
   return withSignal(query, signal);
 }
 
-/** The searched page, its total and its photographs in one `search_category_entries` call, an RLS-bypassing ILIKE and place filter. */
+/** The searched page, its total and its photographs in one `filter_category_entries` call, an RLS-bypassing ILIKE, place and tag filter. */
 export function rawSearchCategoryItems({
   categoryId,
   likePattern,
   place,
+  tag,
   from,
   to,
   signal,
@@ -89,16 +90,19 @@ export function rawSearchCategoryItems({
   likePattern?: string;
   /** The exact place text a map pin stands for; left out where none narrows it. */
   place?: string;
+  /** One stored tag, matched exactly; left out where none narrows it. */
+  tag?: string;
   from: number;
   to: number;
   signal?: AbortSignal;
 }) {
   const query = supabase.rpc(
-    'search_category_entries',
+    'filter_category_entries',
     {
       cat_id: categoryId,
       like_pattern: likePattern,
       at_place: place,
+      with_tag: tag,
       page_from: from,
       page_to: to,
     },
@@ -158,6 +162,7 @@ async function searchedPage(
     categoryId: string;
     likePattern?: string;
     place?: string;
+    tag?: string;
     from: number;
     to: number;
     signal?: AbortSignal;
@@ -169,6 +174,7 @@ async function searchedPage(
       categoryId: params.categoryId,
       likePattern: params.likePattern,
       place: params.place,
+      tag: params.tag,
       from,
       to,
       signal: params.signal,
@@ -203,13 +209,15 @@ type ListItemsCalls = {
   rawSearch?: typeof rawSearchCategoryItems;
 };
 
-/** The catalogue page, newest first, with its photograph rows on both paths; a search or a place narrows it through the RPC. */
+/** The catalogue page, newest first, with its photograph rows on both paths; a search, a place or a tag narrows it through the RPC. */
 export async function listItems(
   params: {
     categoryId: string;
     search: string;
     /** One map pin's exact place text, or '' for every place. */
     place?: string;
+    /** One tag, matched exactly, or '' for every tag. */
+    tag?: string;
     from: number;
     to: number;
     signal?: AbortSignal;
@@ -223,8 +231,9 @@ export async function listItems(
 ): Promise<PageRead> {
   const likePattern = likePatternFor(params.search) ?? undefined;
   const place = params.place || undefined;
-  if (likePattern || place) {
-    return searchedPage({ ...params, likePattern, place }, rawSearch);
+  const tag = params.tag || undefined;
+  if (likePattern || place || tag) {
+    return searchedPage({ ...params, likePattern, place, tag }, rawSearch);
   }
 
   const [{ data: links, error }, { count: headCount, error: countError }] =

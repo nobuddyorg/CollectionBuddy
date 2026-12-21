@@ -28,6 +28,7 @@ export enum IconType {
   CropFrame,
   Star,
   Sliders,
+  Tag,
 }
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
@@ -204,6 +205,13 @@ const Icon: React.FC<IconProps> = ({ icon, ...props }) => {
           <circle cx="15" cy="6" r="2" />
           <circle cx="9" cy="12" r="2" />
           <circle cx="17" cy="18" r="2" />
+        </svg>
+      );
+    case IconType.Tag:
+      return (
+        <svg {...ROUNDED_SVG} {...props}>
+          <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z" />
+          <circle cx="7.5" cy="7.5" r="1.5" />
         </svg>
       );
     case IconType.Camera:

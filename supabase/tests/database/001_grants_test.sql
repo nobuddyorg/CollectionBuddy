@@ -117,6 +117,7 @@ from (values
   ('list_category_places', array['uuid', 'text']),
   ('create_items_in_category', array['uuid', 'jsonb']),
   ('search_category_entries', array['uuid', 'int', 'int', 'text', 'text']),
+  ('filter_category_entries', array['uuid', 'int', 'int', 'text', 'text', 'text']),
   ('find_similar_photographs', array['public.photograph_fingerprint', 'text', 'int']),
   ('fingerprint_distance', array['public.photograph_fingerprint', 'public.photograph_fingerprint']),
   ('list_unindexed_photographs', array['text', 'uuid']),

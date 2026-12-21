@@ -21,8 +21,15 @@ export function useItems(
   categoryId: string,
   query: string,
   pageSize: PageSize,
-  /** One map pin's exact place text, or '' for every place. */
-  place = '',
+  {
+    place = '',
+    tag = '',
+  }: {
+    /** One map pin's exact place text, or '' for every place. */
+    place?: string;
+    /** One card's tag, matched exactly, or '' for every tag. */
+    tag?: string;
+  } = {},
 ) {
   const { t } = useI18n();
   const toast = useToast();
@@ -48,7 +55,7 @@ export function useItems(
   const currentPage = clampPage(page, totalPages);
 
   // At render time, not in an effect, so the page resets the same render the filters change.
-  const filterKey = `${categoryId} ${query} ${place}`;
+  const filterKey = `${categoryId} ${query} ${place} ${tag}`;
   const [previousFilterKey, setPreviousFilterKey] = useState(filterKey);
   // A new size moves to the page holding the entry that was first on screen, the same render.
   const [previousPageSize, setPreviousPageSize] = useState(pageSize);
@@ -84,7 +91,7 @@ export function useItems(
         const search = query.trim();
         // The prefetch is of the unfiltered first page only.
         const prefetched =
-          !silent && currentPage === 1 && !search && !place
+          !silent && currentPage === 1 && !search && !place && !tag
             ? takePrefetchedFirstPage(categoryId, pageSize)
             : null;
 
@@ -93,6 +100,7 @@ export function useItems(
             categoryId,
             search,
             place,
+            tag,
             from,
             to,
             signal: controller.signal,
@@ -125,7 +133,7 @@ export function useItems(
         }
       }
     },
-    [categoryId, currentPage, pageSize, place, query, t, toast],
+    [categoryId, currentPage, pageSize, place, query, tag, t, toast],
   );
 
   // A filter change aborts the previous load itself; unmount never gets that chance otherwise.

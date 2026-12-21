@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/useI18n';
 import ItemCreate from '../ItemCreate';
 import { EntriesEmptyState } from './EntriesEmptyState';
 import { PageSizeChoice } from './PageSizeChoice';
-import { PlaceFilterChip } from './PlaceFilterChip';
+import { FilterChip } from './FilterChip';
 import { Pagination } from './Pagination';
 import { usePageSize } from './usePageSize';
 import { ItemCard } from './ItemCard';
@@ -23,6 +23,7 @@ import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
 import { EditItemModal } from './EditItemModal';
 import { MapModal } from './MapModal';
 import CenteredModal from '../CenteredModal';
+import { IconType } from '../Icon';
 import LoadError from '../LoadError';
 import { listViewFor } from './listView';
 import type { ItemFormValues } from '../ItemForm';
@@ -79,6 +80,8 @@ export default function ItemList({
   const [mapOpen, setMapOpen] = useState(false);
   // A map pin's exact place text, '' for every place; the list is keyed by collection, so a switch clears it.
   const [place, setPlace] = useState('');
+  // A card's tag, matched exactly, '' for every tag; cleared like the place.
+  const [tag, setTag] = useState('');
   const { pageSize, setPageSize } = usePageSize();
 
   const {
@@ -92,7 +95,7 @@ export default function ItemList({
     totalPages,
     reload,
     setItems,
-  } = useItems(categoryId, debouncedQuery, pageSize, place);
+  } = useItems(categoryId, debouncedQuery, pageSize, { place, tag });
   const searchStatus = searchStatusFor(debouncedQuery, total);
 
   const handleCreated = useCallback(() => {
@@ -181,7 +184,7 @@ export default function ItemList({
   });
   let searchAnnouncement = '';
   if (!loading) {
-    if (searchStatus.kind === 'active' || place) {
+    if (searchStatus.kind === 'active' || place || tag) {
       searchAnnouncement = tCount('item_list.results_count', { count: total });
     } else if (searchStatus.kind === 'tooShort') {
       searchAnnouncement = t('item_list.search_too_short');
@@ -199,7 +202,30 @@ export default function ItemList({
         onOpenLookup={() => setLookupOpen(true)}
       />
 
-      {place && <PlaceFilterChip place={place} onClear={() => setPlace('')} />}
+      {(place || tag) && (
+        <div className="flex flex-wrap gap-2">
+          {place && (
+            <FilterChip
+              testId="place-filter"
+              icon={IconType.Gps}
+              label={t('item_list.place_filter_label')}
+              clearLabel={t('item_list.place_filter_clear')}
+              name={place}
+              onClear={() => setPlace('')}
+            />
+          )}
+          {tag && (
+            <FilterChip
+              testId="tag-filter"
+              icon={IconType.Tag}
+              label={t('item_list.tag_filter_label')}
+              clearLabel={t('item_list.tag_filter_clear')}
+              name={tag}
+              onClear={() => setTag('')}
+            />
+          )}
+        </div>
+      )}
 
       {/* A too-short term earns no filter, so its count would pass off the whole category as results. */}
       <span data-testid="search-status" className="sr-only" aria-live="polite">
@@ -222,6 +248,7 @@ export default function ItemList({
           query={debouncedQuery}
           searchActive={searchStatus.kind === 'active'}
           place={place}
+          tag={tag}
           canEdit={canEdit}
           onClearSearch={() => setQuery('')}
         />
@@ -244,6 +271,7 @@ export default function ItemList({
               onEditItem={() => setEditingItem(item)}
               onDeleteItem={() => void removeItem(item.id)}
               onDeleteImage={(image) => void deleteImage(item.id, image)}
+              onSelectTag={setTag}
               onOpenModal={(imageIndex) =>
                 setModalState({ itemId: item.id, index: imageIndex })
               }

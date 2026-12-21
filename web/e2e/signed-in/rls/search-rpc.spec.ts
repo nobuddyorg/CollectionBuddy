@@ -408,3 +408,105 @@ test.describe('search_category_entries narrowed to one place', () => {
     }
   });
 });
+
+// A card's tag chip (0042): a tag and no text, through the RPC that replaces search_category_entries; its own access check is all that stands in the way.
+test.describe('filter_category_entries narrowed to one tag', () => {
+  async function withTag(search: {
+    token: string;
+    categoryId: string;
+    tag: string;
+  }): Promise<{ titles: string[]; error: unknown }> {
+    const { data, error } = await apiAs(search.token).rpc(
+      'filter_category_entries',
+      {
+        cat_id: search.categoryId,
+        with_tag: search.tag,
+        page_from: 0,
+        page_to: 9,
+      },
+    );
+    return {
+      titles: (data ?? []).map((row: { title: string }) => row.title),
+      error,
+    };
+  }
+
+  /** An entry of the owner's with a tag no seeded entry shares. */
+  async function taggedEntry(token: string, userId: string) {
+    const tag = `tagprobe-${crypto.randomUUID()}`;
+    const title = `Getaggt ${crypto.randomUUID()}`;
+    const { categoryId, itemId } = await ownerEntryIn({
+      token,
+      userId,
+      category: SEED.searchCategory,
+      title,
+    });
+    const { error } = await apiAs(token)
+      .from('items')
+      .update({ tags: [tag] })
+      .eq('id', itemId);
+    if (error) throw error;
+    return { categoryId, itemId, tag, title };
+  }
+
+  async function removeEntry(token: string, itemId: string) {
+    const { error } = await apiAs(token)
+      .from('items')
+      .delete()
+      .eq('id', itemId);
+    if (error) throw error;
+  }
+
+  test('finds exactly the entries with that tag, for the owner and a viewer alike, until the grant is revoked', async () => {
+    const { token, userId, otherToken } = context();
+    const entry = await taggedEntry(token, userId);
+    try {
+      const own = await withTag({ token, ...entry });
+      expect(own.error).toBeNull();
+      expect(own.titles).toEqual([entry.title]);
+
+      const shareId = await viewerShare(token, entry.categoryId);
+      try {
+        const viewer = await withTag({ token: otherToken, ...entry });
+        expect(viewer.error).toBeNull();
+        expect(viewer.titles).toEqual([entry.title]);
+      } finally {
+        await unshare(token, shareId);
+      }
+
+      const revoked = await withTag({ token: otherToken, ...entry });
+      expect(revoked.error).toBeNull();
+      expect(revoked.titles).toEqual([]);
+    } finally {
+      await removeEntry(token, entry.itemId);
+    }
+  });
+
+  test('gives a caller with no grant nothing with the tag, not an error', async () => {
+    const { token, userId, otherToken } = context();
+    const entry = await taggedEntry(token, userId);
+    try {
+      const stranger = await withTag({ token: otherToken, ...entry });
+      expect(stranger.error).toBeNull();
+      expect(stranger.titles).toEqual([]);
+    } finally {
+      await removeEntry(token, entry.itemId);
+    }
+  });
+
+  test('matches the tag exactly, never as a search: part of it finds nothing', async () => {
+    const { token, userId } = context();
+    const entry = await taggedEntry(token, userId);
+    try {
+      const partial = await withTag({
+        token,
+        ...entry,
+        tag: entry.tag.slice(0, 12),
+      });
+      expect(partial.error).toBeNull();
+      expect(partial.titles).toEqual([]);
+    } finally {
+      await removeEntry(token, entry.itemId);
+    }
+  });
+});

@@ -315,47 +315,64 @@ describe('useItems with a prefetched first page', () => {
     expect(listItemsMock).toHaveBeenCalledOnce();
   });
 
-  it('sends the place the list is narrowed to, and every place by default', async () => {
+  it('sends the place and the tag the list is narrowed to, and every one of each by default', async () => {
     listItemsMock.mockResolvedValue(page([]));
 
-    renderHook(() => useItems('cat1', '', 9, 'Garmisch'), { wrapper });
-    renderHook(() => useItems('cat2', '', 9), { wrapper });
-
-    await waitFor(() => expect(listItemsMock).toHaveBeenCalledTimes(2));
-    expect(listItemsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ categoryId: 'cat1', place: 'Garmisch' }),
-    );
-    expect(listItemsMock).toHaveBeenCalledWith(
-      expect.objectContaining({ categoryId: 'cat2', place: '' }),
-    );
-  });
-
-  it('resets to page 1 when the place changes while on a later page', async () => {
-    listItemsMock.mockResolvedValue(page([{ id: 'a' }], 30));
-    const { result, rerender } = renderHook(
-      ({ place }: { place: string }) => useItems('cat1', '', 9, place),
-      { wrapper, initialProps: { place: '' } },
-    );
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    act(() => result.current.setPage(2));
-
-    rerender({ place: 'Garmisch' });
-
-    expect(result.current.page).toBe(1);
-  });
-
-  it('ignores a prefetched page when the first read is narrowed to a place', async () => {
-    prefetchFirstPage('cat1', 9, staleRead());
-    listItemsMock.mockResolvedValue(page([{ id: 'there' }]));
-
-    const { result } = renderHook(() => useItems('cat1', '', 9, 'Garmisch'), {
+    renderHook(() => useItems('cat1', '', 9, { place: 'Garmisch' }), {
       wrapper,
     });
+    renderHook(() => useItems('cat2', '', 9), { wrapper });
+    renderHook(() => useItems('cat3', '', 9, { tag: 'Silber' }), { wrapper });
 
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.items.map((entry) => entry.id)).toEqual(['there']);
-    expect(listItemsMock).toHaveBeenCalledOnce();
+    await waitFor(() => expect(listItemsMock).toHaveBeenCalledTimes(3));
+    expect(listItemsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        categoryId: 'cat1',
+        place: 'Garmisch',
+        tag: '',
+      }),
+    );
+    expect(listItemsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'cat2', place: '', tag: '' }),
+    );
+    expect(listItemsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'cat3', place: '', tag: 'Silber' }),
+    );
   });
+
+  it.each([{ place: 'Garmisch' }, { tag: 'Silber' }])(
+    'resets to page 1 when the list is narrowed to %o while on a later page',
+    async (narrowing) => {
+      listItemsMock.mockResolvedValue(page([{ id: 'a' }], 30));
+      const { result, rerender } = renderHook(
+        ({ by }: { by: { place?: string; tag?: string } }) =>
+          useItems('cat1', '', 9, by),
+        { wrapper, initialProps: { by: {} } },
+      );
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      act(() => result.current.setPage(2));
+
+      rerender({ by: narrowing });
+
+      expect(result.current.page).toBe(1);
+    },
+  );
+
+  it.each([{ place: 'Garmisch' }, { tag: 'Silber' }])(
+    'ignores a prefetched page when the first read is narrowed to %o',
+    async (narrowing) => {
+      prefetchFirstPage('cat1', 9, staleRead());
+      listItemsMock.mockResolvedValue(page([{ id: 'there' }]));
+
+      const { result } = renderHook(() => useItems('cat1', '', 9, narrowing), {
+        wrapper,
+      });
+
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.items.map((entry) => entry.id)).toEqual(['there']);
+      expect(listItemsMock).toHaveBeenCalledOnce();
+    },
+  );
 
   it("tags the page's carried photograph rows with the items they cover", async () => {
     listItemsMock.mockResolvedValue({

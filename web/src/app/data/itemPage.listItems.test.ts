@@ -310,6 +310,65 @@ describe('listItems, once a search term earns a filter', () => {
     );
   });
 
+  it('narrows the page to one tag through the same RPC, beside a place and a search', async () => {
+    const rawIds = vi.fn();
+    const rawSearch = vi
+      .fn()
+      .mockResolvedValue({ data: [searchRow('a', 1)], error: null });
+
+    const { count } = await listItems(
+      {
+        categoryId: 'cat-1',
+        search: 'coin',
+        place: 'Rom',
+        tag: 'Silber',
+        from: 0,
+        to: 8,
+      },
+      { rawIds, rawSearch },
+    );
+
+    expect(rawIds).not.toHaveBeenCalled();
+    expect(count).toBe(1);
+    expect(rawSearch).toHaveBeenCalledWith({
+      categoryId: 'cat-1',
+      likePattern: likePatternFor('coin'),
+      place: 'Rom',
+      tag: 'Silber',
+      from: 0,
+      to: 8,
+      signal: undefined,
+    });
+  });
+
+  it('narrows by a tag alone, with no pattern and no place', async () => {
+    const rawSearch = vi.fn().mockResolvedValue({ data: [], error: null });
+
+    await listItems(
+      { categoryId: 'cat-1', search: '', tag: 'Silber', from: 0, to: 8 },
+      { rawSearch },
+    );
+
+    const [call] = rawSearch.mock.calls[0] as [Record<string, unknown>];
+    expect(call.tag).toBe('Silber');
+    expect(call.likePattern).toBeUndefined();
+    expect(call.place).toBeUndefined();
+  });
+
+  it('reads an empty tag as every tag, the plain page', async () => {
+    const rawSearch = vi.fn();
+    const rawIds = vi.fn().mockResolvedValue({ data: [], error: null });
+    const rawCount = vi.fn().mockResolvedValue({ count: 0, error: null });
+
+    await listItems(
+      { categoryId: 'cat-1', search: '', place: '', tag: '', from: 0, to: 8 },
+      { rawIds, rawCount, rawSearch },
+    );
+
+    expect(rawSearch).not.toHaveBeenCalled();
+    expect(rawIds).toHaveBeenCalled();
+  });
+
   it('reads an empty place as every place, the plain page', async () => {
     const rawSearch = vi.fn();
     const rawIds = vi.fn().mockResolvedValue({ data: [], error: null });
