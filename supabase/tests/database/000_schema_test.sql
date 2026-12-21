@@ -153,6 +153,18 @@ select throws_ok(
   'a whitespace-only entry title is refused too'
 );
 
+select is(
+  (select pair_layout from public.categories where name = 'Schema test category'),
+  'square',
+  'a new category shows a pair of photographs square'
+);
+select throws_ok(
+  $q$update public.categories set pair_layout = 'round' where name = 'Schema test category'$q$,
+  '23514',
+  'new row for relation "categories" violates check constraint "categories_pair_layout_known"',
+  'a pair layout outside the three known ones is refused'
+);
+
 -- categories_user_lower_name_idx: "Münzen" and "münzen" are one collection, never two lookalikes in the list.
 select throws_ok(
   $q$insert into public.categories (name) values ('schema TEST category')$q$,

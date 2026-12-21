@@ -478,13 +478,57 @@ describe('handleRequest', () => {
       expect(cropped.crop.height).toBe(cut.cutout.height);
     });
 
-    it('answers already-framed when the object fills the photo already', async () => {
-      // Opaque all over but one see-through corner pixel: a cut-out as wide as its photo.
-      photoPixels = (width, height) => {
-        const pixels = new Uint8ClampedArray(width * height * 4).fill(200);
-        pixels[3] = 0;
-        return pixels;
-      };
+    // Opaque all over but one see-through corner pixel: a cut-out as wide as its photo.
+    const filledCutout = (width: number, height: number) => {
+      const pixels = new Uint8ClampedArray(width * height * 4).fill(200);
+      pixels[3] = 0;
+      return pixels;
+    };
+
+    it('widens a square cut-out to the grid’s 4:3 with transparency', async () => {
+      photoPixels = filledCutout;
+      vi.mocked(createImageBitmap).mockResolvedValue({
+        ...bitmap,
+        width: 30,
+        height: 30,
+      });
+
+      const replies = await repliesTo(cropRequest);
+
+      expect(replies).toMatchObject([
+        {
+          kind: 'cropped',
+          crop: { width: 40, height: 30, transparent: true },
+        },
+      ]);
+      const [image] = encoded;
+      const alphaOfRow15 = Array.from(
+        { length: 40 },
+        (_, x) => image.data[(15 * 40 + x) * 4 + 3],
+      );
+      expect(alphaOfRow15).toEqual([
+        ...Array<number>(5).fill(0),
+        ...Array<number>(30).fill(200),
+        ...Array<number>(5).fill(0),
+      ]);
+    });
+
+    it('answers already-framed for an opaque photo its object fills, whatever its shape', async () => {
+      model.runModel.mockResolvedValue(discPrediction(30));
+
+      const replies = await repliesTo({ ...cropRequest, margin: 0.1 });
+
+      expect(replies.at(-1)).toEqual({ kind: 'already-framed' });
+      expect(encoded).toEqual([]);
+    });
+
+    it('answers already-framed for a cut-out that fills a 4:3 frame', async () => {
+      photoPixels = filledCutout;
+      vi.mocked(createImageBitmap).mockResolvedValue({
+        ...bitmap,
+        width: 40,
+        height: 30,
+      });
 
       expect(await repliesTo(cropRequest)).toEqual([
         { kind: 'already-framed' },

@@ -94,6 +94,30 @@ export async function tiltedCardPhoto(
   return path;
 }
 
+/** A cut-out filling a square: a checked disc from edge to edge on a see-through background. */
+export async function squareCutoutPhoto(
+  page: Page,
+  path: string,
+): Promise<string> {
+  const dataUrl = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 480;
+    canvas.height = 480;
+    const context = canvas.getContext('2d')!;
+    context.arc(240, 240, 240, 0, Math.PI * 2);
+    context.clip();
+    for (let x = 0; x < 480; x += 10) {
+      for (let y = 0; y < 480; y += 10) {
+        context.fillStyle = (x + y) % 20 === 0 ? '#1a3a8a' : '#e8d070';
+        context.fillRect(x, y, 10, 10);
+      }
+    }
+    return canvas.toDataURL('image/png');
+  });
+  writeFileSync(path, Buffer.from(dataUrl.split(',')[1], 'base64'));
+  return path;
+}
+
 // Below the test timeout, so a slow upload fails with its own message instead of a bare timeout.
 export const PHOTO_ARRIVES = 45_000;
 

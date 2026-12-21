@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import type { PairLayout } from '../../data/categories';
 import { useI18n } from '../../i18n/useI18n';
 import ItemCreate from '../ItemCreate';
 import { EntriesEmptyState } from './EntriesEmptyState';
@@ -45,12 +46,15 @@ const LookupDialog = dynamic(loadLookupDialog, { ssr: false });
 export default function ItemList({
   categoryId,
   canEdit,
+  pairLayout,
   initialQuery = '',
   onOpenEntry,
 }: {
   categoryId: string;
   /** Viewer-role share: write controls hide (UX only; RLS authorizes), "New entry" stays disabled. */
   canEdit: boolean;
+  /** The collection's choice for a card of two photographs. */
+  pairLayout?: PairLayout;
   /** The search a lookup's "Open" starts with; the list is keyed afresh for each. */
   initialQuery?: string;
   onOpenEntry: (target: OpenEntry) => void;
@@ -278,6 +282,7 @@ export default function ItemList({
               // The grid is at most 3 wide, so the LCP candidate is always among the first three.
               priority={index < 3}
               readOnly={!canEdit}
+              pairLayout={pairLayout}
             />
           ))}
         </ul>

@@ -38,8 +38,18 @@ describe('CategorySelect with a shared category', () => {
 
   // user_id is what makes "a" someone else's category here, shared with the default viewer.
   const sharedCategories = [
-    { id: 'a', name: 'Coins', user_id: 'other-owner' },
-    { id: 'b', name: 'Stamps', user_id: 'owner-1' },
+    {
+      id: 'a',
+      name: 'Coins',
+      user_id: 'other-owner',
+      pair_layout: 'square' as const,
+    },
+    {
+      id: 'b',
+      name: 'Stamps',
+      user_id: 'owner-1',
+      pair_layout: 'square' as const,
+    },
   ];
 
   it('marks the shared tab, but not one the viewer owns', async () => {
@@ -54,6 +64,15 @@ describe('CategorySelect with a shared category', () => {
     const ownedTab = screen.getByRole('tab', { name: 'Stamps' });
     expect(
       within(ownedTab).queryByRole('img', { name: 'Shared with you' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('leaves the layout of a pair to the owner', async () => {
+    renderSelect({ categories: categories({ categories: sharedCategories }) });
+    await openPanel();
+
+    expect(
+      screen.queryByRole('group', { name: 'Entries with two photographs' }),
     ).not.toBeInTheDocument();
   });
 

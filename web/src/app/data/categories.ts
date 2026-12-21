@@ -8,8 +8,13 @@ import { ID_FILTER_CHUNK_SIZE, POSTGREST_MAX_ROWS } from './postgrestLimits';
 import type { ShareRole } from './shares';
 
 type CategoryRow = Database['public']['Tables']['categories']['Row'];
-const CATEGORY_KEYS = ['id', 'name', 'user_id'] as const;
-type CategoryCore = Pick<CategoryRow, (typeof CATEGORY_KEYS)[number]>;
+/** How a card shows two photos side by side; the database's check constraint holds the same three. */
+export type PairLayout = 'square' | 'portrait' | 'whole';
+const CATEGORY_KEYS = ['id', 'name', 'user_id', 'pair_layout'] as const;
+type CategoryCore = Omit<
+  Pick<CategoryRow, (typeof CATEGORY_KEYS)[number]>,
+  'pair_layout'
+> & { pair_layout: PairLayout };
 const CATEGORY_SELECT = CATEGORY_KEYS.join(',');
 // category_shares is RLS-scoped to the caller's own role; a missing array reads as empty.
 export type CategorySummary = CategoryCore & {
@@ -72,6 +77,15 @@ export function renameCategory(id: string, name: string) {
   return supabase
     .from('categories')
     .update({ name })
+    .eq('id', id)
+    .select(CATEGORY_SELECT)
+    .single<CategoryCore>();
+}
+
+export function setCategoryPairLayout(id: string, layout: PairLayout) {
+  return supabase
+    .from('categories')
+    .update({ pair_layout: layout })
     .eq('id', id)
     .select(CATEGORY_SELECT)
     .single<CategoryCore>();

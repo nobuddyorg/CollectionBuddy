@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0042).
+// Generated from the migrations in supabase/migrations/ (0001-0043).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -23,6 +23,7 @@ export type Database = {
           created_at: string;
           id: string;
           name: string;
+          pair_layout: string;
           updated_at: string;
           user_id: string;
         };
@@ -31,6 +32,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           name: string;
+          pair_layout?: string;
           updated_at?: string;
           user_id: string;
         };
@@ -38,6 +40,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           name?: string;
+          pair_layout?: string;
           updated_at?: string;
           user_id?: string;
         };

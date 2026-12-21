@@ -63,14 +63,18 @@ export function objectFrame({
   };
 }
 
-/** A crop keeping this share of both sides trims too little to be worth a re-encode. */
+/** A crop moving both sides by no more than this share changes too little to be worth a re-encode. */
 const MIN_TRIM = 0.02;
 
-/** Whether `frame` keeps nearly all of the photo: cropping a crop again would otherwise nibble a pixel off each time. */
+/** Whether `frame` nearly is the photo, neither trimming nor widening it: cropping a crop again would otherwise nibble a pixel off each time. */
 export function isFramedAlready(frame: Box, size: Size): boolean {
+  const slackX = size.width * MIN_TRIM;
+  const slackY = size.height * MIN_TRIM;
   return (
-    frame.width >= size.width * (1 - MIN_TRIM) &&
-    frame.height >= size.height * (1 - MIN_TRIM)
+    Math.abs(frame.x) <= slackX &&
+    Math.abs(frame.y) <= slackY &&
+    Math.abs(size.width - frame.width) <= slackX &&
+    Math.abs(size.height - frame.height) <= slackY
   );
 }
 

@@ -94,7 +94,12 @@ describe('the category panel', () => {
     it('selects the new category and closes the panel', async () => {
       const createCategory = vi
         .fn<UseCategories['createCategory']>()
-        .mockResolvedValue({ id: 'c', name: 'Cameras', user_id: 'owner-1' });
+        .mockResolvedValue({
+          id: 'c',
+          name: 'Cameras',
+          user_id: 'owner-1',
+          pair_layout: 'square' as const,
+        });
       const { onSelect } = renderSelect({
         categories: categories({ createCategory }),
       });
@@ -186,6 +191,33 @@ describe('the category panel', () => {
           'Delete "Coins"? Its entries and all their photographs will be permanently deleted.',
         ),
       ).toBeVisible();
+    });
+  });
+
+  describe('the layout of a pair', () => {
+    it('shows the collection’s choice and saves another for that collection', async () => {
+      const changePairLayout = vi.fn();
+      renderSelect({ categories: categories({ changePairLayout }) });
+      await openPanel();
+      expect(screen.getByRole('button', { name: 'Square' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.getByRole('button', { name: 'Portrait' })).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Show whole' }));
+
+      expect(changePairLayout).toHaveBeenCalledExactlyOnceWith('a', 'whole');
+    });
+
+    it('takes no second choice while one is being saved', async () => {
+      renderSelect({ categories: categories({ isSavingPairLayout: true }) });
+      await openPanel();
+
+      expect(screen.getByRole('button', { name: 'Portrait' })).toBeDisabled();
     });
   });
 

@@ -14,10 +14,11 @@ import {
   listItemIdsForCategory,
   listItemIdsLinkedElsewhere,
   renameCategory as renameCategoryRow,
+  setCategoryPairLayout,
 } from '../../data/categories';
 import { listImagePathsForCategory } from '../../data/images';
 import { objectPathsOf, removeObjectsThenRows } from '../../data/imageRemoval';
-import type { CategorySummary } from '../../data/categories';
+import type { CategorySummary, PairLayout } from '../../data/categories';
 
 export type UseCategories = ReturnType<typeof useCategories>;
 
@@ -72,6 +73,7 @@ export function useCategories() {
   const [isCreating, setIsCreating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isSavingPairLayout, setIsSavingPairLayout] = useState(false);
   // Every auth event reloads, in no guaranteed order; gated so an older response never clobbers a newer one.
   const { next, isCurrent } = useRequestSequence();
 
@@ -153,6 +155,31 @@ export function useCategories() {
     [t, isRenaming, toast],
   );
 
+  // No toast on success: the pressed button and the cards show it.
+  const changePairLayout = useCallback(
+    async (id: string, layout: PairLayout) => {
+      setIsSavingPairLayout(true);
+      try {
+        const { data, error } = await setCategoryPairLayout(id, layout);
+        if (error) throw error;
+        setCategories((previous) =>
+          previous.map((category) =>
+            category.id === id ? { ...category, ...data } : category,
+          ),
+        );
+      } catch (error) {
+        toast.reportError(
+          'change pair layout',
+          error,
+          t('category_select.pair_layout_error'),
+        );
+      } finally {
+        setIsSavingPairLayout(false);
+      }
+    },
+    [t, toast],
+  );
+
   // Shared with useCategoryRemoval's onLeave, which needs the same optimistic hide for a share removal.
   const optimisticRemove = useCallback(
     (id: string): (() => void) | null => {
@@ -215,9 +242,11 @@ export function useCategories() {
     isCreating,
     isDeleting,
     isRenaming,
+    isSavingPairLayout,
     reload,
     createCategory,
     renameCategory,
+    changePairLayout,
     deleteCategory,
     optimisticRemove,
   };

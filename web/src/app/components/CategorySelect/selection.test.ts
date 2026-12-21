@@ -14,6 +14,7 @@ const makeCategory = (id: string, name: string) => ({
   id,
   name,
   user_id: 'owner-1',
+  pair_layout: 'square' as const,
 });
 
 describe('sortCategories', () => {

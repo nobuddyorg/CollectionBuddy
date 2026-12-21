@@ -128,12 +128,21 @@ describe('ImageGrid', () => {
     }
   });
 
-  it('gives a pair the same image height as a single image on desktop', () => {
-    renderGrid([photo('a'), photo('b')]);
+  it.each([
+    [undefined, 'aspect-square object-cover'],
+    ['square', 'aspect-square object-cover'],
+    ['portrait', 'aspect-2/3 object-cover'],
+    ['whole', 'aspect-square object-contain'],
+  ] as const)('lays a pair out as %s', (pairLayout, classes) => {
+    renderGrid([photo('a'), photo('b')], { pairLayout });
     for (const image of screen.getAllByRole('img')) {
-      expect(image).toHaveClass('aspect-square');
-      expect(image).toHaveClass('sm:aspect-2/3');
+      expect(image).toHaveClass(classes);
     }
+  });
+
+  it('leaves a single photo and a strip as they are, whatever the pair layout', () => {
+    renderGrid([photo('a')], { pairLayout: 'whole' });
+    expect(screen.getByRole('img')).toHaveClass('aspect-4/3 object-cover');
   });
 
   it('renders the first image as hero and the rest as a strip', () => {
@@ -365,7 +374,7 @@ describe('ImageGrid', () => {
 
     it('lays the card out as though the photograph had arrived', () => {
       const { container } = renderGrid([photo('a')], { pending: 1 });
-      expect(screen.getByRole('img')).toHaveClass('sm:aspect-2/3');
+      expect(screen.getByRole('img')).toHaveClass('aspect-square');
       expect(container.querySelectorAll('.grid-cols-2')).toHaveLength(1);
     });
 

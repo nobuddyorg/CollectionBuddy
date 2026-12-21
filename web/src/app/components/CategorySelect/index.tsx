@@ -14,6 +14,7 @@ import {
 import { CategoryTabs } from './CategoryTabs';
 import { CategoryText } from './CategoryText';
 import { CategoryInput } from './Input';
+import { PairLayoutChoice } from './PairLayoutChoice';
 import { sortCategories } from './selection';
 import { SharingSection } from './Sharing';
 import { ExportRow, ImportRow } from './TransferRows';
@@ -49,9 +50,11 @@ export default function CategorySelect({
     isCreating,
     isDeleting,
     isRenaming,
+    isSavingPairLayout,
     reload,
     createCategory,
     renameCategory,
+    changePairLayout,
   } = categories;
   const {
     isExporting,
@@ -283,6 +286,15 @@ export default function CategorySelect({
               label={t('category_select.add')}
             />
           </div>
+
+          {/* Owner only, as RLS has it: a grantee sees the cards as the owner chose. */}
+          {selected && !isShared && (
+            <PairLayoutChoice
+              layout={selected.pair_layout}
+              saving={isSavingPairLayout}
+              onChange={(layout) => void changePairLayout(selected.id, layout)}
+            />
+          )}
 
           {/* Owner only: a grantee never sees who else the category is shared with. */}
           {selected && !isShared && <SharingSection shares={shares} />}

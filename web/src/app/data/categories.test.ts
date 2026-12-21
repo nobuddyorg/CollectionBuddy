@@ -10,6 +10,7 @@ import {
   listItemIdsForCategory,
   listItemIdsLinkedElsewhere,
   renameCategory,
+  setCategoryPairLayout,
   uniqueCategoryName,
 } from './categories';
 
@@ -81,7 +82,7 @@ describe('listCategories', () => {
     expect(from).toHaveBeenCalledWith('categories');
     expect(calls[0]).toEqual({
       method: 'select',
-      args: ['id,name,user_id,category_shares(role)'],
+      args: ['id,name,user_id,pair_layout,category_shares(role)'],
     });
   });
 });
@@ -92,7 +93,10 @@ describe('createCategory', () => {
     createCategory('Coins');
     expect(from).toHaveBeenCalledWith('categories');
     expect(calls[0]).toEqual({ method: 'insert', args: [{ name: 'Coins' }] });
-    expect(calls[1]).toEqual({ method: 'select', args: ['id,name,user_id'] });
+    expect(calls[1]).toEqual({
+      method: 'select',
+      args: ['id,name,user_id,pair_layout'],
+    });
     expect(calls[2].method).toBe('single');
   });
 });
@@ -104,7 +108,24 @@ describe('renameCategory', () => {
     expect(from).toHaveBeenCalledWith('categories');
     expect(calls[0]).toEqual({ method: 'update', args: [{ name: 'Stamps' }] });
     expect(calls[1]).toEqual({ method: 'eq', args: ['id', 'cat-1'] });
-    expect(calls[2]).toEqual({ method: 'select', args: ['id,name,user_id'] });
+    expect(calls[2]).toEqual({
+      method: 'select',
+      args: ['id,name,user_id,pair_layout'],
+    });
+  });
+});
+
+describe('setCategoryPairLayout', () => {
+  it('updates the pair layout of exactly the given category, and nothing else', () => {
+    const { from, calls } = mockFrom();
+    setCategoryPairLayout('cat-1', 'whole');
+    expect(from).toHaveBeenCalledWith('categories');
+    expect(calls).toEqual([
+      { method: 'update', args: [{ pair_layout: 'whole' }] },
+      { method: 'eq', args: ['id', 'cat-1'] },
+      { method: 'select', args: ['id,name,user_id,pair_layout'] },
+      { method: 'single', args: [] },
+    ]);
   });
 });
 
@@ -459,6 +480,7 @@ describe('canEditCategory', () => {
     id: 'cat-1',
     name: 'Coins',
     user_id: OWNER,
+    pair_layout: 'square' as const,
     ...(shares && { category_shares: shares }),
   });
 

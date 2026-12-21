@@ -210,6 +210,12 @@ describe('itemCardPropsAreEqual', () => {
     expect(itemCardPropsAreEqual(previous, next)).toBe(false);
   });
 
+  it('treats another pair layout as unequal, so a new choice reaches the card', () => {
+    const previous = baseProps({ pairLayout: 'square' });
+    const next = baseProps({ pairLayout: 'whole' });
+    expect(itemCardPropsAreEqual(previous, next)).toBe(false);
+  });
+
   it('ignores handler identity changes', () => {
     const previous = baseProps();
     const next = baseProps({ onUpload: vi.fn(), onDeleteImage: vi.fn() });

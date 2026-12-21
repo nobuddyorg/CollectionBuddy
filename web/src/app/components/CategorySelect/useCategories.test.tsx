@@ -269,8 +269,18 @@ describe('useCategories createCategory', () => {
 });
 
 describe('useCategories renameCategory', () => {
-  const CATEGORY_A = { id: 'cat-a', name: 'Cat A', user_id: 'owner-1' };
-  const CATEGORY_B = { id: 'cat-b', name: 'Cat B', user_id: 'owner-1' };
+  const CATEGORY_A = {
+    id: 'cat-a',
+    name: 'Cat A',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  };
+  const CATEGORY_B = {
+    id: 'cat-b',
+    name: 'Cat B',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -280,7 +290,12 @@ describe('useCategories renameCategory', () => {
 
   it('renames only the matching category, leaving the rest untouched', async () => {
     vi.mocked(renameCategory).mockResolvedValue({
-      data: { id: 'cat-a', name: 'Renamed A', user_id: 'owner-1' },
+      data: {
+        id: 'cat-a',
+        name: 'Renamed A',
+        user_id: 'owner-1',
+        pair_layout: 'square' as const,
+      },
       error: null,
     } as never);
     const { result } = await renderLoadedCategories();
@@ -290,7 +305,12 @@ describe('useCategories renameCategory', () => {
     });
 
     expect(result.current.categories).toEqual([
-      { id: 'cat-a', name: 'Renamed A', user_id: 'owner-1' },
+      {
+        id: 'cat-a',
+        name: 'Renamed A',
+        user_id: 'owner-1',
+        pair_layout: 'square' as const,
+      },
       CATEGORY_B,
     ]);
     expect(await screen.findByTestId('toast')).toHaveTextContent(
@@ -315,7 +335,12 @@ describe('useCategories renameCategory', () => {
 
     await act(async () => {
       release({
-        data: { id: 'cat-a', name: 'Renamed A', user_id: 'owner-1' },
+        data: {
+          id: 'cat-a',
+          name: 'Renamed A',
+          user_id: 'owner-1',
+          pair_layout: 'square' as const,
+        },
         error: null,
       });
       await renamePromise;
@@ -344,7 +369,12 @@ describe('useCategories renameCategory', () => {
     expect(renameCategory).toHaveBeenCalledTimes(1);
     await act(async () => {
       release({
-        data: { id: 'cat-a', name: 'Renamed A', user_id: 'owner-1' },
+        data: {
+          id: 'cat-a',
+          name: 'Renamed A',
+          user_id: 'owner-1',
+          pair_layout: 'square' as const,
+        },
         error: null,
       });
     });

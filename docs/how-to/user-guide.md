@@ -60,6 +60,12 @@ You always browse one category at a time.
   Same rules as creation. Whitespace is trimmed and collapsed on save.
 - **Delete**: select the category, click **Delete** beside its name, confirm.
   Its items are deleted with it: every item belongs to exactly one category.
+- **Entries with two photographs**: how the category's cards show two photos
+  side by side. **Square** (the default) suits round items such as coins,
+  **Portrait** upright ones such as portrait postcards, and **Show whole** never
+  cuts anything off, for landscape postcards. Cards with one photo, or three and
+  more, stay as they are. It applies to everyone the category is shared with;
+  only the owner can change it. An imported category starts with **Square**.
 
 The picker opens collapsed on the category you had selected last.
 
@@ -224,7 +230,7 @@ The crop shows in the photo's place first. **Apply** keeps it in the
 to its item, or one in which no item was found, says so and has nothing to
 apply; where no item was found, **Crop by hand instead** lets you draw the
 frame yourself. A photo without its background is cropped to its own outline,
-without the model. Anyone who can edit the collection can crop its photos;
+without the model, and widened to 4:3 with transparency where it is too narrow. Anyone who can edit the collection can crop its photos;
 someone it is only shared with to view cannot.
 
 ### Crop a photo by hand
