@@ -12,7 +12,7 @@ returns text[]
 language sql
 as $$
   select coalesce(array_agg(x.title order by x.ord), array[]::text[])
-  from public.search_category_entries(p_category_id, p_from, p_to, '%' || p_term || '%')
+  from public.filter_category_entries(p_category_id, p_from, p_to, '%' || p_term || '%')
     with ordinality as x(id, title, description, place, place_lat, place_lng, tags, total_count, images, ord)
 $$;
 
@@ -23,7 +23,7 @@ returns bigint
 language sql
 as $$
   select max(total_count)
-  from public.search_category_entries(p_category_id, p_from, p_to, '%' || p_term || '%')
+  from public.filter_category_entries(p_category_id, p_from, p_to, '%' || p_term || '%')
 $$;
 
 -- The first match's photograph paths, in the order the function carries them.
@@ -32,7 +32,7 @@ returns text[]
 language sql
 as $$
   select coalesce(array_agg(p.photo ->> 'path_full' order by p.ord), array[]::text[])
-  from public.search_category_entries(p_category_id, 0, 0, '%' || p_term || '%') s,
+  from public.filter_category_entries(p_category_id, 0, 0, '%' || p_term || '%') s,
     jsonb_array_elements(s.images) with ordinality as p(photo, ord)
 $$;
 
@@ -110,14 +110,14 @@ select is(
 
 select is(
   (select s.images
-   from public.search_category_entries(:'category_id'::uuid, 0, 0, '%Probe three%') s),
+   from public.filter_category_entries(:'category_id'::uuid, 0, 0, '%Probe three%') s),
   '[]'::jsonb,
   'an entry without photographs carries an empty list, not null'
 );
 
 select is(
   (select array_agg(key order by key)
-   from public.search_category_entries(:'category_id'::uuid, 0, 0, '%Probe four%') s,
+   from public.filter_category_entries(:'category_id'::uuid, 0, 0, '%Probe four%') s,
      jsonb_array_elements(s.images) photo,
      jsonb_object_keys(photo) key),
   array['id', 'item_id', 'path_full', 'path_thumb'],
@@ -172,7 +172,7 @@ returns text[]
 language sql
 as $$
   select coalesce(array_agg(title order by title), array[]::text[])
-  from public.search_category_entries(p_category_id, 0, 9, p_pattern, p_place)
+  from public.filter_category_entries(p_category_id, 0, 9, p_pattern, p_place)
 $$;
 
 select is(
@@ -202,9 +202,71 @@ select is(
 );
 select is(
   (select max(total_count)
-   from public.search_category_entries(:'category_id'::uuid, 0, 0, null, 'Kölnisch Wasser')),
+   from public.filter_category_entries(:'category_id'::uuid, 0, 0, null, 'Kölnisch Wasser')),
   1::bigint,
   'total_count counts the entries at the place, not the whole collection'
+);
+
+-- with_tag is a card's tag chip (0042), one stored tag, so neither a fragment nor another casing may widen it into a second search.
+create or replace function pg_temp.tag_page(p_category_id uuid, p_pattern text, p_place text, p_tag text)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(title order by title), array[]::text[])
+  from public.filter_category_entries(p_category_id, 0, 9, p_pattern, p_place, p_tag)
+$$;
+
+select is(
+  pg_temp.tag_page(:'category_id'::uuid, null, null, 'Reichsmark'),
+  array['Branch entry'],
+  'a tag alone narrows to the entries carrying exactly that tag'
+);
+select is(
+  pg_temp.tag_page(:'category_id'::uuid, null, null, 'Reichs'),
+  array[]::text[],
+  'a fragment of the tag is not a match'
+);
+select is(
+  pg_temp.tag_page(:'category_id'::uuid, null, null, 'reichsmark'),
+  array[]::text[],
+  'nor is the tag in another casing'
+);
+select is(
+  pg_temp.tag_page(:'category_id'::uuid, '%Probe%', null, 'Reichsmark'),
+  array[]::text[],
+  'a term and a tag both apply'
+);
+select is(
+  pg_temp.tag_page(:'category_id'::uuid, null, 'Kölnisch Wasser', 'Reichsmark'),
+  array['Branch entry'],
+  'and a place and a tag, so an entry matching both is found'
+);
+select is(
+  (select max(total_count)
+   from public.filter_category_entries(:'category_id'::uuid, 0, 0, null, null, 'Reichsmark')),
+  1::bigint,
+  'total_count counts the entries carrying the tag, not the whole collection'
+);
+
+-- LIKE's own characters in a tag: the trigram prefilter escapes them, so a tag still finds itself.
+insert into public.items (title, tags) values ('Odd tags', array['a\b', '100%', 'x_y'])
+returning id as odd_id \gset
+insert into public.item_categories (item_id, category_id)
+values (:'odd_id'::uuid, :'other_category_id'::uuid);
+select is(
+  pg_temp.tag_page(:'other_category_id'::uuid, null, null, 'a\b'),
+  array['Odd tags'],
+  'a tag holding a backslash finds its entry'
+);
+select is(
+  pg_temp.tag_page(:'other_category_id'::uuid, null, null, '100%'),
+  array['Odd tags'],
+  'and one holding a percent sign'
+);
+select is(
+  pg_temp.tag_page(:'other_category_id'::uuid, null, null, 'x%'),
+  array[]::text[],
+  'while a percent sign in the filter is no wildcard'
 );
 
 -- has_category_read_access ignores the role, so an editor grant reads as a viewer grant (060) does.

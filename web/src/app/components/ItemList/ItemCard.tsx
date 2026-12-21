@@ -17,6 +17,8 @@ type ItemCardProps = {
   onEditItem: () => void;
   onDeleteItem: () => void;
   onDeleteImage: (image: ImageEntry) => void;
+  /** Narrows the list to the entries carrying this tag. */
+  onSelectTag: (tag: string) => void;
   /** Opens the full-size carousel at this photograph's position in `images`. */
   onOpenModal: (index: number) => void;
   /** Among the first cards on the page: its hero photograph is likely the LCP element. */
@@ -34,6 +36,7 @@ function ItemCardComponent({
   onEditItem,
   onDeleteItem,
   onDeleteImage,
+  onSelectTag,
   onOpenModal,
   priority = false,
   readOnly = false,
@@ -146,13 +149,20 @@ function ItemCardComponent({
               {!!item.tags.length && (
                 <div className="flex flex-wrap gap-1">
                   {item.tags.map((tag) => (
-                    <span
+                    // 24px tall around the chip: WCAG 2.2's minimum target, without growing the chip itself.
+                    <button
                       key={tag}
+                      type="button"
                       data-testid="item-card-tag"
-                      className="tag-chip"
+                      onClick={() => onSelectTag(tag)}
+                      title={t('item_list.tag_filter_show', { tag })}
+                      aria-label={t('item_list.tag_filter_show', { tag })}
+                      className="group/tag inline-flex min-h-6 items-center"
                     >
-                      {tag}
-                    </span>
+                      <span className="tag-chip group-hover/tag:underline">
+                        {tag}
+                      </span>
+                    </button>
                   ))}
                 </div>
               )}

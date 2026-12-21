@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0041).
+// Generated from the migrations in supabase/migrations/ (0001-0042).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -250,6 +250,27 @@ export type Database = {
       delete_own_account: {
         Args: Record<PropertyKey, never>;
         Returns: undefined;
+      };
+      filter_category_entries: {
+        Args: {
+          at_place?: string;
+          cat_id: string;
+          like_pattern?: string;
+          page_from: number;
+          page_to: number;
+          with_tag?: string;
+        };
+        Returns: {
+          description: string;
+          id: string;
+          images: Json;
+          place: string;
+          place_lat: number;
+          place_lng: number;
+          tags: string[];
+          title: string;
+          total_count: number;
+        }[];
       };
       find_similar_photographs: {
         Args: {

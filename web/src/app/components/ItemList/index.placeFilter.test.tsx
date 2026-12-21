@@ -46,7 +46,8 @@ vi.mock('./MapModal', () => ({
 }));
 
 /** The place the last render asked useItems to narrow the list to. */
-const placeAsked = () => useItemsMock.mock.calls.at(-1)?.[3] as string;
+const placeAsked = () =>
+  (useItemsMock.mock.calls.at(-1)?.[3] as { place: string }).place;
 
 beforeEach(() => {
   resetHookMocks({ useItemsMock, useItemImagesMock, useItemMutationsMock });

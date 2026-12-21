@@ -107,7 +107,7 @@ describe('the queries behind the catalogue page', () => {
         to: 8,
       }),
     );
-    expect(request.url.pathname).toMatch(/\/rpc\/search_category_entries$/);
+    expect(request.url.pathname).toMatch(/\/rpc\/filter_category_entries$/);
     expect(request.method).toBe('GET');
     const params = searchParamsOf('coin');
     expect(params.get('cat_id')).toBe('cat-1');
@@ -115,6 +115,7 @@ describe('the queries behind the catalogue page', () => {
     expect(params.get('page_from')).toBe('0');
     expect(params.get('page_to')).toBe('8');
     expect(params.has('at_place')).toBe(false);
+    expect(params.has('with_tag')).toBe(false);
   });
 
   it('narrows the RPC to one exact place, leaving out a pattern there is none of', () => {
@@ -128,6 +129,20 @@ describe('the queries behind the catalogue page', () => {
     ).url.searchParams;
     expect(params.get('at_place')).toBe('Garmisch');
     expect(params.has('like_pattern')).toBe(false);
+  });
+
+  it('narrows the RPC to one exact tag, leaving out a pattern and a place there are none of', () => {
+    const params = requestOf(
+      rawSearchCategoryItems({
+        categoryId: 'cat-1',
+        tag: 'Silber',
+        from: 0,
+        to: 8,
+      }),
+    ).url.searchParams;
+    expect(params.get('with_tag')).toBe('Silber');
+    expect(params.has('like_pattern')).toBe(false);
+    expect(params.has('at_place')).toBe(false);
   });
 
   it('counts item_categories alone, with no join to items', () => {

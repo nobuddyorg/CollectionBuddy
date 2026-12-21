@@ -12,6 +12,7 @@ interface Catalogue {
     clearSearch(): Promise<void>;
     /** × on the place chip: every place again. */
     clearPlaceFilter(): Promise<void>;
+    clearTagFilter(): Promise<void>;
     removeEntry(title: string): Promise<void>;
     removeEntryByKeyboard(title: string): Promise<void>;
     openEntryForm(): Promise<void>;
@@ -43,6 +44,7 @@ interface Catalogue {
     pageSize: Locator;
     /** The chip saying the list is narrowed to one place, and that place. */
     placeFilter: { chip: Locator; name: Locator };
+    tagFilter: { chip: Locator; name: Locator };
     texts: {
       emptyTitle: Locator;
       searchStatus: Locator;
@@ -58,6 +60,8 @@ interface CatalogueCard {
     delete(): Promise<void>;
     edit(): Promise<void>;
     openImage(): Promise<void>;
+    /** Presses the card's chip for this tag, narrowing the list to it. */
+    selectTag(tag: string): Promise<void>;
     /** Several paths are one pick, as the file chooser would hand them over. */
     uploadPhoto(files: string | string[]): Promise<void>;
     /** The camera control, offered on touch devices only. */
@@ -106,6 +110,9 @@ function initCard(root: Locator): CatalogueCard {
     openImage: async () => {
       await locators.buttons.openImage.first().click();
     },
+    selectTag: async (tag: string) => {
+      await locators.tags.filter({ hasText: tag }).click();
+    },
     uploadPhoto: async (files: string | string[]) => {
       await locators.uploadInput.setInputFiles(files);
     },
@@ -141,6 +148,10 @@ export function initCatalogue(page: Page): Catalogue {
       chip: root.getByTestId('place-filter'),
       name: root.getByTestId('place-filter-name'),
     },
+    tagFilter: {
+      chip: root.getByTestId('tag-filter'),
+      name: root.getByTestId('tag-filter-name'),
+    },
     texts: {
       emptyTitle: root.getByTestId('empty-title'),
       searchStatus: root.getByTestId('search-status'),
@@ -166,6 +177,10 @@ export function initCatalogue(page: Page): Catalogue {
     clearPlaceFilter: async () => {
       await root.getByTestId('place-filter-clear').click();
       await expect(locators.placeFilter.chip).toHaveCount(0);
+    },
+    clearTagFilter: async () => {
+      await root.getByTestId('tag-filter-clear').click();
+      await expect(locators.tagFilter.chip).toHaveCount(0);
     },
     // Answers the confirmation too: an action spanning two screens belongs to the one that starts it.
     removeEntry: async (title: string) => {

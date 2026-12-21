@@ -1,9 +1,9 @@
-import { test } from './test';
+import { expect, test } from './test';
 
 import { titlesIn } from './fixtures';
 import { expectTitles } from './helpers';
 
-// Unit tests cover the pattern sent to search_category_entries; only a real database confirms what it matches.
+// Unit tests cover the pattern sent to filter_category_entries; only a real database confirms what it matches.
 test.use({ locale: 'en-GB' });
 
 const allCoins = titlesIn('Münzen');
@@ -31,6 +31,20 @@ test.describe('searching a collection', () => {
   test('matches on a tag', async ({ on, page }) => {
     await on(page).catalogue.do.search('antik');
     await expectTitles(page, ['Silberdenar']);
+  });
+
+  test('narrows to one tag from a card’s chip, until ×', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await app.catalogue.card('Silberdenar').do.selectTag('antik');
+
+    await expect(app.catalogue.locators.tagFilter.name).toHaveText('antik');
+    await expectTitles(page, ['Silberdenar']);
+
+    await app.catalogue.do.clearTagFilter();
+    await expectTitles(page, allCoins);
   });
 
   test('is case-insensitive', async ({ on, page }) => {

@@ -3,11 +3,12 @@
 import { useI18n } from '../../i18n/useI18n';
 import EmptyState from '../EmptyState';
 
-/** "No entries", "No results" or "No entries at" a place, each with the way back that fits it. */
+/** "No entries", "No results", "No entries at" a place or "No entries tagged" a tag, each with the way back that fits it. */
 export function EntriesEmptyState({
   query,
   searchActive,
   place,
+  tag,
   canEdit,
   onClearSearch,
 }: {
@@ -17,6 +18,8 @@ export function EntriesEmptyState({
   searchActive: boolean;
   /** The place the list is narrowed to, '' for every place. */
   place: string;
+  /** The tag the list is narrowed to, '' for every tag. */
+  tag: string;
   canEdit: boolean;
   onClearSearch: () => void;
 }) {
@@ -32,6 +35,9 @@ export function EntriesEmptyState({
   } else if (place) {
     title = t('item_list.place_empty_title', { place });
     hint = t('item_list.place_empty_hint');
+  } else if (tag) {
+    title = t('item_list.tag_empty_title', { tag });
+    hint = t('item_list.tag_empty_hint');
   }
   return (
     <EmptyState

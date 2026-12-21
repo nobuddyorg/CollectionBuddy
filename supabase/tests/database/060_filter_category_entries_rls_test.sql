@@ -1,4 +1,4 @@
--- search_category_entries (0038) is SECURITY DEFINER, so it must reproduce, never widen, an RLS-scoped read; rls/search-rpc.spec.ts holds the end-to-end half.
+-- filter_category_entries (0042) is SECURITY DEFINER, so it must reproduce, never widen, an RLS-scoped read; rls/search-rpc.spec.ts holds the end-to-end half.
 begin;
 select no_plan();
 
@@ -9,7 +9,7 @@ returns text[]
 language sql
 as $$
   select coalesce(array_agg(title order by title), array[]::text[])
-  from public.search_category_entries(p_category_id, 0, 9, '%' || p_term || '%')
+  from public.filter_category_entries(p_category_id, 0, 9, '%' || p_term || '%')
 $$;
 
 create or replace function pg_temp.titles_at(p_category_id uuid, p_place text)
@@ -17,7 +17,15 @@ returns text[]
 language sql
 as $$
   select coalesce(array_agg(title order by title), array[]::text[])
-  from public.search_category_entries(p_category_id, 0, 9, null, p_place)
+  from public.filter_category_entries(p_category_id, 0, 9, null, p_place)
+$$;
+
+create or replace function pg_temp.titles_tagged(p_category_id uuid, p_tag text)
+returns text[]
+language sql
+as $$
+  select coalesce(array_agg(title order by title), array[]::text[])
+  from public.filter_category_entries(p_category_id, 0, 9, null, null, p_tag)
 $$;
 
 select gen_random_uuid() as owner_id, gen_random_uuid() as other_id \gset
@@ -25,7 +33,7 @@ select gen_random_uuid() as owner_id, gen_random_uuid() as other_id \gset
 select pg_temp.auth_as(:'owner_id'::uuid, 'search-test-owner@collectionbuddy.test');
 insert into public.categories (name) values ('Search RLS (pgTAP)')
 returning id as category_id \gset
-insert into public.items (title, place) values ('Search Probe Silberdenar', 'Trier')
+insert into public.items (title, place, tags) values ('Search Probe Silberdenar', 'Trier', array['Silber'])
 returning id as owner_item_id \gset
 insert into public.item_categories (item_id, category_id)
 values (:'owner_item_id'::uuid, :'category_id'::uuid);
@@ -55,6 +63,11 @@ select is(
   array[]::text[],
   'nor through the place filter alone, with no search term'
 );
+select is(
+  pg_temp.titles_tagged(:'category_id'::uuid, 'Silber'),
+  array[]::text[],
+  'nor through the tag filter alone'
+);
 
 -- A viewer grant opens search the same as it opens a plain read.
 select pg_temp.auth_as(:'owner_id'::uuid, 'search-test-owner@collectionbuddy.test');
@@ -73,6 +86,11 @@ select is(
   array['Search Probe Silberdenar'],
   'and the place filter the same'
 );
+select is(
+  pg_temp.titles_tagged(:'category_id'::uuid, 'Silber'),
+  array['Search Probe Silberdenar'],
+  'and the tag filter the same'
+);
 
 -- Revocation closes search with the entry still present (TEST_STRATEGY.md §7 rule 7).
 select pg_temp.auth_as(:'owner_id'::uuid, 'search-test-owner@collectionbuddy.test');
@@ -88,6 +106,11 @@ select is(
   pg_temp.titles_at(:'category_id'::uuid, 'Trier'),
   array[]::text[],
   'and the place filter with it'
+);
+select is(
+  pg_temp.titles_tagged(:'category_id'::uuid, 'Silber'),
+  array[]::text[],
+  'and the tag filter with it'
 );
 select pg_temp.auth_as(:'owner_id'::uuid, 'search-test-owner@collectionbuddy.test');
 select is(

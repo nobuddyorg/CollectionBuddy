@@ -19,6 +19,7 @@ function renderCard(
     onEditItem: vi.fn(),
     onDeleteItem: vi.fn(),
     onDeleteImage: vi.fn(),
+    onSelectTag: vi.fn(),
     onOpenModal: vi.fn(),
   };
   render(
@@ -64,6 +65,19 @@ describe('ItemCard', () => {
     expect(screen.getByText('Port Louis')).toBeVisible();
     expect(screen.getByText('rare')).toBeVisible();
     expect(screen.getByText('philately')).toBeVisible();
+  });
+
+  it('narrows the list to a tag when its chip is pressed, on a read-only card too', async () => {
+    const { onSelectTag } = renderCard(
+      { tags: ['rare', 'philately'] },
+      { readOnly: true },
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show entries tagged philately' }),
+    );
+
+    expect(onSelectTag).toHaveBeenCalledExactlyOnceWith('philately');
   });
 
   // The entry's actions share the card with each photograph's own delete control.
@@ -184,6 +198,7 @@ describe('itemCardPropsAreEqual', () => {
       onEditItem: vi.fn(),
       onDeleteItem: vi.fn(),
       onDeleteImage: vi.fn(),
+      onSelectTag: vi.fn(),
       onOpenModal: vi.fn(),
       ...overrides,
     };
