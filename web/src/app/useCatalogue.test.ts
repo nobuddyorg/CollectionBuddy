@@ -17,8 +17,18 @@ vi.mock('./components/ItemList/firstPagePrefetch', () => ({
 }));
 
 const categories = [
-  { id: 'a', name: 'Coins', user_id: 'owner-1' },
-  { id: 'b', name: 'Stamps', user_id: 'owner-1' },
+  {
+    id: 'a',
+    name: 'Coins',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  },
+  {
+    id: 'b',
+    name: 'Stamps',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  },
 ];
 
 function categoriesState(
@@ -31,9 +41,11 @@ function categoriesState(
     isCreating: false,
     isDeleting: false,
     isRenaming: false,
+    isSavingPairLayout: false,
     reload: vi.fn().mockResolvedValue(categories),
     createCategory: vi.fn(),
     renameCategory: vi.fn(),
+    changePairLayout: vi.fn(),
     deleteCategory: vi.fn(),
     optimisticRemove: vi.fn(() => vi.fn()),
     ...overrides,

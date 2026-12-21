@@ -1,9 +1,12 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+type PairLayout = 'square' | 'portrait' | 'whole';
+
 interface CategoryPanel {
   (): Locator;
   do: {
     cancelImport(): Promise<void>;
+    choosePairLayout(layout: PairLayout): Promise<void>;
     create(name: string): Promise<void>;
     delete(): Promise<void>;
     downloadExport(): Promise<string>;
@@ -38,6 +41,8 @@ interface CategoryPanel {
   };
   /** One tab of the strip, by the collection it names. */
   tab(name: string): Locator;
+  /** The button of one way to show two photos side by side. */
+  pairLayout(layout: PairLayout): Locator;
   /** The marker one tab carries when the collection is somebody else's. */
   sharedMarkerOn(name: string): Locator;
 }
@@ -75,6 +80,9 @@ export function initCategoryPanel(page: Page): CategoryPanel {
         .and(page.getByText(name, { exact: true })),
     });
 
+  const pairLayout = (layout: PairLayout) =>
+    root.getByTestId(`pair-layout-${layout}`);
+
   const load = async () => {
     await page.goto('', { waitUntil: 'networkidle' });
     // isVisible() answers immediately, so the strip has to have loaded before openPanel asks about it.
@@ -91,6 +99,12 @@ export function initCategoryPanel(page: Page): CategoryPanel {
   const interactions = {
     cancelImport: async () => {
       await locators.buttons.cancelImport.click();
+    },
+    choosePairLayout: async (layout: PairLayout) => {
+      await openPanel();
+      await pairLayout(layout).click();
+      // Pressed only once the database has answered.
+      await expect(pairLayout(layout)).toHaveAttribute('aria-pressed', 'true');
     },
     create: async (name: string) => {
       await openPanel();
@@ -137,6 +151,7 @@ export function initCategoryPanel(page: Page): CategoryPanel {
     locators,
     do: interactions,
     tab,
+    pairLayout,
     sharedMarkerOn: (name: string) => tab(name).getByTestId('shared-marker'),
   });
 }

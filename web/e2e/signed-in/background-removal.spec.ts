@@ -9,7 +9,12 @@ import { expectNoSeriousA11yViolations } from '../axe';
 import { themeAttribute } from '../helpers';
 import { removeEntriesTitled } from './cleanup';
 import { SEED } from './fixtures';
-import { blurryPhoto, itemPhoto, uniqueName } from './helpers';
+import {
+  blurryPhoto,
+  itemPhoto,
+  squareCutoutPhoto,
+  uniqueName,
+} from './helpers';
 import { context, seededEntryId, storedObjects } from './rls/helpers';
 import type { PageTree } from '../pages';
 
@@ -404,6 +409,45 @@ test.describe('background removal', () => {
       await expect(app.viewer.locators.edit.apply).toBeDisabled();
       await app.viewer.do.cancelEdit();
       await expect(app.viewer.locators.edit.controls).toHaveCount(0);
+    } finally {
+      await removeEntriesTitled(title);
+    }
+  });
+
+  // It used to answer "cropped already" while still square; only a second Remove background widened it.
+  test('crops a square cut-out to the grid’s 4:3 by widening it with transparency', async ({
+    on,
+    page,
+  }, testInfo) => {
+    const app = on(page);
+    const title = uniqueName('Quadratisch freigestellt');
+    try {
+      await app.catalogue.do.addEntry(title);
+      const card = app.catalogue.card(title);
+      await card.do.uploadPhoto(
+        await squareCutoutPhoto(page, testInfo.outputPath('square.png')),
+      );
+      await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
+
+      await turnOnBackgroundRemoval(app, page);
+      await card.do.openImage();
+      await app.viewer.do.cropToItem();
+      await expect(app.viewer.locators.edit.preview).toBeVisible({
+        timeout: ARRIVES,
+      });
+      await app.viewer.do.saveEdit();
+
+      // The 480 px disc with 38 px of margin, 556 × 556, widened to 741 × 556.
+      const { width, height, edges } = await edgesOf(app.viewer.locators.photo);
+      expect(Math.abs(width - 741)).toBeLessThanOrEqual(3);
+      expect(Math.abs(height - 556)).toBeLessThanOrEqual(3);
+      expect(edges).toEqual([0, 0, 0, 0]);
+
+      await app.viewer.do.cropToItem();
+      await expect(app.viewer.locators.edit.status).toContainText(
+        'cropped to its item already',
+        { timeout: ARRIVES },
+      );
     } finally {
       await removeEntriesTitled(title);
     }

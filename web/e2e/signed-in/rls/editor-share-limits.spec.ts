@@ -18,7 +18,7 @@ import {
 // Where the editor role stops: the collection itself, other collections, and a grant that has ended.
 test.describe('a category shared at the editor role', () => {
   // The line the role stops at: item content, never the collection itself.
-  test('an editor cannot rename or delete the collection', async () => {
+  test('an editor cannot rename, lay out or delete the collection', async () => {
     const { token, userId, otherToken } = context();
     const categoryId = await ownedCategoryId({
       token,
@@ -35,6 +35,13 @@ test.describe('a category shared at the editor role', () => {
         .select('id');
       expect(renamed).toEqual([]);
 
+      const { data: relaid } = await apiAs(otherToken)
+        .from('categories')
+        .update({ pair_layout: 'whole' })
+        .eq('id', categoryId)
+        .select('id');
+      expect(relaid).toEqual([]);
+
       const { data: deleted } = await apiAs(otherToken)
         .from('categories')
         .delete()
@@ -44,10 +51,13 @@ test.describe('a category shared at the editor role', () => {
 
       const { data: after } = await apiAs(token)
         .from('categories')
-        .select('name')
+        .select('name, pair_layout')
         .eq('id', categoryId)
         .single();
-      expect(after!.name).toBe(SEED.editorLimitsCategory);
+      expect(after).toEqual({
+        name: SEED.editorLimitsCategory,
+        pair_layout: 'square',
+      });
     } finally {
       await unshare(token, shareId);
     }

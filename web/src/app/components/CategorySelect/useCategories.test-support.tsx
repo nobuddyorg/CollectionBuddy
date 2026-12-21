@@ -20,9 +20,19 @@ export {
   commitDeferredDelete,
 } from '../providers.test-support';
 
-export const CATEGORY_ONE = { id: 'cat-1', name: 'Cat 1', user_id: 'owner-1' };
+export const CATEGORY_ONE = {
+  id: 'cat-1',
+  name: 'Cat 1',
+  user_id: 'owner-1',
+  pair_layout: 'square' as const,
+};
 
-export const CATEGORY_TWO = { id: 'cat-2', name: 'Cat 2', user_id: 'owner-1' };
+export const CATEGORY_TWO = {
+  id: 'cat-2',
+  name: 'Cat 2',
+  user_id: 'owner-1',
+  pair_layout: 'square' as const,
+};
 
 export const IMAGE_ROWS = [
   { id: 'p1', item_id: 'i1', path_full: 'u/i1/a.webp', path_thumb: null },

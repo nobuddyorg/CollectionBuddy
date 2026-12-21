@@ -81,6 +81,11 @@ select is(
   0::bigint,
   'an editor cannot rename the collection'
 );
+select is(
+  pg_temp.rows_written(format('update public.categories set pair_layout = %L where id = %L returning id', 'whole', :'category_id')),
+  0::bigint,
+  'nor change how its cards show a pair of photographs'
+);
 
 select is(
   pg_temp.rows_written(format('delete from public.categories where id = %L returning id', :'category_id')),

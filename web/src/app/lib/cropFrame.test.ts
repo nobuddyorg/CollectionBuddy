@@ -157,6 +157,25 @@ describe('isFramedAlready', () => {
   });
 });
 
+describe('isFramedAlready for a cut-out, whose frame may leave the photo', () => {
+  it('calls a frame up to 2% larger framed already', () => {
+    expect(
+      isFramedAlready({ x: -20, y: -15, width: 1020, height: 765 }, PHOTO),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['wider', { x: 0, y: 0, width: 1021, height: 750 }],
+    ['taller', { x: 0, y: 0, width: 1000, height: 766 }],
+    ['moved left', { x: -21, y: 0, ...PHOTO }],
+    ['moved right', { x: 21, y: 0, ...PHOTO }],
+    ['moved up', { x: 0, y: -16, ...PHOTO }],
+    ['moved down', { x: 0, y: 16, ...PHOTO }],
+  ])('calls a frame %s than that a change', (_change, frame) => {
+    expect(isFramedAlready(frame, PHOTO)).toBe(false);
+  });
+});
+
 describe('cropPixels', () => {
   it('copies the RGBA inside the box, row by row', () => {
     // 3 × 2 pixels, each one's red its index.

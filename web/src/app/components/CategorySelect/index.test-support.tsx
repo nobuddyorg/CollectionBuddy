@@ -36,8 +36,18 @@ export function importState(
 
 // user_id 'owner-1' matches renderSelect's default userId, so both read as owned by the viewer.
 export const CATEGORIES = [
-  { id: 'a', name: 'Coins', user_id: 'owner-1' },
-  { id: 'b', name: 'Stamps', user_id: 'owner-1' },
+  {
+    id: 'a',
+    name: 'Coins',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  },
+  {
+    id: 'b',
+    name: 'Stamps',
+    user_id: 'owner-1',
+    pair_layout: 'square' as const,
+  },
 ];
 
 export function categories(
@@ -50,9 +60,11 @@ export function categories(
     isCreating: false,
     isDeleting: false,
     isRenaming: false,
+    isSavingPairLayout: false,
     reload: vi.fn().mockResolvedValue(CATEGORIES),
     createCategory: vi.fn(),
     renameCategory: vi.fn(),
+    changePairLayout: vi.fn(),
     deleteCategory: vi.fn(),
     optimisticRemove: vi.fn(() => vi.fn()),
     ...overrides,

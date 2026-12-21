@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Icon, { IconType } from '../Icon';
 import type { ImageEntry } from './types';
 import { STRIP_MAX } from './imageEntries';
+import type { PairLayout } from '../../data/categories';
 import { useI18n } from '../../i18n/useI18n';
 import {
   photoBackdropClass,
@@ -22,6 +23,15 @@ function heroSources(image: ImageEntry): { srcSet?: string; sizes?: string } {
   };
 }
 
+type PlateFit = 'object-cover' | 'object-contain';
+
+const PAIR_PLATES: Record<PairLayout, { ratio: string; fit: PlateFit }> = {
+  square: { ratio: 'aspect-square', fit: 'object-cover' },
+  // Two of these side by side stand as tall as one 4:3 plate.
+  portrait: { ratio: 'aspect-2/3', fit: 'object-cover' },
+  whole: { ratio: 'aspect-square', fit: 'object-contain' },
+};
+
 // Holds the frame and fades the photograph in: a signed URL doesn't mean the bytes have arrived.
 function Plate({
   src,
@@ -29,6 +39,7 @@ function Plate({
   sizes,
   alt,
   ratio,
+  fit,
   onOpen,
   overlay,
   children,
@@ -40,6 +51,7 @@ function Plate({
   sizes?: string;
   alt: string;
   ratio: string;
+  fit: PlateFit;
   onOpen: () => void;
   /** Rendered inside the open button, so a click on it is a click on the button. */
   overlay?: React.ReactNode;
@@ -82,7 +94,7 @@ function Plate({
           onLoad={settle('shown')}
           onError={settle('failed')}
           // The chosen backdrop behind a cut-out's see-through background; not behind a failed photo's alt text.
-          className={`${ratio} w-full object-cover cursor-zoom-in transition-opacity duration-300 ${
+          className={`${ratio} w-full ${fit} cursor-zoom-in transition-opacity duration-300 ${
             photo === 'loading' ? 'opacity-0' : 'opacity-100'
           } ${photo === 'shown' ? photoBackdropClass(backdrop) : ''}`}
         />
@@ -127,6 +139,7 @@ export function ImageGrid({
   pending = 0,
   priority = false,
   readOnly = false,
+  pairLayout = 'square',
   onHeroReady,
 }: {
   images: ImageEntry[];
@@ -143,6 +156,8 @@ export function ImageGrid({
   priority?: boolean;
   /** Shared category: no per-photograph delete control on any plate. */
   readOnly?: boolean;
+  /** The collection's choice for a card of two photographs. */
+  pairLayout?: PairLayout;
   /** Fires once slot 0 settles (loaded or failed); not while slot 0 is still an upload placeholder. */
   onHeroReady?: () => void;
 }) {
@@ -204,11 +219,13 @@ export function ImageGrid({
     index: number,
     {
       ratio,
+      fit = 'object-cover',
       small,
       preferThumb = small,
       overflowCount,
     }: {
       ratio: string;
+      fit?: PlateFit;
       small: boolean;
       preferThumb?: boolean;
       /** Last strip cell only: a "+N" badge over its thumbnail; the modal still opens to that photograph. */
@@ -248,6 +265,7 @@ export function ImageGrid({
         {...(preferThumb ? {} : heroSources(image))}
         alt={alt}
         ratio={ratio}
+        fit={fit}
         onOpen={() => onOpenModal(index)}
         priority={priority && index === 0}
         onReady={index === 0 ? onHeroReady : undefined}
@@ -285,7 +303,7 @@ export function ImageGrid({
       <div className="grid grid-cols-2 gap-px">
         {[0, 1].map((i) =>
           slot(i, {
-            ratio: 'aspect-square sm:aspect-2/3',
+            ...PAIR_PLATES[pairLayout],
             small: false,
             preferThumb: true,
           }),

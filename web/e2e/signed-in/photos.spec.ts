@@ -1,6 +1,6 @@
 import { expect, test } from './test';
 
-import { removeEntriesTitled } from './cleanup';
+import { removeCategoryNamed, removeEntriesTitled } from './cleanup';
 import { SEED } from './fixtures';
 import { OTHER_PHOTO, PHOTO, PHOTO_ARRIVES, uniqueName } from './helpers';
 import { context, seededEntryId, storedObjects } from './rls/helpers';
@@ -186,6 +186,49 @@ test.describe('photographs', () => {
       });
     } finally {
       await removeEntriesTitled(title);
+    }
+  });
+
+  test('two of them are shown square until the owner lays the collection out another way, which lasts', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    const collection = uniqueName('Postkarten');
+    const title = uniqueName('Vorder- und Rückseite');
+    const shown = () =>
+      app.catalogue.card(title).locators.images.evaluateAll((images) =>
+        images.map((image) => {
+          const { width, height } = image.getBoundingClientRect();
+          return {
+            shape: (width / height).toFixed(2),
+            fit: getComputedStyle(image).objectFit,
+          };
+        }),
+      );
+    const twice = (plate: { shape: string; fit: string }) => [plate, plate];
+    await app.categories.do.load();
+    await app.categories.do.create(collection);
+    try {
+      await app.catalogue.do.addEntry(title);
+      const card = app.catalogue.card(title);
+      await card.do.uploadPhoto([PHOTO, OTHER_PHOTO]);
+      await expect(card.locators.images).toHaveCount(2, {
+        timeout: PHOTO_ARRIVES,
+      });
+      expect(await shown()).toEqual(twice({ shape: '1.00', fit: 'cover' }));
+
+      await app.categories.do.choosePairLayout('portrait');
+      expect(await shown()).toEqual(twice({ shape: '0.67', fit: 'cover' }));
+
+      await app.categories.do.choosePairLayout('whole');
+      expect(await shown()).toEqual(twice({ shape: '1.00', fit: 'contain' }));
+
+      await app.categories.do.open(collection);
+      await expect(card.locators.images).toHaveCount(2);
+      expect(await shown()).toEqual(twice({ shape: '1.00', fit: 'contain' }));
+    } finally {
+      await removeCategoryNamed(collection);
     }
   });
 

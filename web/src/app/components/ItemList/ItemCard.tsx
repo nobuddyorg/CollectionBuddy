@@ -6,6 +6,7 @@ import { Actions, AddPhotoPlate } from './Actions';
 import { ImageGrid } from './ImageGrid';
 import { CaptionSkeleton } from './Skeleton';
 import { labelClasses } from '../ui/labelClasses';
+import type { PairLayout } from '../../data/categories';
 
 type ItemCardProps = {
   item: ItemLite;
@@ -25,6 +26,8 @@ type ItemCardProps = {
   priority?: boolean;
   /** Shared category: no edit, delete, or upload control anywhere on the card. */
   readOnly?: boolean;
+  /** The collection's choice for a card of two photographs. */
+  pairLayout?: PairLayout;
 };
 
 function ItemCardComponent({
@@ -40,6 +43,7 @@ function ItemCardComponent({
   onOpenModal,
   priority = false,
   readOnly = false,
+  pairLayout,
 }: ItemCardProps) {
   const { t } = useI18n();
 
@@ -113,6 +117,7 @@ function ItemCardComponent({
           pending={pendingUploads}
           priority={priority}
           readOnly={readOnly}
+          pairLayout={pairLayout}
           onHeroReady={() => setHeroLoaded(true)}
         />
       )}
@@ -200,7 +205,8 @@ export function itemCardPropsAreEqual(
     previous.pendingUploads === next.pendingUploads &&
     previous.imagesLoading === next.imagesLoading &&
     previous.priority === next.priority &&
-    previous.readOnly === next.readOnly
+    previous.readOnly === next.readOnly &&
+    previous.pairLayout === next.pairLayout
   );
 }
 

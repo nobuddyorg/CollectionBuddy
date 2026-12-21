@@ -18,7 +18,12 @@ vi.mock('../../data/importCategory', async () => {
 
 function imported(overrides: Record<string, unknown> = {}) {
   return {
-    category: { id: 'cat-9', name: 'Coins (2)', user_id: 'owner-1' },
+    category: {
+      id: 'cat-9',
+      name: 'Coins (2)',
+      user_id: 'owner-1',
+      pair_layout: 'square' as const,
+    },
     itemCount: 1,
     photoCount: 1,
     skippedPhotoCount: 0,

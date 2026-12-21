@@ -120,6 +120,7 @@ export default function Page() {
               key={`${selectedCategoryId}:${focus.visit}`}
               categoryId={selectedCategoryId!}
               canEdit={canEditSelected}
+              pairLayout={selectedCategory?.pair_layout}
               initialQuery={focus.query}
               onOpenEntry={openEntry}
             />

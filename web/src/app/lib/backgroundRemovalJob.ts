@@ -235,22 +235,28 @@ async function cropToObject(request: CropRequest, reply: Reply) {
     reply({ kind: 'no-object' });
     return;
   }
-  const frame = objectFrame({
-    bounds: opaqueBounds(outline.alpha, size),
-    size,
-    margin: request.margin,
-  });
+  const { alpha } = outline;
+  const transparent = outline.mode === 'kept';
+  const bounds = opaqueBounds(alpha, size);
+  const { margin } = request;
+  // A cut-out can be widened with more transparency; an opaque photo has nothing to show past its edge.
+  const frame = transparent
+    ? marginFrame({ bounds, margin })
+    : objectFrame({ bounds, size, margin });
   if (isFramedAlready(frame, size)) {
     reply({ kind: 'already-framed' });
     return;
   }
+  const cropped = transparent
+    ? cropWithAlpha({ pixels, alpha, size, box: frame })
+    : cropPixels({ pixels, size, box: frame });
   reply({
     kind: 'cropped',
     crop: {
-      blob: await encodePng(cropPixels({ pixels, size, box: frame }), frame),
+      blob: await encodePng(cropped, frame),
       width: frame.width,
       height: frame.height,
-      transparent: outline.mode === 'kept',
+      transparent,
     },
   });
 }
