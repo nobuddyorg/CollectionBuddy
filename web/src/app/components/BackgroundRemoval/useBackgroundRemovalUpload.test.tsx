@@ -288,6 +288,22 @@ describe('useBackgroundRemovalUpload, with the opt-in off', () => {
     unmount();
   });
 
+  it('still asks while the second of two photos uploads', async () => {
+    const finish: Array<() => void> = [];
+    const { result, unmount } = setup(
+      vi.fn<Upload>(() => new Promise<void>((resolve) => finish.push(resolve))),
+    );
+    act(() => result.current.pickPhotos('item-1', [photo, photo]));
+    await settle();
+
+    await act(async () => finish[0]());
+    expect(leavingIsHeld()).toBe(true);
+
+    await act(async () => finish[1]());
+    expect(leavingIsHeld()).toBe(false);
+    unmount();
+  });
+
   it('does nothing more for a pick of no photo at all', async () => {
     const { upload, result } = setup();
 
