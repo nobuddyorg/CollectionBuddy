@@ -19,8 +19,7 @@ removes them all.
 your email in the header). If the sign-out request fails — you are offline,
 say — the session is cleared locally anyway, so you are never stuck signed in
 on a device without network. Signing out also makes the browser forget the
-collection you last had open and the places the map looked up; your theme,
-language and photo background stay.
+collection you last had open; your theme, language and photo background stay.
 
 ## Delete your account
 
@@ -115,6 +114,9 @@ can be granted access, and it is read-only until you say otherwise.
   only the files inside it, as long as it is not encrypted and holds one
   export only. A damaged archive, or one that unpacks to more than an import
   accepts, is refused with a message saying which, and nothing of it is kept.
+  An import that fails or is cancelled takes back what it created; if the
+  connection is too bad even for that, the unfinished category stays in the
+  list for you to delete.
 
 ## Items
 
@@ -178,7 +180,8 @@ Nothing is stored until **Save**: it stores every edit together as one new
 photo in the original's place, so the cover and the order of the photos stay
 as they were, and the photo loses quality to one compression however many
 edits it took. A photo without its background stays see-through through every
-later edit.
+later edit. If saving fails, your edits stay open, so you can choose **Save**
+again.
 
 While you edit, the photo stays on screen: paging, **Delete** and **Make
 cover** wait. **Cancel**, Escape, the pencil again or closing the full-size
@@ -323,13 +326,20 @@ once you save.
 It says "looks like", never "you have this": two coins of one type look the
 same to it, and photos without their background are matched less surely than
 photos of the item on a table, so they show more often under **Similar entries**.
+In a collection of one kind of thing, coins say, everything looks alike to it.
+**Looks like one you have** then needs one entry that stands out, so an item
+entered three times or more reads **Similar entries**; and it can still name a
+coin you do not have. The item may lie turned or be small in the photo: when the
+first look finds no clear match, the app looks again closer up and with the
+photo turned, which takes a few seconds longer on a phone.
 
 The photo you look up stays in your browser; only a numeric fingerprint of it
 is compared, and not stored. A photo you add on a device with the setting on
 gets its fingerprint as it uploads. Photos added before, on another device,
 by an import or by someone else are counted in the dialog ("214 photos are not
-indexed yet"); **Index now** indexes them, with progress, and can be stopped
-and started again later. If indexing stops with an error, the dialog shows the
+indexed yet"), and again under an answer that found no clear match; **Index
+now** indexes them, with progress, goes on while you look something up, and can
+be stopped and started again later. If indexing stops with an error, the dialog shows the
 technical details under the message, to pass on when reporting it. Someone a collection is only shared with to view
 cannot index it, so their lookups find its photos once its owner or an editor
 has indexed them. The first lookup downloads a model of about 24 MB once;
@@ -379,11 +389,14 @@ The app works with a keyboard and a screen reader: dialogs trap focus and close
 on Escape, only the topmost one at a time (Escape on a confirmation raised in
 the photo viewer leaves the viewer open, and its arrow keys wait for the
 answer), confirmation dialogs focus **Cancel** rather than the destructive
-action, and result counts for search and place suggestions are announced,
-since their dropdowns render outside normal reading order. In the collection
-strip, the arrow keys, Home and End move between collections without opening
-them; Enter or Space opens the one in focus, and focus returns to the button
-that reopens the strip. After a delete, Ctrl+Z (Cmd+Z) undoes it without
-tabbing to the confirmation at the bottom of the page, and a screen reader
-reads the confirmation out together with that shortcut. **Ctrl+/** (Cmd+/)
-opens the help from anywhere.
+action, and result counts for search and place suggestions are announced, as is
+the page the pager has moved to, since nothing else says that they have
+arrived. In the entry form, Tab closes
+the place suggestions and Escape does so without closing the form. In the
+collection strip, the arrow keys, Home and End move between collections without
+opening them; Enter or Space opens the one in focus, and focus returns to the
+button that reopens the strip. On the map, a screen reader names each pin after
+its place, and Escape closes an open popup before it closes the map. After a
+delete, Ctrl+Z (Cmd+Z) undoes it without tabbing to the confirmation at the
+bottom of the page, and a screen reader reads the confirmation out together with
+that shortcut. **Ctrl+/** (Cmd+/) opens the help from anywhere.

@@ -1,10 +1,12 @@
-import { cleanup } from '@testing-library/react';
 import fc from 'fast-check';
 import { afterEach } from 'vitest';
-import '@testing-library/jest-dom/vitest';
 
-// With `test.globals` off, Testing Library's auto-cleanup never registers, so DOM nodes would leak between tests.
-afterEach(cleanup);
+// With `test.globals` off, Testing Library's auto-cleanup never registers; loaded only where there is a DOM, since a node-environment file never needs it.
+if (typeof window !== 'undefined') {
+  await import('@testing-library/jest-dom/vitest');
+  const { cleanup } = await import('@testing-library/react');
+  afterEach(cleanup);
+}
 
 // jsdom has no `window.matchMedia`; stubbed to answer "no" with no listeners, a test that cares overrides it.
 if (typeof window !== 'undefined' && !window.matchMedia) {

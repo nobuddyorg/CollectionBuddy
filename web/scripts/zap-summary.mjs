@@ -1,6 +1,7 @@
-// zap-baseline's report_json.json as a markdown table (`--title '<heading>' <report>`), applying .zap/rules.tsv's ignores.
+// zap-baseline's report_json.json as a markdown table (`[--title '<heading>'] <report>`), applying .zap/rules.tsv's ignores.
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 
 import { publishSummary } from './step-summary.mjs';
 
@@ -53,13 +54,13 @@ function renderSummary({ title, report, rules }) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const titleIndex = args.indexOf('--title');
-  const title =
-    titleIndex === -1 ? 'OWASP ZAP baseline scan' : args[titleIndex + 1];
-  const reportPath = args.filter(
-    (argument, index) => argument !== '--title' && index !== titleIndex + 1,
-  )[0];
+  const {
+    values: { title },
+    positionals: [reportPath],
+  } = parseArgs({
+    allowPositionals: true,
+    options: { title: { type: 'string', default: 'OWASP ZAP baseline scan' } },
+  });
   if (!reportPath) throw new Error('report_json.json path is required');
 
   const [report, tsv] = await Promise.all([
