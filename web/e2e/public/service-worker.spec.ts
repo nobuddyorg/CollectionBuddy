@@ -33,7 +33,7 @@ function cacheNames(page: Page) {
   return page.evaluate(() => caches.keys());
 }
 
-/** The first visit predates the worker, so the reload is what fills its cache. */
+/** Reloaded under the worker, so whatever the page asks for passes through it. */
 async function openWithCachedShell(page: Page) {
   await createPageTree(page).login.do.open();
   await waitForController(page);
@@ -151,6 +151,25 @@ test.describe('the service worker', () => {
     const remaining = await cacheNames(page);
     expect(remaining).not.toContain('collectionbuddy-shell-v1');
     expect(remaining).toContain('another-site-on-this-origin');
+  });
+
+  // Every deploy brings a new build, so for an occasional visitor every visit is a build's first.
+  test('opens with the network gone after a single visit', async ({
+    on,
+    page,
+    context,
+  }) => {
+    await on(page).login.do.open();
+    await waitForController(page);
+    await expect.poll(() => cachedUrls(page)).toContain(page.url());
+
+    await context.setOffline(true);
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(on(page).login.locators.buttons.signIn).toBeVisible();
+    } finally {
+      await context.setOffline(false);
+    }
   });
 
   // Why the worker exists: no cache headers from the host, no connection here.

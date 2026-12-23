@@ -27,6 +27,22 @@ test.describe('the deployed bundle', () => {
     expect(refused, 'requests the host refused').toEqual([]);
   });
 
+  // Read from the served HTML: only a hint that is in it opens the connection before the scripts have run.
+  test('names the catalogue’s server in its first HTML, and the login page does not', async ({
+    request,
+  }) => {
+    const preconnect = /<link[^>]*rel="preconnect"[^>]*>/;
+    const [link] = (await (await request.get('')).text()).match(preconnect) ?? [
+      '',
+    ];
+    // Without crossorigin the browser opens a connection no request there can use.
+    expect(link).toMatch(/href="https?:\/\/[^"/]+"/);
+    expect(link).toContain('crossorigin');
+
+    const login = await (await request.get('login/')).text();
+    expect(login).not.toMatch(preconnect);
+  });
+
   // No server redirect exists: the root page itself checks for a session and routes away.
   test('sends a signed-out visitor to the login page', async ({ page }) => {
     await page.goto('', { waitUntil: 'networkidle' });

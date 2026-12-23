@@ -10,6 +10,7 @@ import {
   buildArchive,
   fakeCreateCategory,
   fakeCreateItems,
+  fakeDeleteCategory,
   NOW,
   baseFakes,
 } from './importCategory.test-support';
@@ -87,6 +88,35 @@ describe('importCategory, recreating the items', () => {
         tags: ['silver'],
       },
     ]);
+  });
+
+  it('sends a batch again when no answer to it arrived, keeping what is already created', async () => {
+    const createItemRows = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { code: '' }, status: 0 })
+      .mockResolvedValue({ error: null, status: 204 });
+    const deleteCategoryRow = fakeDeleteCategory();
+    const archive = await buildArchive({ photosByItemId: {} });
+    vi.useFakeTimers();
+    try {
+      const promise = importCategory({
+        file: archive,
+        ...baseFakes(),
+        createItemRows,
+        deleteCategoryRow,
+      });
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect((await promise).itemCount).toBe(1);
+      expect(createItemRows).toHaveBeenCalledTimes(2);
+      // The same ids both times, so a batch whose answer alone was lost is not stored twice.
+      expect(createItemRows.mock.calls[1]).toEqual(
+        createItemRows.mock.calls[0],
+      );
+      expect(deleteCategoryRow).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('inserts ITEM_INSERT_BATCH_SIZE items per request, reporting progress per batch', async () => {

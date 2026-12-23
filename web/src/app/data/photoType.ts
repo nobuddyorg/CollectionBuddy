@@ -31,6 +31,23 @@ export function encodingFor(
   return encoding === 'transparent' ? 'image/png' : 'image/jpeg';
 }
 
+/** Enough of a stored photo to tell a cut-out by. */
+export const PHOTO_HEADER_BYTES = 21;
+
+// WebP's extended header: 'VP8X' at byte 12, and the alpha flag in byte 20 (developers.google.com/speed/webp/docs/riff_container).
+const WEBP_ALPHA_FLAG = 0x10;
+
+/** How a stored photo was encoded, from its type and first bytes: only a cut-out is kept as PNG, or as WebP with alpha. */
+export function storedEncoding(
+  type: string,
+  header: Uint8Array,
+): PhotoEncoding {
+  if (type === 'image/png') return 'transparent';
+  const chunk = String.fromCharCode(...header.slice(12, 16));
+  const hasAlpha = chunk === 'VP8X' && (header[20] & WEBP_ALPHA_FLAG) !== 0;
+  return hasAlpha ? 'transparent' : 'opaque';
+}
+
 /** `.webp`, `.jpg` or `.png`: what a derivative is stored under, after the type its encoder actually produced. */
 export function extensionForType(type: string): string {
   if (!Object.hasOwn(EXTENSION_BY_TYPE, type)) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { preconnect } from 'react-dom';
 import { useRouter } from 'next/navigation';
 
 import CategorySelect from './components/CategorySelect';
@@ -21,12 +22,15 @@ import { labelClasses } from './components/ui/labelClasses';
 import { catalogueViewFor } from './catalogueView';
 import { canEditCategory } from './data/categories';
 import { useI18n } from './i18n/useI18n';
+import { SUPABASE_ORIGIN } from './lib/supabaseOrigin';
 import { useCatalogue } from './useCatalogue';
 import { useDeleteAccount } from './useDeleteAccount';
 import { useSession } from './useSession';
 import { useSignOut } from './useSignOut';
 
 export default function Page() {
+  // Written into the exported HTML, so the connection opens while the scripts still download; anonymous, as every request there is.
+  preconnect(SUPABASE_ORIGIN, { crossOrigin: 'anonymous' });
   const { user, loading } = useSession();
   const router = useRouter();
   const { t } = useI18n();
@@ -93,7 +97,7 @@ export default function Page() {
         id="main-content"
         // Focusable so a closing dialog can land focus here when its opener is gone (useFocusTrap's fallback).
         tabIndex={-1}
-        className="mx-auto max-w-6xl px-4 py-5 sm:py-8 space-y-5 sm:space-y-7"
+        className="mx-auto max-w-6xl px-4 py-5 sm:py-8 space-y-5 sm:space-y-7 outline-none"
       >
         <CategorySelect
           selectedCategoryId={selectedCategoryId}

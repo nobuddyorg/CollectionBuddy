@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
 import { restoreAt } from '../../lib/optimistic';
@@ -74,6 +74,8 @@ export function useCategories() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isSavingPairLayout, setIsSavingPairLayout] = useState(false);
+  // Hidden until their undo window closes: until then every listing still carries them.
+  const pendingDeletes = useRef(new Set<string>());
   // Every auth event reloads, in no guaranteed order; gated so an older response never clobbers a newer one.
   const { next, isCurrent } = useRequestSequence();
 
@@ -83,7 +85,9 @@ export function useCategories() {
     try {
       const { data, error } = await listCategories();
       if (error) throw error;
-      const list = data ?? [];
+      const list = (data ?? []).filter(
+        (category) => !pendingDeletes.current.has(category.id),
+      );
       if (isCurrent(mySequence)) {
         setCategories(list);
         setLoadFailed(false);
@@ -202,7 +206,9 @@ export function useCategories() {
       if (!id || isDeleting) return;
       const restore = optimisticRemove(id);
       if (!restore) return;
+      pendingDeletes.current.add(id);
       const restoreAndNotify = () => {
+        pendingDeletes.current.delete(id);
         restore();
         options?.onRestore?.();
       };
@@ -218,6 +224,7 @@ export function useCategories() {
               deleteRows: () => deleteCategoryRow(id),
             });
             if (error) throw error;
+            pendingDeletes.current.delete(id);
             await reload();
           } catch (error) {
             toast.reportError(

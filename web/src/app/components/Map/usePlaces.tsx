@@ -7,17 +7,17 @@ import {
 } from '../../data/items';
 import { geocodePlace, photonLang } from '../../data/photon';
 import { startSpacer } from '../../lib/backoff';
-import type { Coordinates } from '../../lib/coordinates';
 import { runPool } from '../../lib/pool';
 import { Place, PlaceCoords } from './types';
 
 async function storeGeocodedPlace(
+  { name, lat, lng }: PlaceCoords,
   ids: string[],
-  coords: Coordinates,
 ): Promise<void> {
   const { error } = await updateItemsPlace({
+    place: name,
     ids,
-    payload: { place_lat: coords.lat, place_lng: coords.lng },
+    payload: { place_lat: lat, place_lng: lng },
   });
   if (error) console.error('Could not store a geocoded place:', error);
 }
@@ -144,7 +144,7 @@ export function usePlaces({
             if (!cancelled) setPlaces(appendPlace(withTitles(entry, titles)));
 
             // Non-blocking; `ids` came from the same rows as `unlocated`, so the key exists.
-            void storeGeocodedPlace(ids.get(place)!, entry);
+            void storeGeocodedPlace(entry, ids.get(place)!);
           },
         });
 

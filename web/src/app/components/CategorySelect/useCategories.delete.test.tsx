@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deleteCategory as deleteCategoryRow } from '../../data/categories';
+import {
+  createCategory as createCategoryRow,
+  deleteCategory as deleteCategoryRow,
+} from '../../data/categories';
 import {
   CATEGORY_ONE,
   CATEGORY_TWO,
@@ -133,6 +136,74 @@ describe('useCategories deleteCategory', () => {
 
     await waitFor(() =>
       expect(deleteCategoryRow).toHaveBeenCalledWith('cat-2'),
+    );
+  });
+
+  // Until the window closes the row is still there, so every listing still carries it.
+  it('keeps a collection hidden when another is created inside its undo window', async () => {
+    const { result } = await renderLoadedCategories();
+    act(() => {
+      result.current.deleteCategory('cat-1');
+    });
+
+    listCategoriesReturns([CATEGORY_ONE, CATEGORY_TWO]);
+    vi.mocked(createCategoryRow).mockResolvedValue({
+      data: CATEGORY_TWO,
+      error: null,
+    } as never);
+    await act(async () => {
+      await result.current.createCategory('Cat 2');
+    });
+    expect(result.current.categories).toEqual([CATEGORY_TWO]);
+
+    // Undone, it is an ordinary collection again: the next listing shows it.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await act(async () => {
+      expect(await result.current.reload()).toEqual([
+        CATEGORY_ONE,
+        CATEGORY_TWO,
+      ]);
+    });
+    expect(result.current.categories).toEqual([CATEGORY_ONE, CATEGORY_TWO]);
+  });
+
+  it("keeps a collection hidden when an earlier one's delete commits inside its undo window", async () => {
+    listCategoriesReturns([CATEGORY_ONE, CATEGORY_TWO]);
+    vi.mocked(deleteCategoryRow).mockResolvedValue({ error: null } as never);
+    const { result } = await renderLoadedCategories();
+    act(() => {
+      result.current.deleteCategory('cat-1');
+    });
+    act(() => {
+      result.current.deleteCategory('cat-2');
+    });
+
+    // cat-1's own listing, after its delete, still holds cat-2.
+    listCategoriesReturns([CATEGORY_TWO]);
+    const [firstToast] = await screen.findAllByTestId('toast');
+    await userEvent.click(
+      within(firstToast).getByRole('button', { name: 'Close' }),
+    );
+
+    await waitFor(() =>
+      expect(deleteCategoryRow).toHaveBeenCalledWith('cat-1'),
+    );
+    await waitFor(() => expect(result.current.isDeleting).toBe(false));
+    expect(result.current.categories).toEqual([]);
+    expect(deleteCategoryRow).toHaveBeenCalledTimes(1);
+  });
+
+  // The id is forgotten once the row is gone, so nothing listed later is hidden by it.
+  it('lists whatever the database has once the delete is committed', async () => {
+    vi.mocked(deleteCategoryRow).mockResolvedValue({ error: null } as never);
+    const { result } = await renderLoadedCategories();
+    act(() => {
+      result.current.deleteCategory('cat-1');
+    });
+    await commitDeferredDelete();
+
+    await waitFor(() =>
+      expect(result.current.categories).toEqual([CATEGORY_ONE]),
     );
   });
 });

@@ -5,13 +5,10 @@ import { ConfirmProvider } from './components/Confirm/ConfirmProvider';
 import { ToastProvider } from './components/Toast/ToastProvider';
 import de from './i18n/de.json';
 import { I18nProvider } from './i18n/I18nProvider';
-import { requireEnv, withBasePath } from './lib/env';
+import { withBasePath } from './lib/env';
+import { SUPABASE_ORIGIN } from './lib/supabaseOrigin';
 import { ServiceWorkerRegistration } from './ServiceWorkerRegistration';
 import { SupabaseWarmup } from './SupabaseWarmup';
-
-const SUPABASE_ORIGIN = new URL(
-  requireEnv('NEXT_PUBLIC_SUPABASE_URL', process.env.NEXT_PUBLIC_SUPABASE_URL),
-).origin;
 
 // Only a model served from another origin (docs/reference/configuration.md) adds to connect-src; a path on this site adds nothing.
 const modelPath = process.env.NEXT_PUBLIC_SEGMENTATION_MODEL_PATH ?? '';

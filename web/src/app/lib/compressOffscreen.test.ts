@@ -15,7 +15,12 @@ class FakeOffscreenCanvas {
   }
   getContext(contextId: string) {
     return hasContext && contextId === '2d'
-      ? { drawImage: vi.fn(), fillRect: vi.fn(), canvas: this }
+      ? {
+          imageSmoothingQuality: 'low',
+          drawImage: vi.fn(),
+          fillRect: vi.fn(),
+          canvas: this,
+        }
       : null;
   }
   convertToBlob(options: ImageEncodeOptions) {

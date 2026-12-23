@@ -259,6 +259,7 @@ describe('compressPhoto, where no worker can draw (no OffscreenCanvas)', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       function (this: HTMLCanvasElement) {
         return {
+          imageSmoothingQuality: 'low',
           drawImage,
           fillRect: vi.fn(),
           canvas: this,
@@ -280,10 +281,8 @@ describe('compressPhoto, where no worker can draw (no OffscreenCanvas)', () => {
     expect(decoded[0].src).toBe('data:image/jpeg;base64,eA==');
     expect(drawImage).toHaveBeenCalledExactlyOnceWith(
       decoded[0],
-      0,
-      0,
-      1000,
-      667,
+      ...[0, 0, 3000, 2000],
+      ...[0, 0, 1000, 667],
     );
   });
 

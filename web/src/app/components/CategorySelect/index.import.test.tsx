@@ -32,6 +32,8 @@ vi.mock('./useShares', () => ({
   useShares: vi.fn(),
 }));
 
+type RunImport = ReturnType<typeof useImportCategory>['runImport'];
+
 describe('CategorySelect import', () => {
   beforeEach(installHookStates);
 
@@ -76,11 +78,9 @@ describe('CategorySelect import', () => {
   });
 
   it('runs the import with the picked file, and switches to the new category', async () => {
-    const runImport = vi.fn(
-      async (_file: File, onImported?: (id: string) => void) => {
-        onImported?.('new-cat-id');
-      },
-    );
+    const runImport = vi.fn<RunImport>(async (_file, outcome) => {
+      outcome?.onImported?.('new-cat-id');
+    });
     vi.mocked(useImportCategory).mockReturnValue(importState({ runImport }));
     const { onSelect } = renderSelect();
     await openPanel();
@@ -91,7 +91,7 @@ describe('CategorySelect import', () => {
     const input = screen.getByTestId('import-file-input');
     await userEvent.upload(input, file);
 
-    expect(runImport).toHaveBeenCalledWith(file, expect.any(Function));
+    expect(runImport).toHaveBeenCalledWith(file, expect.any(Object));
     expect(onSelect).toHaveBeenCalledWith('new-cat-id');
   });
 
@@ -102,11 +102,9 @@ describe('CategorySelect import', () => {
       calls.push('reload');
       return CATEGORIES;
     });
-    const runImport = vi.fn(
-      async (_file: File, onImported?: (id: string) => void) => {
-        onImported?.('new-cat-id');
-      },
-    );
+    const runImport = vi.fn<RunImport>(async (_file, outcome) => {
+      outcome?.onImported?.('new-cat-id');
+    });
     vi.mocked(useImportCategory).mockReturnValue(importState({ runImport }));
     const { onSelect } = renderSelect({ categories: categories({ reload }) });
     vi.mocked(onSelect).mockImplementation(() => calls.push('select'));
@@ -120,6 +118,25 @@ describe('CategorySelect import', () => {
 
     expect(reload).toHaveBeenCalled();
     expect(calls).toEqual(['reload', 'select']);
+  });
+
+  // Its cleanup may have failed too, and a collection nobody can see is one nobody can delete.
+  it('reloads the category list after a failed or cancelled import, without selecting anything', async () => {
+    const reload = vi.fn().mockResolvedValue(CATEGORIES);
+    const runImport = vi.fn<RunImport>(async (_file, outcome) => {
+      outcome?.onStopped?.();
+    });
+    vi.mocked(useImportCategory).mockReturnValue(importState({ runImport }));
+    const { onSelect } = renderSelect({ categories: categories({ reload }) });
+    await openPanel();
+
+    await userEvent.upload(
+      screen.getByTestId('import-file-input'),
+      new File(['zip bytes'], 'coins.zip', { type: 'application/zip' }),
+    );
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   describe('while an import is running', () => {

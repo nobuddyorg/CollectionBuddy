@@ -158,8 +158,12 @@ export default function CategorySelect({
   const onImportFile = useCallback(
     async (file: File) => {
       // reload() must resolve before onSelect, or the imported category is not yet there to select.
-      await runImport(file, (categoryId) => {
-        void reload().then(() => onSelect(categoryId));
+      await runImport(file, {
+        onImported: (categoryId) => {
+          void reload().then(() => onSelect(categoryId));
+        },
+        // Shows what a failed cleanup left behind, for the user to delete like any other collection.
+        onStopped: () => void reload(),
       });
     },
     [runImport, reload, onSelect],

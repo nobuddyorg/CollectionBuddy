@@ -149,7 +149,8 @@ function CategoryTablist({
             }}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={[
-              'font-label text-xs shrink-0 min-h-11 -mb-px border-b-2 transition-colors',
+              // Inset: the strip scrolls sideways, which clips anything drawn outside a tab.
+              'font-label text-xs shrink-0 min-h-11 -mb-px border-b-2 transition-colors focus-visible:-outline-offset-2',
               active
                 ? 'border-foreground text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
