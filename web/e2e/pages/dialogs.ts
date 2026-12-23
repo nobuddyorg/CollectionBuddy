@@ -22,6 +22,8 @@ interface Toast {
   (): Locator;
   do: {
     close(): Promise<void>;
+    /** Closes an error toast, which offers no action. */
+    dismissAlert(): Promise<void>;
     commitDeletion(table: DeletedTable): Promise<void>;
     hold(): Promise<void>;
     undo(): Promise<void>;
@@ -202,6 +204,9 @@ export function initToast(page: Page): Toast {
   const interactions = {
     close: async () => {
       await locators.buttons.close.click();
+    },
+    dismissAlert: async () => {
+      await locators.alert.getByTestId('toast-close').click();
     },
     // Closing ends the undo window; waiting for the row's delete keeps a navigation from aborting it.
     commitDeletion: async (table: DeletedTable) => {

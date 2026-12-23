@@ -33,6 +33,7 @@ const fingerprintRequest = {
   kind: 'fingerprint' as const,
   file: photo,
   modelUrl: MODEL_URL,
+  view: {},
 };
 const preloadRequest = {
   kind: 'preload-fingerprint' as const,
@@ -40,9 +41,14 @@ const preloadRequest = {
 };
 const modelBytes = new Uint8Array([1, 2, 3]);
 
-/** What the decoded photo reads back as: a ramp, so the test can follow the pixels into the tensor. */
-const photoPixels = (width: number, height: number) =>
-  Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => i % 256);
+/** A ramp, never see-through, so the test can follow the pixels into the tensor. */
+const ramp = (width: number, height: number) =>
+  Uint8ClampedArray.from(
+    { length: width * height * 4 },
+    (_, i) => (i % 255) + 1,
+  );
+/** What the decoded photo reads back as: the ramp, unless a test cuts it out. */
+let photoPixels = ramp;
 
 /** A [CLS] token of (3, 4, 0, ...) and a second token after it, which the fingerprint must ignore. */
 function hiddenState(): Float32Array {
@@ -54,19 +60,27 @@ function hiddenState(): Float32Array {
 
 // Worker-only canvas APIs, faked just far enough to record how the photo is painted.
 const canvases: { width: number; height: number }[] = [];
+/** False for Firefox, whose 2D context has no imageSmoothingQuality. */
+let smoothsItself = true;
 const painted: unknown[][] = [];
 const bitmap = { width: 40, height: 20, close: vi.fn() };
 
 class FakeOffscreenCanvas {
-  constructor(width: number, height: number) {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+  ) {
     canvases.push({ width, height });
   }
 
   getContext(type: string) {
     if (type !== '2d') throw new Error(`no ${type} context`);
     const context = {
+      canvas: this,
       fillStyle: '#000000',
-      imageSmoothingQuality: 'low',
+      ...(smoothsItself && { imageSmoothingQuality: 'low' }),
+      translate: (x: number, y: number) => painted.push(['translate', x, y]),
+      rotate: (angle: number) => painted.push(['rotate', angle]),
       fillRect: (...area: number[]) =>
         painted.push(['fillRect', context.fillStyle, ...area]),
       drawImage: (...args: unknown[]) =>
@@ -103,6 +117,8 @@ describe('handleFingerprintRequest', () => {
   beforeEach(async () => {
     canvases.length = 0;
     painted.length = 0;
+    photoPixels = ramp;
+    smoothsItself = true;
     runtime.tensors.length = 0;
     bitmap.close.mockClear();
     vi.stubGlobal('OffscreenCanvas', FakeOffscreenCanvas);
@@ -179,10 +195,106 @@ describe('handleFingerprintRequest', () => {
     // The 40 x 20 photo's middle 224/256 of its shorter side: 18 x 18, from (11, 1).
     expect(painted).toEqual([
       ['fillRect', '#ffffff', 0, 0, 8, 8],
+      ['translate', 4, 4],
+      ['rotate', 0],
+      ['translate', -4, -4],
       ['drawImage', 'high', bitmap, 11, 1, 18, 18, 0, 0, 8, 8],
       ['getImageData', 0, 0, 8, 8],
     ]);
     expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it('turns the photo about its middle, over the white, by the quarter turns asked for', async () => {
+    await repliesTo({ ...fingerprintRequest, view: { quarterTurns: 3 } });
+
+    expect(painted.slice(0, 4)).toEqual([
+      ['fillRect', '#ffffff', 0, 0, 8, 8],
+      ['translate', 4, 4],
+      ['rotate', (3 * Math.PI) / 2],
+      ['translate', -4, -4],
+    ]);
+  });
+
+  it('crops closer when asked for a smaller share', async () => {
+    await repliesTo({ ...fingerprintRequest, view: { cropShare: 0.6 } });
+
+    expect(painted).toContainEqual([
+      ...['drawImage', 'high', bitmap],
+      ...[14, 4, 12, 12],
+      ...[0, 0, 8, 8],
+    ]);
+  });
+
+  // Firefox shrinks with a bare bilinear filter, so the photo would match its own stored thumbnail badly.
+  it('halves the photo on the way where the browser would skip pixels', async () => {
+    smoothsItself = false;
+
+    await repliesTo(fingerprintRequest);
+
+    expect(canvases).toEqual([
+      { width: 8, height: 8 },
+      { width: 9, height: 9 },
+    ]);
+    expect(painted).toContainEqual([
+      ...['drawImage', undefined, bitmap],
+      ...[11, 1, 18, 18],
+      ...[0, 0, 9, 9],
+    ]);
+  });
+
+  describe('for a cut-out', () => {
+    const cutout = new Blob(['webp'], { type: 'image/webp' });
+
+    beforeEach(() => {
+      // See-through but for two rows, on the 8 x 4 copy of the 40 x 20 photo the outline is read from.
+      photoPixels = (width, height) =>
+        ramp(width, height).map((value, index) =>
+          index % 4 === 3 && ![1, 2].includes(Math.floor(index / 4 / width))
+            ? 0
+            : value,
+        );
+    });
+
+    it('shows the whole outline, past the photo’s edge on white, however close the crop asked for', async () => {
+      await repliesTo({
+        ...fingerprintRequest,
+        file: cutout,
+        view: { cropShare: 0.6 },
+      });
+
+      expect(canvases).toEqual([
+        { width: 8, height: 4 },
+        { width: 8, height: 8 },
+      ]);
+      expect(painted).toEqual([
+        ['drawImage', 'high', bitmap, 0, 0, 40, 20, 0, 0, 8, 4],
+        ['getImageData', 0, 0, 8, 4],
+        ['fillRect', '#ffffff', 0, 0, 8, 8],
+        ['translate', 4, 4],
+        ['rotate', 0],
+        ['translate', -4, -4],
+        ['drawImage', 'high', bitmap, 0, 0, 40, 20, 0, 2, 8, 4],
+        ['getImageData', 0, 0, 8, 8],
+      ]);
+    });
+
+    it('looks for no outline in a JPEG, which has no transparency to read', async () => {
+      await repliesTo(fingerprintRequest);
+
+      expect(canvases).toEqual([{ width: 8, height: 8 }]);
+    });
+  });
+
+  it('takes the centre square of a photo that could be see-through and is not', async () => {
+    const webp = new Blob(['webp'], { type: 'image/webp' });
+
+    await repliesTo({ ...fingerprintRequest, file: webp });
+
+    expect(painted.at(-2)).toEqual([
+      ...['drawImage', 'high', bitmap],
+      ...[11, 1, 18, 18],
+      ...[0, 0, 8, 8],
+    ]);
   });
 
   it('feeds the painted pixels to the model as its 1x3xNxN float input, under its input name', async () => {

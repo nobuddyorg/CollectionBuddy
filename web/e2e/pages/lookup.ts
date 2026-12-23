@@ -37,6 +37,8 @@ interface Lookup {
     photo: Locator;
     /** The answer; its `data-result` is strong, similar or nothing. */
     result: Locator;
+    /** With an answer: how many photos it could not have found. */
+    unindexed: Locator;
     working: Locator;
   };
 }
@@ -64,6 +66,7 @@ export function initLookup(page: Page): Lookup {
     panel: page.getByTestId('dialog-panel').filter({ has: root }),
     photo: root.getByTestId('lookup-photo'),
     result: root.getByTestId('lookup-result'),
+    unindexed: root.getByTestId('lookup-unindexed'),
     working: root.getByTestId('lookup-working'),
   };
   const interactions = {

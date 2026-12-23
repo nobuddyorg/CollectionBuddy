@@ -13,9 +13,9 @@ test.use({ locale: 'en-GB' });
 test.describe.configure({ timeout: 120_000 });
 const ARRIVES = 45_000;
 
-// Colours no other spec photographs, so to the stand-in no other stored photo looks like either.
+// Colours no other spec photographs, so to the stand-in no other stored photo looks like either; UNKNOWN is one hue, so a closer crop looks no different.
 const KNOWN = { table: '#f2f2f2', disc: '#1e50ff' };
-const UNKNOWN = { table: '#00c040', disc: '#000000' };
+const UNKNOWN = { table: '#008028', disc: '#00ff50' };
 const UNINDEXED = { table: '#c00000', disc: '#ffffff' };
 
 /** Every upload to Storage while the page is open: a lookup must make none. */
@@ -129,22 +129,29 @@ test.describe('photo lookup', () => {
     try {
       await app.catalogue.do.addEntry(title);
       const card = app.catalogue.card(title);
+      // The upload indexes its photo in the background, so the lookup waits for the stored fingerprint.
+      const indexed = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith(
+            '/rest/v1/image_embeddings',
+          ),
+        { timeout: ARRIVES },
+      );
       await card.do.uploadPhoto(photo);
       await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
+      expect((await indexed).ok()).toBe(true);
       const uploads = storageUploads(page);
 
       const lookup = app.lookup;
-      // The upload indexes its photo in the background, so the first lookup may come before the fingerprint is stored.
-      await expect(async () => {
-        await app.catalogue.do.openLookup();
-        await lookup.do.choosePhoto(photo);
-        await expect(lookup.locators.result).toHaveAttribute(
-          'data-result',
-          'strong',
-          { timeout: ARRIVES },
-        );
-        await expect(lookup.locators.matchTitles.first()).toHaveText(title);
-      }).toPass({ timeout: ARRIVES, intervals: [1_000] });
+      await app.catalogue.do.openLookup();
+      await lookup.do.choosePhoto(photo);
+      await expect(lookup.locators.result).toHaveAttribute(
+        'data-result',
+        'strong',
+        { timeout: ARRIVES },
+      );
+      await expect(lookup.locators.matchTitles.first()).toHaveText(title);
       await expect(lookup.locators.result).toHaveText(
         'Looks like one you have',
       );
@@ -200,7 +207,7 @@ test.describe('photo lookup', () => {
     }
   });
 
-  test('counts the photos not indexed yet and indexes them on request', async ({
+  test('counts the photos not indexed yet, says so with an answer, and indexes them on request', async ({
     on,
     page,
   }, testInfo) => {
@@ -223,6 +230,12 @@ test.describe('photo lookup', () => {
       await expect(app.lookup.locators.indexCount).toHaveText(
         /not indexed yet/,
       );
+      await app.lookup.do.choosePhoto(photo);
+      await expect(app.lookup.locators.unindexed).toHaveText(
+        /not indexed yet/,
+        { timeout: ARRIVES },
+      );
+      await app.lookup.do.again();
       await app.lookup.do.indexNow();
 
       await expect(app.lookup.locators.indexOutcome).toHaveText(/indexed\./, {

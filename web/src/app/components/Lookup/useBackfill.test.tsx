@@ -28,7 +28,7 @@ vi.mock('./load', () => ({ loadLookupRuntime: async () => runtime }));
 const markLookupModelReady = vi.hoisted(() => vi.fn());
 vi.mock('./modelPreload', () => ({ markLookupModelReady }));
 
-import { useBackfill } from './useBackfill';
+import { unindexedLeft, useBackfill } from './useBackfill';
 
 const photograph = (id: string): UnindexedPhotograph => ({
   image_id: id,
@@ -80,6 +80,30 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('unindexedLeft', () => {
+  it('counts the listed photographs, or what a run has still to store', () => {
+    expect(
+      unindexedLeft({
+        kind: 'counted',
+        unindexed: coins,
+        outcome: { kind: 'none' },
+      }),
+    ).toBe(3);
+    expect(
+      unindexedLeft({
+        kind: 'indexing',
+        progress: { indexed: 4, failed: 1, total: 9 },
+        download: 'none',
+      }),
+    ).toBe(5);
+  });
+
+  it('claims none while the count is not known', () => {
+    expect(unindexedLeft({ kind: 'counting' })).toBe(0);
+    expect(unindexedLeft({ kind: 'countFailed' })).toBe(0);
+  });
 });
 
 describe('useBackfill', () => {

@@ -6,7 +6,7 @@ import type { Dimensions } from './photoDimensions';
 const photo = { width: 3000, height: 2000 } as ImageBitmap;
 const canvas = {} as OffscreenCanvas;
 
-/** Records every call and property write on the 2D context, in order; its `canvas` is `canvas`. */
+/** Records every call and property write on the 2D context, in order; its `canvas` is `canvas`, and it smooths by itself. */
 function recordingContext() {
   const calls: unknown[][] = [];
   const context = new Proxy(
@@ -16,6 +16,7 @@ function recordingContext() {
         name === 'canvas'
           ? canvas
           : (...args: unknown[]) => calls.push([name, ...args]),
+      has: (_, name) => name === 'imageSmoothingQuality',
       set: (_, name, value) => {
         calls.push([name, value]);
         return true;
@@ -47,7 +48,7 @@ describe('drawFitted', () => {
     expect(drawn).toBe(canvas);
     expect(calls).toEqual([
       ['imageSmoothingQuality', 'high'],
-      ['drawImage', photo, 0, 0, 1000, 667],
+      ['drawImage', photo, 0, 0, 3000, 2000, 0, 0, 1000, 667],
     ]);
   });
 
@@ -62,11 +63,37 @@ describe('drawFitted', () => {
     });
 
     expect(calls).toEqual([
-      ['imageSmoothingQuality', 'high'],
       ['fillStyle', 'white'],
       ['fillRect', 0, 0, 600, 400],
-      ['drawImage', photo, 0, 0, 600, 400],
+      ['imageSmoothingQuality', 'high'],
+      ['drawImage', photo, 0, 0, 3000, 2000, 0, 0, 600, 400],
     ]);
+  });
+
+  // Firefox has no imageSmoothingQuality; its bare bilinear filter would store an aliased photograph for good.
+  it('steps down through canvases of its own kind where the browser would skip pixels', () => {
+    const drawn: unknown[][] = [];
+    const contextOfSize = ({ width, height }: Dimensions) => {
+      const step = { width, height };
+      return {
+        canvas: step,
+        drawImage: (...args: unknown[]) => drawn.push([step, ...args]),
+      } as unknown as OffscreenCanvasRenderingContext2D;
+    };
+
+    const fitted = drawFitted(photo, {
+      maxWidthOrHeight: 1000,
+      type: 'image/webp',
+      contextOfSize,
+    });
+
+    const half = { width: 1500, height: 1000 };
+    const target = { width: 1000, height: 667 };
+    expect(drawn).toEqual([
+      [half, photo, 0, 0, 3000, 2000, 0, 0, 1500, 1000],
+      [target, half, 0, 0, 1500, 1000, 0, 0, 1000, 667],
+    ]);
+    expect(fitted).toEqual(target);
   });
 
   it('throws where the browser has no 2D canvas', () => {

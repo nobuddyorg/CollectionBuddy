@@ -1,5 +1,6 @@
 import { modelFileUrl } from './env';
 import type { FingerprintReply, FingerprintRequest } from './fingerprintJob';
+import type { PhotoView } from './fingerprintTensor';
 import { FINGERPRINT_MODEL_CACHE, isModelCached } from './modelCache';
 
 // Renamed with the model: a new file name is what retires the copy browsers cached (modelCache.ts).
@@ -29,10 +30,18 @@ export function openFingerprinter({ onProgress, signal }: Options = {}) {
     type: 'module',
   });
   let queue: Promise<unknown> = Promise.resolve();
+  let brokenBy: Error | undefined;
+  let failCurrent: ((error: Error) => void) | undefined;
+  // Heard from the start: a script that cannot load errors once, maybe before the first request, and answers nothing after.
+  worker.onerror = (event) => {
+    brokenBy = new Error(event.message);
+    failCurrent?.(brokenBy);
+  };
 
   const ask = (request: FingerprintRequest) =>
     new Promise<Final>((resolve, reject) => {
       signal?.throwIfAborted();
+      if (brokenBy) throw brokenBy;
       const abort = () => {
         worker.terminate();
         const reason: unknown = signal!.reason;
@@ -47,9 +56,9 @@ export function openFingerprinter({ onProgress, signal }: Options = {}) {
         signal?.removeEventListener('abort', abort);
         resolve(data);
       };
-      worker.onerror = (event) => {
+      failCurrent = (error) => {
         signal?.removeEventListener('abort', abort);
-        reject(new Error(event.message));
+        reject(error);
       };
       worker.postMessage(request);
     });
@@ -62,11 +71,12 @@ export function openFingerprinter({ onProgress, signal }: Options = {}) {
 
   return {
     /** The photograph's fingerprint, a unit vector, worked out on this device: the photo never leaves it. */
-    async fingerprint(file: Blob): Promise<Float32Array> {
+    async fingerprint(file: Blob, view: PhotoView = {}): Promise<Float32Array> {
       const reply = await inTurn({
         kind: 'fingerprint',
         file,
         modelUrl: fingerprintModelUrl(),
+        view,
       });
       if (reply.kind === 'fingerprint') return reply.fingerprint;
       throw failure(reply);
@@ -88,19 +98,6 @@ function failure(reply: Final): Error {
   return new Error(
     `Unexpected reply from the fingerprint worker: ${reply.kind}`,
   );
-}
-
-/** One photograph's fingerprint, in a worker that ends with it. */
-export async function fingerprintPhoto(
-  file: Blob,
-  options: Options = {},
-): Promise<Float32Array> {
-  const fingerprinter = openFingerprinter(options);
-  try {
-    return await fingerprinter.fingerprint(file);
-  } finally {
-    fingerprinter.close();
-  }
 }
 
 /** Downloads and caches the model ahead of the first lookup; only ever on the person's request. */

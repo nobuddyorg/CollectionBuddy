@@ -1,10 +1,9 @@
 'use client';
 
 import type { SimilarEntry } from '../../data/fingerprints';
-import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
 import { buttonClasses } from '../ui/buttonClasses';
-import { shownPath, type LookupResult } from './lookupResult';
+import { shownPath } from './lookupResult';
 
 /** Where "Open" takes the person: the entry's collection, searched for its title. */
 export type OpenEntry = { categoryId: string; title: string };
@@ -61,45 +60,26 @@ function MatchCard({
   );
 }
 
-function heading(t: Translate, kind: LookupResult['kind']) {
-  if (kind === 'strong') return t('lookup.result_strong');
-  if (kind === 'similar') return t('lookup.result_similar');
-  return t('lookup.result_nothing');
-}
-
-/** One of three answers, worded "looks like": the model cannot tell two coins of one type apart. */
+/** The entries a lookup found, nearest first. */
 export function LookupResults({
-  result,
+  matches,
   photoUrls,
   onOpen,
 }: {
-  result: LookupResult;
+  matches: SimilarEntry[];
   photoUrls: Record<string, string>;
   onOpen: (target: OpenEntry) => void;
 }) {
-  const { t } = useI18n();
   return (
-    <div className="space-y-3">
-      <p
-        role="status"
-        data-testid="lookup-result"
-        data-result={result.kind}
-        className="text-sm font-medium"
-      >
-        {heading(t, result.kind)}
-      </p>
-      {result.kind !== 'nothing' && (
-        <ul className="space-y-2">
-          {result.matches.map((entry) => (
-            <MatchCard
-              key={entry.item_id}
-              entry={entry}
-              photoUrl={photoUrls[shownPath(entry)]}
-              onOpen={onOpen}
-            />
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className="space-y-2">
+      {matches.map((entry) => (
+        <MatchCard
+          key={entry.item_id}
+          entry={entry}
+          photoUrl={photoUrls[shownPath(entry)]}
+          onOpen={onOpen}
+        />
+      ))}
+    </ul>
   );
 }

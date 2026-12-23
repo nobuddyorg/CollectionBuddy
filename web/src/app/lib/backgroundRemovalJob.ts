@@ -14,8 +14,10 @@ import {
   marginFrame,
   objectFrame,
 } from './cropFrame';
+import { drawScaled } from './downscale';
 import { SEGMENTATION_MODEL_CACHE } from './modelCache';
 import { loadModel } from './modelDownload';
+import { offscreen } from './rotationJob';
 import { runModel } from './segmentationModel';
 import { MODEL_SIZE, toAlphaMask, toModelInput } from './isnetTensor';
 
@@ -78,8 +80,12 @@ type Reply = (reply: CutoutReply) => void;
 function drawPixels(source: ImageBitmap, size: Size): Uint8ClampedArray {
   const canvas = new OffscreenCanvas(size.width, size.height);
   const context = canvas.getContext('2d')!;
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(source, 0, 0, size.width, size.height);
+  drawScaled(context, {
+    source,
+    box: { x: 0, y: 0, width: source.width, height: source.height },
+    to: { x: 0, y: 0, ...size },
+    contextOfSize: offscreen,
+  });
   return context.getImageData(0, 0, size.width, size.height).data;
 }
 

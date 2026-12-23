@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FINGERPRINT_MODEL,
   fingerprintModelUrl,
-  fingerprintPhoto,
   isFingerprintModelCached,
   openFingerprinter,
   preloadFingerprintModel,
@@ -94,7 +93,12 @@ describe('openFingerprinter', () => {
     expect(worker.options).toEqual({ type: 'module' });
     expect(worker.url.pathname).toMatch(/\/photo\.worker\.ts$/);
     expect(worker.requests).toEqual([
-      { kind: 'fingerprint', file: photo, modelUrl: fingerprintModelUrl() },
+      {
+        kind: 'fingerprint',
+        file: photo,
+        modelUrl: fingerprintModelUrl(),
+        view: {},
+      },
     ]);
 
     worker.reply({ kind: 'fingerprint', fingerprint: vector });
@@ -107,6 +111,15 @@ describe('openFingerprinter', () => {
     await expect(second).resolves.toBe(other);
     expect(FakeWorker.created).toHaveLength(1);
     expect(worker.terminate).not.toHaveBeenCalled();
+  });
+
+  it('asks for another look at the photo when told which', async () => {
+    void openFingerprinter().fingerprint(photo, { quarterTurns: 2 });
+    await settle();
+
+    expect(lastWorker().requests).toMatchObject([
+      { file: photo, view: { quarterTurns: 2 } },
+    ]);
   });
 
   it('forwards download progress until the answer is in', async () => {
@@ -162,6 +175,29 @@ describe('openFingerprinter', () => {
     lastWorker().fail('script failed');
 
     await expect(pending).rejects.toThrow(new Error('script failed'));
+  });
+
+  // A worker whose script a deploy removed errors once, while the first thumbnail still downloads, and answers nothing after.
+  it('rejects a request made after the worker errored, asking it nothing', async () => {
+    const fingerprinter = openFingerprinter();
+    lastWorker().fail('script failed');
+
+    await expect(fingerprinter.fingerprint(photo)).rejects.toThrow(
+      new Error('script failed'),
+    );
+    expect(lastWorker().requests).toEqual([]);
+  });
+
+  it('rejects every request waiting behind the one the worker errored in', async () => {
+    const fingerprinter = openFingerprinter();
+    const running = fingerprinter.fingerprint(photo);
+    const waiting = fingerprinter.fingerprint(photo);
+    await settle();
+    lastWorker().fail('script failed');
+
+    await expect(running).rejects.toThrow(new Error('script failed'));
+    await expect(waiting).rejects.toThrow(new Error('script failed'));
+    expect(lastWorker().requests).toHaveLength(1);
   });
 
   it('preloads the model in the same worker', async () => {
@@ -263,33 +299,6 @@ describe('openFingerprinter', () => {
 
       expect(lastWorker().terminate).not.toHaveBeenCalled();
     });
-  });
-});
-
-describe('fingerprintPhoto', () => {
-  it('fingerprints one photo in a worker that ends with it', async () => {
-    const onProgress = vi.fn();
-    const pending = fingerprintPhoto(photo, { onProgress });
-    await settle();
-    const worker = lastWorker();
-    worker.reply({ kind: 'progress', loaded: 1, total: 2 });
-    worker.reply({ kind: 'fingerprint', fingerprint: vector });
-
-    await expect(pending).resolves.toBe(vector);
-    expect(onProgress).toHaveBeenCalledWith({ loaded: 1, total: 2 });
-    expect(worker.requests).toEqual([
-      { kind: 'fingerprint', file: photo, modelUrl: fingerprintModelUrl() },
-    ]);
-    expect(worker.terminate).toHaveBeenCalledOnce();
-  });
-
-  it('ends the worker when the fingerprint fails too', async () => {
-    const pending = fingerprintPhoto(photo);
-    await settle();
-    lastWorker().reply({ kind: 'failed', message: 'Error: HTTP 404' });
-
-    await expect(pending).rejects.toThrow('HTTP 404');
-    expect(lastWorker().terminate).toHaveBeenCalledOnce();
   });
 });
 
