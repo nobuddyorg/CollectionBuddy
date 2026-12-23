@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MaskAnalysis } from './objectMask';
+import { analyzeMask, type MaskAnalysis } from './objectMask';
 import {
   cropWithAlpha,
   cutoutAlpha,
@@ -75,6 +75,28 @@ describe('cutoutAlpha', () => {
     });
 
     expect(mode).toBe('mask');
+  });
+
+  // A medal: the ellipse its moments describe overlaps it by 0.968, and leaves the suspension loop out.
+  it('keeps a loop on a round item at the threshold cut-outs ship with', () => {
+    const medal = { width: 100, height: 120 };
+    const pixels = medal.width * medal.height;
+    const alpha = Uint8Array.from({ length: pixels }, (_, index) => {
+      const x = (index % medal.width) + 0.5 - 50;
+      const y = Math.floor(index / medal.width) + 0.5 - 68;
+      const onLoop = Math.hypot(x, y + 43) <= 5;
+      return onLoop || Math.hypot(x, y) <= 40 ? 255 : 0;
+    });
+    const analysis = analyzeMask({
+      alpha,
+      pixels: new Uint8Array(pixels * 4),
+      ...medal,
+    })!;
+
+    const cutout = cutoutAlpha({ analysis, size: medal, minFillRatio: 0.985 });
+
+    expect(cutout.mode).toBe('mask');
+    expect(cutout.alpha[25 * medal.width + 50]).toBe(255);
   });
 
   // Each value is how many of the pixel's nine neighbourhood cells are object, out of 9.

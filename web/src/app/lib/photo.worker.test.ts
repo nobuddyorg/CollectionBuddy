@@ -313,6 +313,7 @@ describe('the photo worker', () => {
       kind: 'fingerprint',
       file: new Blob(['photo']),
       modelUrl: 'https://example.test/models/dinov2.onnx',
+      view: {},
     };
     const preload: FingerprintRequest = {
       kind: 'preload-fingerprint',

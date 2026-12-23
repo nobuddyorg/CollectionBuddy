@@ -46,8 +46,8 @@ export function crc32Table(): Uint32Array {
 export function crc32(bytes: Uint8Array): number {
   const table = crc32Table();
   let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc = table[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  for (let index = 0; index < bytes.length; index += 1) {
+    crc = table[(crc ^ bytes[index]) & 0xff] ^ (crc >>> 8);
   }
   return (crc ^ 0xffffffff) >>> 0;
 }

@@ -115,7 +115,7 @@ describe('BackgroundRemovalSetting', () => {
 
     renderSetting();
 
-    expect(screen.getByTestId('model-status')).toHaveTextContent(
+    expect(screen.getByTestId('model-status')).toHaveAccessibleName(
       'Downloading model: 50%',
     );
   });

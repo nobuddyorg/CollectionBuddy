@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { fillEach } from './fillEach';
 
@@ -10,6 +10,16 @@ describe('fillEach', () => {
 
     expect(filled).toBe(target);
     expect(Array.from(filled)).toEqual([0, 10, 20, 30]);
+  });
+
+  // A write past a typed array's end is dropped, so the output alone would not show one.
+  it('asks for each element once and nothing past the end', () => {
+    const valueAt = vi.fn((index: number) => index / 2);
+
+    const filled = fillEach(new Float32Array(3), valueAt);
+
+    expect(Array.from(filled)).toEqual([0, 0.5, 1]);
+    expect(valueAt.mock.calls).toEqual([[0], [1], [2]]);
   });
 
   it('clamps and rounds into a clamped array, as its `from` would', () => {

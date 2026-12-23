@@ -63,22 +63,19 @@ export function analyzeMask({
   return { mask, ellipse, fillRatio: overlap(mask, ellipseInside) };
 }
 
-/** The up-to-four pixels sharing an edge with `index`, never wrapping from one row's end to the next's start. */
-export function edgeNeighbours(
-  index: number,
-  width: number,
-  pixels: number,
-): number[] {
+/** Calls `visit` with each of the up-to-four pixels sharing an edge with `index`, never wrapping from one row's end to the next's start. */
+export function visitEdgeNeighbours(
+  { index, width, pixels }: { index: number; width: number; pixels: number },
+  visit: (neighbour: number) => void,
+): void {
   const x = index % width;
-  const neighbours: number[] = [];
-  if (x > 0) neighbours.push(index - 1);
-  if (x < width - 1) neighbours.push(index + 1);
-  if (index >= width) neighbours.push(index - width);
-  if (index + width < pixels) neighbours.push(index + width);
-  return neighbours;
+  if (x > 0) visit(index - 1);
+  if (x < width - 1) visit(index + 1);
+  if (index >= width) visit(index - width);
+  if (index + width < pixels) visit(index + width);
 }
 
-// Iterative: recursion would overflow the call stack on a 2000px object.
+// Iterative: recursion would overflow the call stack. Seeds must already satisfy `include`.
 function floodFill({
   seeds,
   include,
@@ -93,16 +90,21 @@ function floodFill({
   width: number;
 }): number {
   const stack: number[] = [];
-  const visit = (index: number) => {
-    if (marks[index] !== 0 || !include(index)) return;
+  const take = (index: number) => {
     marks[index] = label;
     stack.push(index);
   };
-  seeds.forEach(visit);
+  const visit = (index: number) => {
+    if (marks[index] === 0 && include(index)) take(index);
+  };
+  seeds.forEach(take);
   let count = 0;
   while (stack.length > 0) {
     count += 1;
-    edgeNeighbours(stack.pop()!, width, marks.length).forEach(visit);
+    visitEdgeNeighbours(
+      { index: stack.pop()!, width, pixels: marks.length },
+      visit,
+    );
   }
   return count;
 }
@@ -118,7 +120,8 @@ function labelRegions({
   width: number;
 }): Int32Array {
   const sizes = new Int32Array(marks.length + 1);
-  marks.forEach((_, index) => {
+  marks.forEach((mark, index) => {
+    if (mark !== 0 || !include(index)) return;
     const label = index + 1;
     sizes[label] = floodFill({ seeds: [index], include, marks, label, width });
   });
@@ -200,7 +203,7 @@ function fillHoles({
   const regions = new Int32Array(objects.length);
   const isBackground = (index: number) => objects[index] === 0;
   floodFill({
-    seeds: borderIndices(width, height),
+    seeds: borderIndices(width, height).filter(isBackground),
     include: isBackground,
     marks: regions,
     label: -1,
@@ -279,7 +282,8 @@ export function ellipseCoverage(
     const dy = Math.floor(index / width) + 0.5 - ellipse.centerY;
     const along = (dx * cos + dy * sin) / ellipse.radiusX;
     const across = (dy * cos - dx * sin) / ellipse.radiusY;
-    return 255 * ((1 - Math.hypot(along, across)) * edgeScale + 0.5);
+    const distance = Math.sqrt(along * along + across * across);
+    return 255 * ((1 - distance) * edgeScale + 0.5);
   });
 }
 

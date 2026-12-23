@@ -1,3 +1,4 @@
+import { fillEach } from './fillEach';
 import type { Dimensions } from './photoDimensions';
 
 /** The longest side a photo is judged at: the full-size derivative's, so blur that vanishes there is never flagged. */
@@ -12,7 +13,7 @@ type Region = { left: number; top: number } & Dimensions;
 
 /** Rec. 601 luma per pixel of RGBA bytes: what the eye reads as edges, colour aside. */
 function luminance(rgba: Uint8ClampedArray, { width, height }: Dimensions) {
-  return Float32Array.from({ length: width * height }, (_, pixel) => {
+  return fillEach(new Float32Array(width * height), (pixel) => {
     const offset = pixel * 4;
     return (
       0.299 * rgba[offset] + 0.587 * rgba[offset + 1] + 0.114 * rgba[offset + 2]

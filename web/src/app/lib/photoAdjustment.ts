@@ -86,11 +86,11 @@ export function adjustPixels(
     const channel = index % 4;
     if (channel === 3) return pixels[index];
     const pixel = index - channel;
-    const [red, green, blue] = matrix[channel];
+    const weights = matrix[channel];
     return (
-      red * curve[pixels[pixel]] +
-      green * curve[pixels[pixel + 1]] +
-      blue * curve[pixels[pixel + 2]]
+      weights[0] * curve[pixels[pixel]] +
+      weights[1] * curve[pixels[pixel + 1]] +
+      weights[2] * curve[pixels[pixel + 2]]
     );
   });
 }

@@ -105,7 +105,7 @@ describe('removeBackground', () => {
         file: photo,
         modelUrl: 'https://assets.example.test/isnet-general-use-fp16.onnx',
         maxSide: 2048,
-        minFillRatio: 0.95,
+        minFillRatio: 0.985,
         margin: 0.08,
       },
     ]);
@@ -243,7 +243,7 @@ describe('cropToObject', () => {
         file: photo,
         modelUrl: segmentationModelUrl(),
         maxSide: 2048,
-        minFillRatio: 0.95,
+        minFillRatio: 0.985,
         margin: 0.08,
       },
     ]);

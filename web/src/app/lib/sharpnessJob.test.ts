@@ -22,6 +22,7 @@ function stepPixels(width: number, height: number) {
 /** Just enough of an OffscreenCanvas for drawFitted to draw on and scoreOf to read back. */
 class FakeOffscreenCanvas {
   context = {
+    imageSmoothingQuality: 'low',
     drawImage: vi.fn(),
     fillRect: vi.fn(),
     canvas: this,
