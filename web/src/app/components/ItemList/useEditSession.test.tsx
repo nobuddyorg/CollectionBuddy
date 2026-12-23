@@ -28,8 +28,8 @@ const step: PhotoUpload = {
 };
 
 function renderSession(
-  onSave = vi.fn<(image: ImageEntry, photo: PhotoUpload) => Promise<void>>(
-    async () => {},
+  onSave = vi.fn<(image: ImageEntry, photo: PhotoUpload) => Promise<boolean>>(
+    async () => true,
   ),
 ) {
   const hook = renderHook(() => useEditSession(onSave), {
@@ -201,12 +201,12 @@ describe('useEditSession', () => {
   });
 
   it('saves the session’s photo once, holding every change meanwhile, then closes', async () => {
-    let finish!: () => void;
+    let finish!: (stored: boolean) => void;
     const onSave = vi.fn<
-      (image: ImageEntry, photo: PhotoUpload) => Promise<void>
+      (image: ImageEntry, photo: PhotoUpload) => Promise<boolean>
     >(
       () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           finish = resolve;
         }),
     );
@@ -230,7 +230,7 @@ describe('useEditSession', () => {
     expect(upload.encoding).toBe('transparent');
     expect(await upload.file.text()).toBe('step');
     await act(async () => {
-      finish();
+      finish(true);
       await saved;
     });
     expect(result.current.state).toEqual({ kind: 'closed' });
@@ -245,7 +245,18 @@ describe('useEditSession', () => {
     expect(result.current.state.kind).toBe('open');
   });
 
-  it('closes even when the save throws', async () => {
+  it('keeps the edits, free to change or save again, when the photo was not stored', async () => {
+    const { result } = await opened(vi.fn(async () => false));
+    act(() => result.current.apply(step));
+    const edited = result.current.state;
+
+    await act(() => result.current.save());
+
+    expect(result.current.state).toEqual(edited);
+    expect(canSaveSession(result.current.state)).toBe(true);
+  });
+
+  it('keeps the edits when the save throws, and passes the error on', async () => {
     const { result } = await opened(
       vi.fn(async () => {
         throw new Error('Lost');
@@ -253,9 +264,34 @@ describe('useEditSession', () => {
     );
     act(() => result.current.apply(step));
 
-    await act(() => result.current.save().catch(() => {}));
+    let saved!: Promise<void>;
+    await act(async () => {
+      saved = result.current.save();
+      await saved.catch(() => {});
+    });
 
-    expect(result.current.state).toEqual({ kind: 'closed' });
+    await expect(saved).rejects.toThrow('Lost');
+    expect(canSaveSession(result.current.state)).toBe(true);
+  });
+
+  it('leaves a session started meanwhile alone when the save fails', async () => {
+    let finish!: (stored: boolean) => void;
+    const { result } = await opened(
+      vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    );
+    act(() => result.current.apply(step));
+    act(() => void result.current.save());
+    downloadImageObject.mockReturnValue(new Promise(() => {}));
+    act(() => void result.current.start(image));
+
+    await act(async () => finish(false));
+
+    expect(result.current.state).toEqual({ kind: 'reading', image });
   });
 
   it('leaves an unchanged session without asking', async () => {

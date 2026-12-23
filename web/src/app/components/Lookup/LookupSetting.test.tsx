@@ -116,7 +116,7 @@ describe('LookupSetting', () => {
 
     renderSetting();
 
-    expect(screen.getByTestId('lookup-model-status')).toHaveTextContent(
+    expect(screen.getByTestId('lookup-model-status')).toHaveAccessibleName(
       'Downloading model: 50%',
     );
   });

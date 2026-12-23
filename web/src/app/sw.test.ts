@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { BUILD_CACHE_PREFIX } from './lib/shellCache';
+
 const source = readFileSync(
   new URL('../../public/sw.js', import.meta.url),
   'utf8',
@@ -191,6 +193,11 @@ describe('networkFirst', () => {
 });
 
 describe('cache versioning', () => {
+  // The page fills the same cache on a build's first load (useServiceWorker.ts).
+  it('names its cache as the page that fills it does', () => {
+    expect(source).toContain(`const CACHE_PREFIX = '${BUILD_CACHE_PREFIX}';`);
+  });
+
   it("activating a worker deletes the earlier builds' caches", () => {
     expect(source).toContain(
       'const CACHE_NAME = cacheNameFor(self.location.search);',

@@ -67,7 +67,7 @@ bypass the interface almost entirely: they ask Postgres, with a real token, the
 questions the app never would, one file per boundary (`isolation`,
 `viewer-share`, `editor-share`, each with a `-photographs` half for Storage,
 and `editor-share` a `-limits` one, plus `search-rpc`, `create-rpc`,
-`fingerprints`, `orphan-sweep-rpc`, `orphan-entries`, `quotas` and `account-deletion`; shared
+`cover`, `fingerprints`, `orphan-sweep-rpc`, `orphan-entries`, `quotas` and `account-deletion`; shared
 helpers in `rls/helpers.ts` and `collectors.ts`). Change a policy and these
 files say whether it holds.
 
@@ -118,7 +118,7 @@ OAuth. `e2e/signed-in.setup.ts` creates a user through the auth admin API
   file with its `PHOTO_ARRIVES` timeout, and the Photon fake
   (`answerGeocoder()`, `photonFeature()`); `rls/helpers.ts` the API clients,
   grants and lookups the UI specs share with the RLS suite (`apiAs()`,
-  `viewerShare()`, `unshare()`, `storedObjects()`, `itemIdTitled()`, …);
+  `viewerShare()`, `unshare()`, `storedObjects()`, `seededEntryId()`, …);
   `collectors.ts` the service-key client (`adminApi()`), an emptied collector
   of a spec's own (`freshCollector()`) and an entry filed in one step
   (`fileEntry()`); `e2e/pages/login.ts` `LOGIN_URL`.
@@ -138,6 +138,9 @@ the shape and the rules; the screens are:
   `do.load()` to open the app, `do.downloadExport()` for an archive on disk
 - `form` — the entry form, tag chips, place autocomplete
 - `sharing` — the invite box; `row(email)` for a grant's role, expiry, revoke
+- `backgroundRemoval`, `blurReview` — the reviews a picked photo may open
+  before it uploads
+- `lookup` — the "Do I already have this?" dialog
 - `map`, `viewer`, `confirm`, `toast`, `account`, `login`, `appError`, `help`,
   `privacy`, and `collectionsLoadError` / `entriesLoadError` (a list's
   load-error state with its **Try again** button)
@@ -201,11 +204,13 @@ supabase test db
 | `050`, `055`                                   | The SQL functions and every branch of the write-path triggers                                                                                                                                              |
 | `057_orphan_cleanup_test.sql`                  | `delete_item_if_orphan()`: an entry goes exactly when its last link does, one link or a collection's worth at a time                                                                                       |
 | `060`, `065`                                   | The two read RPCs: who may call them, what they return                                                                                                                                                     |
-| `070_quotas_test.sql`                          | The quotas: photographs and thumbnails per owner, the bucket's ceilings at record and upload time, and entries, categories, shares, links and text                                                         |
+| `070_quotas_test.sql`                          | The quotas: photographs and thumbnails per owner, the bucket's ceilings at record and upload time, and entries, categories, shares, links, text and photograph paths                                       |
 | `075_query_plans_test.sql`                     | That every index-backed query can reach its index, and picks it at a realistic size                                                                                                                        |
 | `080_orphan_sweep_test.sql`                    | What the orphan sweep may delete: both path columns, no uuid cast, the 48 h grace, other buckets, the mass-deletion ceiling; `supabase_read_only_user` and no API role runs it, in a read-only transaction |
 | `085_delete_own_account_test.sql`              | Deleting one's own account: the objects-first guard, what goes (rows, grants to its email, the Auth user) and what another account keeps                                                                   |
 | `090_owned_rows_follow_the_auth_user_test.sql` | Deleting the Auth user as the dashboard does: every owner key cascades and is validated, what goes and what another account keeps, what the sweep may then take, and a leftover token's refused write      |
+| `095_item_cover_test.sql`                      | An entry's cover: the owner may choose it, a viewer or a stranger may not, it must be one of the entry's own photographs, and search puts it first                                                         |
+| `100_unindexed_photographs_test.sql`           | What **Index now** is offered: photographs without a fingerprint that the caller may write to, 1,000 a page, with no write check on one already indexed; a grantee's email read once for all its grants    |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,
@@ -291,10 +296,6 @@ and `mutation_test` merges their reports (`npm run mutation:merge`), so the
 required check and the score cover every target. Only `main` publishes to the
 [Stryker dashboard](https://dashboard.stryker-mutator.io/reports/github.com/nobuddyorg/CollectionBuddy/main);
 locally, the report is `web/reports/mutation/index.html`.
-
-A test written with `it.each` never runs against a mutant: Stryker's per-test
-filter does not match its title, so a mutant only it kills survives. Write the
-cases as plain `it()` calls in a `for` loop instead.
 
 ## Run a load test
 
@@ -604,7 +605,7 @@ For a fork, or a new production project:
 has passed on `main`, run by a push or a dispatch (`workflow_run`), and hourly
 as a safety net, and deploys exactly that commit: `gate` checks it is still `main`'s tip and reads the Pages site URL,
 whose path the build uses as `basePath`, `migrate` lists the pending
-migrations, applies them and reloads the PostgREST schema cache, `build` fetches the [background removal model](#the-background-removal-model) and exports the site, `deploy` publishes it,
+migrations, applies them and reloads the PostgREST schema cache, `build` fetches the [background removal](#the-background-removal-model) and [photo lookup](#the-photo-lookup-model) models and exports the site, `deploy` publishes it,
 `smoke_test` runs the signed-out suite against the live URL. Each job depends
 on the last, so a failed migration leaves the previous bundle serving the
 previous schema. Nothing deploys from a developer machine.

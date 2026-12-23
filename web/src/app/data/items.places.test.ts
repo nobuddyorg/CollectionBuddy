@@ -90,15 +90,20 @@ describe('updateItemsPlace', () => {
     const updatePage = vi.fn().mockResolvedValue({ error: null });
 
     const { error } = await updateItemsPlace(
-      { ids: ['a', 'b'], payload: { place_lat: 50.7, place_lng: 7.1 } },
+      {
+        place: 'Bonn',
+        ids: ['a', 'b'],
+        payload: { place_lat: 50.7, place_lng: 7.1 },
+      },
       updatePage,
     );
 
     expect(error).toBeNull();
     expect(updatePage).toHaveBeenCalledTimes(1);
-    expect(updatePage).toHaveBeenCalledWith(['a', 'b'], {
-      place_lat: 50.7,
-      place_lng: 7.1,
+    expect(updatePage).toHaveBeenCalledWith({
+      place: 'Bonn',
+      ids: ['a', 'b'],
+      payload: { place_lat: 50.7, place_lng: 7.1 },
     });
   });
 
@@ -108,13 +113,18 @@ describe('updateItemsPlace', () => {
     const updatePage = vi.fn().mockResolvedValue({ error: null });
     const payload = { place_lat: 50.7, place_lng: 7.1 };
 
-    const { error } = await updateItemsPlace({ ids, payload }, updatePage);
+    const { error } = await updateItemsPlace(
+      { place: 'Bonn', ids, payload },
+      updatePage,
+    );
 
     expect(error).toBeNull();
     expect(updatePage).toHaveBeenCalledTimes(3);
-    expect(updatePage).toHaveBeenNthCalledWith(1, ids.slice(0, 100), payload);
-    expect(updatePage).toHaveBeenNthCalledWith(2, ids.slice(100, 200), payload);
-    expect(updatePage).toHaveBeenNthCalledWith(3, ids.slice(200, 250), payload);
+    expect(updatePage.mock.calls).toEqual([
+      [{ place: 'Bonn', ids: ids.slice(0, 100), payload }],
+      [{ place: 'Bonn', ids: ids.slice(100, 200), payload }],
+      [{ place: 'Bonn', ids: ids.slice(200, 250), payload }],
+    ]);
   });
 
   it('asks nothing more of a list that fills its last chunk exactly', async () => {
@@ -122,7 +132,7 @@ describe('updateItemsPlace', () => {
     const updatePage = vi.fn().mockResolvedValue({ error: null });
 
     await updateItemsPlace(
-      { ids, payload: { place_lat: 0, place_lng: 0 } },
+      { place: 'Bonn', ids, payload: { place_lat: 0, place_lng: 0 } },
       updatePage,
     );
 
@@ -136,7 +146,7 @@ describe('updateItemsPlace', () => {
       .mockResolvedValueOnce({ error: new Error('boom') });
 
     const { error } = await updateItemsPlace(
-      { ids, payload: { place_lat: 0, place_lng: 0 } },
+      { place: 'Bonn', ids, payload: { place_lat: 0, place_lng: 0 } },
       updatePage,
     );
 

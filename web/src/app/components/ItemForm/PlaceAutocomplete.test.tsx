@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +26,7 @@ function renderInDialog(value = 'Col') {
     <I18nProvider>
       <div role="dialog" aria-modal="true" data-testid="dialog">
         <PlaceAutocomplete value={value} onChange={onChange} />
+        <input data-testid="next-field" />
       </div>
     </I18nProvider>,
   );
@@ -185,9 +192,13 @@ describe('PlaceAutocomplete options', () => {
     const input = screen.getByRole('combobox');
     await userEvent.type(input, 'X');
 
-    expect(
-      await screen.findByText('Place search failed. Please try again.'),
-    ).toBeVisible();
+    expect(await screen.findByTestId('place-error')).toHaveTextContent(
+      'Place search failed. Please try again.',
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Place search failed. Please try again.',
+    );
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
   it('says there are no results for a query that matches nothing', async () => {
@@ -196,7 +207,29 @@ describe('PlaceAutocomplete options', () => {
     const input = screen.getByRole('combobox');
     await userEvent.type(input, 'X');
 
-    expect(await screen.findByText('No results')).toBeVisible();
+    await waitFor(() => {
+      expect(screen.getAllByText('No results')).toHaveLength(2);
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('No results');
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  // A region inserted already filled is not reliably read out, so it is there before the first search.
+  it('announces how many suggestions arrived in a region that was there all along', async () => {
+    renderInDialog();
+    const input = screen.getByRole('combobox');
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    await userEvent.type(input, 'X');
+    const listbox = await screen.findByRole('listbox', { name: 'Place' });
+
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('2 results');
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(within(listbox).getAllByRole('option')).toHaveLength(2);
+    expect(listbox.children).toHaveLength(2);
   });
 });
 
@@ -230,7 +263,7 @@ describe('PlaceAutocomplete menu', () => {
       await userEvent.type(input, 'X');
       const listbox = await screen.findByRole('listbox');
 
-      expect(listbox.className).toContain('bottom-full');
+      expect(listbox.parentElement).toHaveClass('bottom-full');
     } finally {
       Object.defineProperty(window, 'innerHeight', {
         value: originalInnerHeight,
@@ -314,6 +347,42 @@ describe('PlaceAutocomplete menu', () => {
     expect(mousedownRemoves).toEqual(mousedownAdds);
     addSpy.mockRestore();
     removeSpy.mockRestore();
+  });
+
+  it('closes the menu on Tab, which goes on to the next field', async () => {
+    renderInDialog();
+    const input = screen.getByRole('combobox');
+    await userEvent.type(input, 'X');
+    await screen.findByRole('listbox');
+
+    await userEvent.tab();
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    expect(screen.getByTestId('next-field')).toHaveFocus();
+  });
+
+  it('closes a "No results" menu on Escape, and leaves the next Escape to the dialog', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(photonAnswer()));
+    const onDocumentKeyDown = vi.fn();
+    document.addEventListener('keydown', onDocumentKeyDown);
+    try {
+      renderInDialog();
+      await userEvent.type(screen.getByRole('combobox'), 'X');
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent('No results');
+      });
+      onDocumentKeyDown.mockClear();
+
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByText('No results')).not.toBeInTheDocument();
+      expect(onDocumentKeyDown).not.toHaveBeenCalled();
+
+      await userEvent.keyboard('{Escape}');
+      expect(onDocumentKeyDown).toHaveBeenCalledOnce();
+    } finally {
+      document.removeEventListener('keydown', onDocumentKeyDown);
+    }
   });
 
   it('closes the menu on Escape without letting the keystroke escape the component', async () => {

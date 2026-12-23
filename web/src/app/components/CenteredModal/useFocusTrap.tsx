@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 
+import { focusMainContent } from '../../lib/focusMainContent';
 import { getFocusable } from './getFocusable';
 
 export function useFocusTrap({
@@ -28,7 +29,7 @@ export function useFocusTrap({
         if (previous!.isConnected) {
           previous!.focus();
         } else {
-          document.getElementById('main-content')?.focus();
+          focusMainContent();
         }
       });
     };

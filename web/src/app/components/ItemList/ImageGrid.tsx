@@ -77,7 +77,7 @@ function Plate({
         type="button"
         data-testid="open-image"
         onClick={onOpen}
-        className="block h-full w-full"
+        className="photo-focus-ring block h-full w-full"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- the static export is unoptimized (no resizing, no srcSet), so next/image is <img> plus runtime */}
         <img

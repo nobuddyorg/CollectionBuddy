@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { importCategory } from './importCategory';
 import {
+  baseFakes,
   buildArchive,
   fakeCreateCategory,
   fakeCreateImage,
@@ -35,12 +36,30 @@ describe('importCategory with no thumbnailer injected', () => {
     expect(result.photoCount).toBe(1);
     expect(compress).toHaveBeenCalledWith(expect.any(File), {
       maxWidthOrHeight: 600,
+      encoding: 'opaque',
     });
     // The archive only carries the full size, so the thumbnail comes from the bytes in it.
     const [file] = compress.mock.calls[0] as unknown as [File];
     expect(file.type).toBe('image/webp');
-    expect(file.name).toBe('photo.webp');
+    expect(file.name).toBe('photo');
     expect(new Uint8Array(await file.arrayBuffer())).toEqual(PHOTO);
+  });
+
+  // As an opaque photo, Safari would encode the cut-out as a JPEG on solid white.
+  it('makes the thumbnail of a cut-out transparent', async () => {
+    const cutout = new Uint8Array(32);
+    cutout.set(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8X\0\0\0\0\x10'));
+
+    await importCategory({
+      file: await buildArchive({ photosByItemId: { 'orig-item-1': [cutout] } }),
+      ...baseFakes(),
+      compressThumb: undefined,
+    });
+
+    expect(compress).toHaveBeenLastCalledWith(expect.any(File), {
+      maxWidthOrHeight: 600,
+      encoding: 'transparent',
+    });
   });
 
   it('gives each new item a fresh random UUID and stamps it with the current time', async () => {

@@ -233,6 +233,15 @@ describe('ImageGrid', () => {
     });
   });
 
+  // The card clips the page's own outline, drawn outside the photo.
+  it('draws the focus ring of every open button inside its photo', () => {
+    renderGrid([photo('a'), photo('b'), photo('c')]);
+    const buttons = screen.getAllByTestId('open-image');
+    expect(buttons).toHaveLength(3);
+    for (const button of buttons)
+      expect(button).toHaveClass('photo-focus-ring');
+  });
+
   it('opens the modal at the photograph position within images', async () => {
     const onOpenModal = vi.fn();
     renderGrid([photo('a')], { onOpenModal });

@@ -33,6 +33,7 @@ test.describe('the search box', () => {
 
     await on(page).catalogue.do.clearSearch();
     await expect(on(page).catalogue.locators.inputs.search).toHaveValue('');
+    await expect(on(page).catalogue.locators.inputs.search).toBeFocused();
     await expectTitles(page, allCoins);
   });
 

@@ -51,6 +51,41 @@ test.describe('a category shared with another collector', () => {
     }
   });
 
+  test('the grantee reads its own grant and no one else’s, until it is revoked', async () => {
+    const { token, userId, otherToken } = context();
+    const categoryId = await ownedCategoryId({ token, userId, name: 'Münzen' });
+    const grantsSeen = async (callerToken: string) => {
+      const { data, error } = await apiAs(callerToken)
+        .from('category_shares')
+        .select('id')
+        .eq('category_id', categoryId);
+      if (error) throw error;
+      return data.map((grant) => grant.id);
+    };
+    const bystanderShareId = await share({
+      token,
+      categoryId,
+      invitedEmail: 'nobody-invited@collectionbuddy.test',
+    });
+
+    try {
+      expect(await grantsSeen(otherToken)).toEqual([]);
+
+      const shareId = await viewerShare(token, categoryId);
+      try {
+        expect(await grantsSeen(otherToken)).toEqual([shareId]);
+        expect(await grantsSeen(token)).toEqual(
+          expect.arrayContaining([shareId, bystanderShareId]),
+        );
+      } finally {
+        await unshare(token, shareId);
+      }
+      expect(await grantsSeen(otherToken)).toEqual([]);
+    } finally {
+      await unshare(token, bystanderShareId);
+    }
+  });
+
   test('an expired grant is refused, exactly like no grant at all', async () => {
     const { token, userId, otherToken } = context();
     const categoryId = await ownedCategoryId({ token, userId, name: 'Münzen' });

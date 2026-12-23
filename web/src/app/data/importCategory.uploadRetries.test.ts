@@ -8,7 +8,7 @@ import {
   baseFakes,
 } from './importCategory.test-support';
 
-describe('importCategory, retrying a photograph upload', () => {
+describe('importCategory, retrying a photograph', () => {
   it('retries a failed photo upload before giving up and skipping it', async () => {
     let calls = 0;
     const uploadImage = vi.fn(async () => {
@@ -88,46 +88,91 @@ describe('importCategory, retrying a photograph upload', () => {
     }
   });
 
-  // A retry of the same path meets the object a failed attempt wrote: storage has no update policy.
-  it('skips a photograph whose retry meets the object the failed attempt already wrote, retrying no further', async () => {
-    const written = new Set<string>();
-    const uploadImage = vi.fn(async (path: string) => {
-      if (written.has(path)) {
-        return {
-          error: { status: 400, statusCode: '409', message: 'Duplicate' },
-        };
+  // The path is this photograph's alone, so a retry that finds an object there finds its own.
+  it.each([
+    ['an HTTP 400 with its own code', { status: 400, statusCode: '409' }],
+    ['an HTTP 409', { status: 409 }],
+  ])(
+    'keeps a photograph whose upload landed though its answer was lost, the duplicate sent as %s',
+    async (_name, duplicate) => {
+      const written = new Set<string>();
+      const uploadImage = vi.fn(async (path: string) => {
+        if (written.has(path)) return { error: duplicate };
+        written.add(path);
+        return { error: new Error('connection lost after the object landed') };
+      }) as unknown as UploadImage;
+      const createImage = fakeCreateImage();
+      const archive = await buildArchive();
+      vi.useFakeTimers();
+      try {
+        const promise = importCategory({
+          file: archive,
+          ...baseFakes(),
+          uploadImage,
+          createImage,
+        });
+        await vi.advanceTimersByTimeAsync(10_000);
+        const result = await promise;
+
+        expect(result.photoCount).toBe(1);
+        expect(result.skippedPhotoCount).toBe(0);
+        // Each first answer is lost: two uploads of the full size, two of the thumbnail.
+        expect(uploadImage).toHaveBeenCalledTimes(4);
+        const [pathFull, pathThumb] = [...written];
+        expect(createImage).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            path_full: pathFull,
+            path_thumb: pathThumb,
+          }),
+        );
+      } finally {
+        vi.useRealTimers();
       }
-      written.add(path);
-      return { error: new Error('connection lost after the object landed') };
-    }) as unknown as UploadImage;
+    },
+  );
+
+  it('skips a photograph whose very first upload meets an object, which is none of its own', async () => {
+    const uploadImage = vi.fn(async () => ({
+      error: { status: 400, statusCode: '409', message: 'Duplicate' },
+    })) as unknown as UploadImage;
     const createImage = fakeCreateImage();
-    const archive = await buildArchive();
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
+
+    const result = await importCategory({
+      file: await buildArchive(),
+      ...baseFakes(),
+      uploadImage,
+      createImage,
+    });
+
+    expect(result.skippedPhotoCount).toBe(1);
+    expect(uploadImage).toHaveBeenCalledTimes(1);
+    expect(createImage).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('records a photograph again when no answer to its row arrived', async () => {
+    const createImage = vi
+      .fn()
+      .mockResolvedValueOnce({ error: { code: '' }, status: 0 })
+      .mockResolvedValueOnce({ error: null, status: 201 });
+    const archive = await buildArchive();
     vi.useFakeTimers();
     try {
       const promise = importCategory({
         file: archive,
         ...baseFakes(),
-        uploadImage,
         createImage,
       });
       await vi.advanceTimersByTimeAsync(10_000);
-      const result = await promise;
 
-      expect(result.itemCount).toBe(1);
-      expect(result.photoCount).toBe(0);
-      expect(result.skippedPhotoCount).toBe(1);
-      // The lost response is retried; the duplicate it meets is not, and the full size failing ends the photo.
-      expect(uploadImage).toHaveBeenCalledTimes(2);
-      expect([...written]).toEqual([
-        expect.stringMatching(/^uid\/new-item-1\/[0-9a-f-]+\.webp$/),
-      ]);
-      expect(createImage).not.toHaveBeenCalled();
+      expect((await promise).photoCount).toBe(1);
+      expect(createImage).toHaveBeenCalledTimes(2);
+      expect(createImage.mock.calls[1]).toEqual(createImage.mock.calls[0]);
     } finally {
       vi.useRealTimers();
-      consoleError.mockRestore();
     }
   });
 

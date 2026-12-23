@@ -15,6 +15,28 @@ test.describe('accessibility -- signed in', () => {
     await expectNoSeriousA11yViolations(page, testInfo);
   });
 
+  // Axe does not see focus rings; the file input is clipped away, so its own would not show.
+  test('the file picker shows keyboard focus on the control around it', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await app.categories.do.open('Münzen');
+    const { uploadInput } = app.catalogue.card('Silberdenar').locators;
+    const ring = () =>
+      uploadInput.evaluate(
+        (input) => getComputedStyle(input.closest('label')!).outlineStyle,
+      );
+    await expect(uploadInput).toBeEnabled();
+    expect(await ring()).toBe('none');
+
+    // A key first: a script's focus() shows a ring only to someone using the keyboard.
+    await page.keyboard.press('Tab');
+    await uploadInput.focus();
+
+    await expect.poll(ring).toBe('solid');
+  });
+
   test('the map view has no serious or critical violations', async ({
     on,
     page,

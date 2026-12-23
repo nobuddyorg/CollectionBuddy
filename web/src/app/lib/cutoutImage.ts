@@ -119,7 +119,7 @@ export function cropWithAlpha({
 }): Uint8ClampedArray<ArrayBuffer> {
   const { width, height } = size;
   const length = box.width * box.height * 4;
-  return Uint8ClampedArray.from({ length }, (_, index) => {
+  return fillEach(new Uint8ClampedArray(length), (index) => {
     const pixel = Math.floor(index / 4);
     const channel = index % 4;
     const row = box.y + Math.floor(pixel / box.width);

@@ -1,28 +1,15 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UnindexedPhotograph } from '../../data/fingerprints';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { BackfillState } from './useBackfill';
 
-const backfill = vi.hoisted(
-  (): {
-    state: BackfillState;
-    indexAll: Mock;
-    cancel: Mock;
-    recount: Mock;
-  } => ({
-    state: { kind: 'counting' },
-    indexAll: vi.fn(),
-    cancel: vi.fn(),
-    recount: vi.fn(),
-  }),
-);
-vi.mock('./useBackfill', () => ({ useBackfill: () => backfill }));
-
 import { IndexPanel } from './IndexPanel';
+
+const backfill = { indexAll: vi.fn(), cancel: vi.fn(), recount: vi.fn() };
 
 const photograph = (id: string): UnindexedPhotograph => ({
   image_id: id,
@@ -31,12 +18,13 @@ const photograph = (id: string): UnindexedPhotograph => ({
 });
 
 function renderPanel(state: BackfillState) {
-  backfill.state = state;
-  render(
+  const panel = (shown: BackfillState) => (
     <I18nProvider>
-      <IndexPanel />
-    </I18nProvider>,
+      <IndexPanel backfill={{ ...backfill, state: shown }} />
+    </I18nProvider>
   );
+  const { rerender } = render(panel(state));
+  return { moveTo: (next: BackfillState) => rerender(panel(next)) };
 }
 
 beforeEach(() => {
@@ -72,7 +60,7 @@ describe('IndexPanel', () => {
       'Every photo you can index is indexed.',
     );
     expect(screen.queryByTestId('lookup-index-start')).toBeNull();
-    expect(screen.queryByTestId('lookup-index-outcome')).toBeNull();
+    expect(screen.getByTestId('lookup-index-outcome')).toBeEmptyDOMElement();
   });
 
   it('counts the unindexed photos and indexes exactly those on request', async () => {
@@ -105,9 +93,10 @@ describe('IndexPanel', () => {
       download: 'none',
     });
 
-    expect(screen.getByTestId('lookup-index-progress')).toHaveTextContent(
-      'Indexed 4 of 10',
-    );
+    const count = screen.getByTestId('lookup-index-progress');
+    expect(count).toHaveTextContent('Indexed 4 of 10');
+    // The labelled bar carries it: in a live region every photo would queue an announcement.
+    expect(count.closest('[role="status"]')).toBeNull();
     const bar = screen.getByRole('progressbar', { name: 'Indexing photos' });
     expect(bar).toHaveAttribute('max', '10');
     expect(bar).toHaveAttribute('value', '4');
@@ -184,6 +173,47 @@ describe('IndexPanel', () => {
       'Indexing stopped. The rest can be indexed later.',
     );
     expect(screen.getByRole('button', { name: 'Index now' })).toBeEnabled();
+  });
+
+  it('announces how a run ended through one live region, there and empty until then', () => {
+    const { moveTo } = renderPanel({
+      kind: 'indexing',
+      progress: { indexed: 0, failed: 0, total: 1 },
+      download: 'none',
+    });
+    const region = screen.getByRole('status');
+    expect(region).toBeEmptyDOMElement();
+
+    moveTo({ kind: 'counting' });
+    moveTo({
+      kind: 'counted',
+      unindexed: [],
+      outcome: { kind: 'finished', indexed: 1, failed: 0 },
+    });
+
+    expect(region).toBeInTheDocument();
+    expect(region).toHaveTextContent('1 photo indexed.');
+  });
+
+  it('keeps focus on the panel when starting or stopping a run takes its button away', () => {
+    const counted: BackfillState = {
+      kind: 'counted',
+      unindexed: [photograph('a')],
+      outcome: { kind: 'none' },
+    };
+    const { moveTo } = renderPanel(counted);
+    act(() => screen.getByTestId('lookup-index-start').focus());
+
+    moveTo({
+      kind: 'indexing',
+      progress: { indexed: 0, failed: 0, total: 1 },
+      download: 'none',
+    });
+    expect(screen.getByTestId('lookup-index')).toHaveFocus();
+
+    act(() => screen.getByTestId('lookup-index-cancel').focus());
+    moveTo({ kind: 'counting' });
+    expect(screen.getByTestId('lookup-index')).toHaveFocus();
   });
 
   it('reports a failed run as an alert that says why', () => {

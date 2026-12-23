@@ -30,10 +30,14 @@ describe('Header', () => {
     expect(screen.getByText('collector@example.com')).toBeVisible();
   });
 
-  // The email span is max-sm:hidden, so without aria-label the name collapses to "▾" on phones.
-  it('names the account menu button for assistive tech', () => {
+  // The address is hidden on a phone, so the name spells out both; WCAG 2.5.3 wants the visible one in it.
+  it('names the account menu button by what it does and the address it shows', () => {
     renderHeader();
-    expect(screen.getByRole('button', { name: 'Account menu' })).toBeVisible();
+    expect(
+      screen.getByRole('button', {
+        name: 'Account menu: collector@example.com',
+      }),
+    ).toHaveAttribute('title', 'Account menu');
   });
 
   describe('with a configured base path', () => {
@@ -51,10 +55,8 @@ describe('Header', () => {
     });
   });
 
-  it('falls back to the app name for the title when there is no email to show', () => {
+  it('names the account menu alone when there is no email to show', () => {
     renderHeader({ user: { email: '' } });
-    expect(
-      screen.getByRole('button', { name: 'Account menu' }),
-    ).toHaveAttribute('title', 'CollectionBuddy');
+    expect(screen.getByRole('button', { name: 'Account menu' })).toBeVisible();
   });
 });

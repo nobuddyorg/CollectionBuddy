@@ -1,6 +1,7 @@
 'use client';
 
 import { useI18n } from '../../i18n/useI18n';
+import { focusMainContent } from '../../lib/focusMainContent';
 import EmptyState from '../EmptyState';
 
 /** "No entries", "No results", "No entries at" a place or "No entries tagged" a tag, each with the way back that fits it. */
@@ -50,7 +51,10 @@ export function EntriesEmptyState({
         <button
           type="button"
           data-testid="empty-clear-search"
-          onClick={onClearSearch}
+          onClick={() => {
+            onClearSearch();
+            focusMainContent();
+          }}
           className="min-h-11 px-3 font-label text-xs text-foreground underline underline-offset-4"
         >
           {t('item_list.search_clear')}

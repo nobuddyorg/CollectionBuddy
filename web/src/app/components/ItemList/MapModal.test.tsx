@@ -64,8 +64,10 @@ function locationState(
   });
 }
 
-function renderModal(props: Partial<Parameters<typeof MapModal>[0]> = {}) {
-  return render(
+type ModalProps = Partial<Parameters<typeof MapModal>[0]>;
+
+function Modal(props: ModalProps) {
+  return (
     <I18nProvider>
       <ToastProvider>
         <MapModal
@@ -78,9 +80,11 @@ function renderModal(props: Partial<Parameters<typeof MapModal>[0]> = {}) {
           {...props}
         />
       </ToastProvider>
-    </I18nProvider>,
+    </I18nProvider>
   );
 }
+
+const renderModal = (props: ModalProps = {}) => render(<Modal {...props} />);
 
 describe('MapModal', () => {
   beforeEach(() => {
@@ -104,7 +108,9 @@ describe('MapModal', () => {
     placesState({ error: true });
     renderModal();
 
-    expect(screen.getByText(/Couldn't load map locations/i)).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Couldn't load map locations/i,
+    );
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
   });
 
@@ -159,8 +165,8 @@ describe('MapModal', () => {
     expect(onShowPlace).toHaveBeenCalledExactlyOnceWith('Köln');
   });
 
-  // Leaflet draws its zoom buttons and attribution itself, in English unless handed the words.
-  it("hands the map its zoom and attribution labels in the app's language", async () => {
+  // Leaflet draws its zoom buttons, a popup's close button and attribution itself, in English unless handed the words.
+  it("hands the map its zoom, popup and attribution labels in the app's language", async () => {
     placesState({ places: [place('Bonn', ['a'])] });
     renderModal();
 
@@ -168,6 +174,7 @@ describe('MapModal', () => {
       expect(drawn.at(-1)?.labels).toEqual({
         zoomIn: 'Zoom in',
         zoomOut: 'Zoom out',
+        closePopup: 'Close',
         attribution: 'OpenStreetMap contributors',
       }),
     );
@@ -220,6 +227,27 @@ describe('MapModal', () => {
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['nothing to show', 0, 'No locations to show yet.'],
+    ['only places it cannot pin', 1, '1 place has no location'],
+  ])(
+    'says %s in a status region that was there before the answer, so it is read out',
+    async (_answer, unplaced, text) => {
+      placesState({ loading: true });
+      const { rerender } = render(<Modal />);
+      await screen.findByTestId('map');
+      const region = screen
+        .getAllByRole('status')
+        .find((status) => status.textContent === '')!;
+
+      placesState({ unplaced });
+      rerender(<Modal />);
+
+      expect(region).toBeVisible();
+      expect(region).toHaveTextContent(text);
+    },
+  );
+
   it('counts nothing as unpinned while the places are still loading', async () => {
     placesState({ places: [place('Bonn', ['a'])], unplaced: 2, loading: true });
     renderModal();
@@ -233,7 +261,7 @@ describe('MapModal', () => {
     renderModal();
 
     expect(await screen.findByTestId('map')).toBeVisible();
-    expect(screen.getByRole('status')).toHaveAccessibleName('Loading…');
+    expect(screen.getByRole('status', { name: 'Loading…' })).toBeVisible();
   });
 
   it('frames every pin once the places have settled', async () => {

@@ -19,11 +19,13 @@ import type { PhotoUpload } from '../../data/photoType';
 import { StoredEditControls, StoredEditPreview } from './StoredEditControls';
 import { RotationControls } from './RotationControls';
 import { EditSessionControls } from './EditSessionControls';
-import type { SessionState } from './useEditSession';
+import { PhotoPager } from './PhotoPager';
 import { bottomReserve, shownPhotoOf, usePhotoEdits } from './usePhotoEdits';
 import { ViewerPhoto, type Shown } from './ViewerPhoto';
 import { ViewerTools } from './ViewerTools';
 import { useEditMenu } from './useEditMenu';
+import { usePreloadedPhoto } from './usePreloadedPhoto';
+import { useViewerFocus } from './useViewerFocus';
 import { AdjustControls } from './AdjustControls';
 import { ManualCropControls } from './ManualCropControls';
 import { ManualCropView } from './ManualCropView';
@@ -36,7 +38,7 @@ export function ModalImage({
   onClose,
   onDelete,
   offerRemoveBackground = false,
-  onEdit = async () => {},
+  onEdit = () => Promise.resolve(true),
   onMakeCover = () => {},
   busy = false,
   readOnly = false,
@@ -51,8 +53,8 @@ export function ModalImage({
   onDelete: (image: ImageEntry) => void;
   /** Only where this browser opted in to background removal, and only to an editor. */
   offerRemoveBackground?: boolean;
-  /** Saves an edit session's photo, however many edits made it, in the photo's place. */
-  onEdit?: (image: ImageEntry, photo: PhotoUpload) => Promise<void>;
+  /** Saves an edit session's photo, however many edits made it, in the photo's place; whether it was stored. */
+  onEdit?: (image: ImageEntry, photo: PhotoUpload) => Promise<boolean>;
   /** Makes the shown photo its entry's cover; not offered on the cover itself, the first. */
   onMakeCover?: (image: ImageEntry) => void;
   busy?: boolean;
@@ -93,12 +95,17 @@ export function ModalImage({
   const { draft, edit, crop, adjustDraft } = edits.open;
   // An open session holds the viewer: no paging, delete or cover until it is saved or left.
   const editing = sessionState.kind !== 'closed';
+  const saving = sessionState.kind === 'open' && sessionState.saving;
   const sessionShown = editing && !edits.toolOpen;
   const menu = useEditMenu(sessionState);
   const editsExpanded = sessionShown && menu.open;
   const photo = current ? shownPhotoOf(current, sessionState) : null;
   // Framed over the photo as shown, so only once it has loaded, at its size.
   const photoShown = photo !== null && shown.path === photo.key;
+  const offersNext = photoShown && !editing && count > 1;
+  usePreloadedPhoto(
+    offersNext ? images[(clampedIndex! + 1) % count].urlFull : undefined,
+  );
   const cropByHand = (image: ImageEntry) =>
     edits.tools.cropByHand(image, { width: shown.width, height: shown.height });
   const close = async () => {
@@ -140,6 +147,11 @@ export function ModalImage({
 
   useLockBodyScroll(open);
   useFocusTrap({ open, containerRef: panelRef });
+  useViewerFocus({
+    stage: [edits.toolOpen, crop.kind, editing, saving].join(),
+    viewerRef: panelRef,
+    editToggleRef,
+  });
   useInertBackground(open);
 
   // One layer for Escape and the arrows alike, so a confirm raised on top takes all three.
@@ -168,8 +180,9 @@ export function ModalImage({
         role="dialog"
         data-testid="image-viewer"
         aria-modal="true"
+        tabIndex={-1}
         aria-label={t('item_list.image_viewer_label')}
-        className="fixed inset-0 z-modal bg-background/95 backdrop-blur"
+        className="fixed inset-0 z-modal bg-background/95 backdrop-blur outline-none"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
       >
@@ -207,7 +220,7 @@ export function ModalImage({
                 menu.show();
                 if (!editing) void session.start(current);
               },
-              disabled: busy || edits.toolOpen || isSaving(sessionState),
+              disabled: busy || edits.toolOpen || saving,
               ready: !busy && sessionState.kind === 'open',
             }}
             toggleRef={editToggleRef}
@@ -243,41 +256,7 @@ export function ModalImage({
         )}
 
         {count > 1 && !editing && (
-          // One bar on every pointer type: hover-only edge buttons sat over the photograph on touch screens.
-          <div
-            aria-live="polite"
-            className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 flex items-center gap-3"
-          >
-            <button
-              data-testid="previous-image"
-              onClick={() => goTo(clampedIndex - 1)}
-              className="min-w-11 min-h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted transition-colors"
-              title={t('item_list.previous_image')}
-              aria-label={t('item_list.previous_image')}
-            >
-              <Icon icon={IconType.ChevronLeft} className="w-4 h-4" />
-            </button>
-
-            <span
-              data-testid="image-position"
-              className="font-label text-xs text-muted-foreground"
-            >
-              {t('item_list.image_position', {
-                current: clampedIndex + 1,
-                total: count,
-              })}
-            </span>
-
-            <button
-              data-testid="next-image"
-              onClick={() => goTo(clampedIndex + 1)}
-              className="min-w-11 min-h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted transition-colors"
-              title={t('item_list.next_image')}
-              aria-label={t('item_list.next_image')}
-            >
-              <Icon icon={IconType.ChevronRight} className="w-4 h-4" />
-            </button>
-          </div>
+          <PhotoPager position={clampedIndex} count={count} goTo={goTo} />
         )}
 
         {/* pb reserves the bottom bar, or the open tool's panel, plus safe area, so a tall photo's edge sits above it. */}
@@ -337,8 +316,4 @@ export function ModalImage({
       </div>
     </Portal>
   );
-}
-
-function isSaving(state: SessionState): boolean {
-  return state.kind === 'open' && state.saving;
 }

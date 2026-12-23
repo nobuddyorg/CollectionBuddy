@@ -120,6 +120,8 @@ export function MapModal({
     frame();
   }, [requestLocation, toast, t, tap]);
 
+  const nothingToPin = !placesError && !loadingPlaces && places.length === 0;
+
   return (
     <CenteredModal
       open={open}
@@ -128,15 +130,17 @@ export function MapModal({
       size="full"
     >
       {placesError && (
-        <p className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70">
+        <p
+          role="alert"
+          className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70"
+        >
           {t('item_list.map_error')}
         </p>
       )}
 
-      {!placesError &&
-        !loadingPlaces &&
-        places.length === 0 &&
-        unplaced > 0 && (
+      {/* Mounted while still empty: a status region inserted already filled is not reliably read out. */}
+      <div role="status" className={nothingToPin ? 'h-full' : ''}>
+        {nothingToPin && unplaced > 0 && (
           <p
             data-testid="map-unplaced"
             className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70"
@@ -144,11 +148,7 @@ export function MapModal({
             {tCount('item_list.map_unplaced', { count: unplaced })}
           </p>
         )}
-
-      {!placesError &&
-        !loadingPlaces &&
-        places.length === 0 &&
-        unplaced === 0 && (
+        {nothingToPin && unplaced === 0 && (
           // A generic empty message would read as "no places" when a search is what emptied the map.
           <p
             data-testid="map-empty"
@@ -161,6 +161,7 @@ export function MapModal({
             )}
           </p>
         )}
+      </div>
 
       {!placesError && (loadingPlaces || places.length > 0) && (
         // Mounted before the places resolve, so Leaflet's chunk and first tiles load meanwhile.
@@ -181,6 +182,7 @@ export function MapModal({
             labels={{
               zoomIn: t('item_list.map_zoom_in'),
               zoomOut: t('item_list.map_zoom_out'),
+              closePopup: t('common.close'),
               attribution: t('item_list.map_attribution'),
             }}
           />

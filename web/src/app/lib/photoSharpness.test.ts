@@ -137,6 +137,7 @@ describe('assessSharpness, where no worker can draw (no OffscreenCanvas)', () =>
       function (this: HTMLCanvasElement, _id: string, options?: unknown) {
         contextOptions.push(options);
         return {
+          imageSmoothingQuality: 'low',
           drawImage,
           fillRect: vi.fn(),
           canvas: this,
@@ -155,10 +156,8 @@ describe('assessSharpness, where no worker can draw (no OffscreenCanvas)', () =>
     expect(FakeWorker.started).toEqual([]);
     expect(drawImage).toHaveBeenCalledWith(
       expect.any(HTMLImageElement),
-      0,
-      0,
-      1000,
-      750,
+      ...[0, 0, 4000, 3000],
+      ...[0, 0, 1000, 750],
     );
     expect(contextOptions[0]).toEqual({ willReadFrequently: true });
   });

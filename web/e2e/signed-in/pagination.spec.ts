@@ -25,6 +25,10 @@ test.describe('a collection larger than one page', () => {
     await catalogue.locators.buttons.nextPage.click();
     // The remainder: an off-by-one would repeat or skip an entry here.
     await expectTitles(page, ['Schaustück 02', 'Schaustück 01']);
+    // Focus stays on the button, so only this tells a screen reader the grid changed.
+    await expect(catalogue.locators.texts.searchStatus).toHaveText(
+      'Page 2 of 2',
+    );
     await expect(
       catalogue.locators.buttons.pageNumbers.filter({ hasText: /^2$/ }),
     ).toHaveAttribute('aria-current', 'page');
@@ -37,6 +41,23 @@ test.describe('a collection larger than one page', () => {
       .filter({ hasText: /^2$/ })
       .click();
     await expectTitles(page, ['Schaustück 02', 'Schaustück 01']);
+  });
+
+  test('keeps keyboard focus on Next and Previous at either end', async ({
+    on,
+    page,
+  }) => {
+    const { nextPage, previousPage } = on(page).catalogue.locators.buttons;
+
+    await nextPage.press('Enter');
+    await expectTitles(page, ['Schaustück 02', 'Schaustück 01']);
+    await expect(nextPage).toBeDisabled();
+    await expect(nextPage).toBeFocused();
+
+    await previousPage.press('Enter');
+    await expect(on(page).catalogue.locators.cards).toHaveCount(9);
+    await expect(previousPage).toBeDisabled();
+    await expect(previousPage).toBeFocused();
   });
 
   test('shows as many entries a page as chosen, remembers it, and keeps the entry that was first in view', async ({

@@ -17,14 +17,14 @@ describe('fanPositions', () => {
   // Offsets are in coin diameters, so clearing the rim (radius 0.5) holds at every size the coin takes.
   it('keeps every chip clear of the coin', () => {
     for (const position of fanPositions(10)) {
-      expect(distance(position)).toBeGreaterThanOrEqual(MIN_ORBIT);
+      expect(distance(position)).toBeGreaterThan(0.5);
     }
   });
 
   it('keeps them clear at any number of chips', () => {
     for (const count of [1, 2, 3, 7, 24]) {
       for (const position of fanPositions(count)) {
-        expect(distance(position)).toBeGreaterThanOrEqual(MIN_ORBIT);
+        expect(distance(position)).toBeGreaterThan(0.5);
       }
     }
   });

@@ -52,7 +52,7 @@ function renderModal(
     onIndexChange: vi.fn(),
     onClose: vi.fn(),
     onDelete: vi.fn(),
-    onEdit: vi.fn(async () => {}),
+    onEdit: vi.fn(async () => true),
     offerRemoveBackground: false,
     ...overrides,
   };
@@ -161,7 +161,7 @@ describe('ModalImage: crop by hand', () => {
     await userEvent.click(screen.getByTestId('edit-crop-by-hand'));
 
     expect(screen.queryByTestId('edit-controls')).not.toBeInTheDocument();
-    expect(screen.getByTestId('manual-crop-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('manual-crop-controls')).toHaveFocus();
   });
 
   it('offers no crop by hand where Crop to the item found the photo framed already', async () => {

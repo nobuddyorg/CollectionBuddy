@@ -29,8 +29,13 @@ export interface MapProps {
   markers: MarkerInput[];
   currentLocation?: Coordinates & { popupText: string };
   command?: MapCommand | null;
-  /** Already translated, read once at mount; attribution is set as HTML, so never user text. */
-  labels: { zoomIn: string; zoomOut: string; attribution: string };
+  /** Already translated; attribution is set as HTML, so never user text. */
+  labels: {
+    zoomIn: string;
+    zoomOut: string;
+    closePopup: string;
+    attribution: string;
+  };
 }
 
 /** Exactly what the geocode cache holds: coordinates stay true whatever entries are catalogued there. */

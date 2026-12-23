@@ -120,6 +120,15 @@ describe('ItemForm submission', () => {
   });
 });
 
+// WCAG 2.5.3: someone who says the label they see has to reach the field.
+describe('ItemForm labels', () => {
+  it('names the place and tag fields by the labels shown above them', () => {
+    renderForm();
+    expect(screen.getByTestId('item-place')).toHaveAccessibleName('Place');
+    expect(screen.getByTestId('item-tags')).toHaveAccessibleName('Tags');
+  });
+});
+
 // The database's ceilings (0016_bound_row_volume.sql), stopped at the keyboard instead of as a failed save.
 describe('ItemForm text limits', () => {
   it('stops each text field at the length the database accepts', () => {

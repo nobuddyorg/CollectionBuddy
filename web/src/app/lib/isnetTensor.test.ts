@@ -43,6 +43,18 @@ describe('toAlphaMask', () => {
     expect(Array.from(alpha)).toEqual([0, 0, 0, 0]);
   });
 
+  it('is fully transparent for a prediction too faint to be an object, not its noise stretched', () => {
+    const alpha = toAlphaMask([0, 0.1, 0, 0.1], { width: 2, height: 2 });
+
+    expect(Array.from(alpha)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('still stretches a prediction that peaks at the lowest confidence', () => {
+    const alpha = toAlphaMask([0, 0.25, 0, 0.25], { width: 2, height: 2 });
+
+    expect(Array.from(alpha)).toEqual([0, 255, 0, 255]);
+  });
+
   it('interpolates between pixel centres when scaling up', () => {
     const alpha = toAlphaMask([0, 1, 0, 1], { width: 4, height: 1 });
 

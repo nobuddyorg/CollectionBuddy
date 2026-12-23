@@ -105,6 +105,32 @@ describe('usePhotonSearch superseded requests', () => {
     expect(result.current.error).toBe(false);
   });
 
+  // The cancelled request found nothing out: "No results" would show, and be read out, for a search never made.
+  it('goes on searching when the next keystroke cancels a request, until that keystroke is searched', async () => {
+    const first = deferredResponse();
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementationOnce(first.abortable)
+        .mockResolvedValueOnce(photonAnswer()),
+    );
+    const { result } = renderPhotonSearch();
+    await searchFor(result, 'Col');
+
+    await act(async () => {
+      result.current.setQuery('Colo');
+    });
+    expect(result.current.searched).toBe(false);
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(result.current.searched).toBe(true);
+    expect(result.current.loading).toBe(false);
+  });
+
   // Real fetches reject once aborted; the guard exists for a slower response that still lands anyway.
   it('ignores a slower first response that resolves successfully after a newer search has already taken over', async () => {
     const first = deferredResponse();

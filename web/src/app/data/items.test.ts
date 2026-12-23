@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   createItemsInCategory,
@@ -125,25 +125,94 @@ describe('the queries behind creating, editing and deleting an entry', () => {
     expect(request.headers.get('Accept')).toContain('pgrst.object');
   });
 
-  it('writes one place over a whole chunk of ids in a single request', () => {
+  // The place too: an entry given another one while the map looked this one up must not be pinned here.
+  it('writes one place over a whole chunk of ids in a single request, only where the entry still names it', () => {
     const request = requestOf(
-      rawUpdateItemsPlace(['a', 'b'], { place_lat: 1.5, place_lng: 2.5 }),
+      rawUpdateItemsPlace({
+        place: 'Wien, Österreich',
+        ids: ['a', 'b'],
+        payload: { place_lat: 1.5, place_lng: 2.5 },
+      }),
     );
 
     expect(request.url.pathname).toMatch(/\/items$/);
     expect(request.method).toBe('PATCH');
     expect(request.url.searchParams.get('id')).toBe('in.(a,b)');
+    expect(request.url.searchParams.get('place')).toBe('eq.Wien, Österreich');
     expect(request.body).toEqual({ place_lat: 1.5, place_lng: 2.5 });
   });
+});
 
-  // A bare .delete() reports an RLS refusal as `{ error: null }`; asking for the id back exposes it.
-  it('deletes exactly the named row and asks for its id back', () => {
-    const request = requestOf(deleteItem('item-1'));
+describe('deleteItem', () => {
+  type Request = { method: string; url: URL };
 
-    expect(request.url.pathname).toMatch(/\/items$/);
-    expect(request.method).toBe('DELETE');
-    expect(request.url.searchParams.get('id')).toBe('eq.item-1');
-    expect(request.url.searchParams.get('select')).toBe('id');
-    expect(request.headers.get('Accept')).toContain('pgrst.object');
+  /** Answers each request in turn, and records it. */
+  function answers(...responses: [status: number, body: unknown][]) {
+    const requests: Request[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      requests.push({
+        method: init!.method!,
+        url: new URL(input as string),
+      });
+      const [status, body] = responses[requests.length - 1];
+      return new Response(JSON.stringify(body), { status });
+    });
+    return requests;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('deletes exactly the named row and asks for its id back', async () => {
+    const requests = answers([200, [{ id: 'item-1' }]]);
+
+    await expect(deleteItem('item-1')).resolves.toEqual({ error: null });
+
+    expect(requests).toHaveLength(1);
+    const [{ method, url }] = requests;
+    expect(method).toBe('DELETE');
+    expect(url.pathname).toMatch(/\/items$/);
+    expect(url.searchParams.get('id')).toBe('eq.item-1');
+    expect(url.searchParams.get('select')).toBe('id');
+  });
+
+  it('passes a refused delete on without asking after the entry', async () => {
+    const requests = answers([403, { code: '42501', message: 'denied' }]);
+
+    const { error } = await deleteItem('item-1');
+
+    expect(error).toMatchObject({ message: 'denied' });
+    expect(requests).toHaveLength(1);
+  });
+
+  // The collection's own delete, committed first, cascades to the entries only it held.
+  it("counts an entry its collection's delete already took as deleted", async () => {
+    const requests = answers([200, []], [200, []]);
+
+    await expect(deleteItem('item-1')).resolves.toEqual({ error: null });
+
+    const { method, url } = requests[1];
+    expect(method).toBe('GET');
+    expect(url.pathname).toMatch(/\/items$/);
+    expect(url.searchParams.get('id')).toBe('eq.item-1');
+    expect(url.searchParams.get('select')).toBe('id');
+  });
+
+  // RLS refuses a delete by matching no row, which reports no error of its own.
+  it('fails when no row was deleted while the entry can still be read', async () => {
+    answers([200, []], [200, [{ id: 'item-1' }]]);
+
+    const { error } = await deleteItem('item-1');
+
+    expect(error).toEqual(new Error('Entry item-1 was not deleted'));
+  });
+
+  it('fails when no row was deleted and the entry cannot be looked up', async () => {
+    answers([200, []], [400, { message: 'offline' }]);
+
+    const { error } = await deleteItem('item-1');
+
+    expect(error).toMatchObject({ message: 'offline' });
   });
 });

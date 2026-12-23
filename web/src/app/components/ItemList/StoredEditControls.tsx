@@ -53,13 +53,15 @@ export function StoredEditControls({
   return (
     <div
       role="group"
+      data-tool-panel
+      tabIndex={-1}
       data-testid="edit-controls"
       aria-label={
         edit.tool === 'crop'
           ? t('item_list.crop_label')
           : t('item_list.remove_background')
       }
-      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60"
+      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60 outline-none"
     >
       <p
         data-testid="edit-status"

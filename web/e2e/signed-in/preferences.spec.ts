@@ -39,6 +39,19 @@ test.describe('the account menu', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   });
 
+  // Drawn inside the segment in its own text colour: the rounded frame clips a ring drawn around it.
+  test('shows a keyboard user which language has focus', async ({
+    on,
+    page,
+  }) => {
+    const { de, en } = on(page).account.locators.languages;
+    await en.press('Shift+Tab');
+
+    await expect(de).toBeFocused();
+    await expect(de).toHaveCSS('outline-style', 'solid');
+    await expect(de).toHaveCSS('outline-offset', '-2px');
+  });
+
   test('fills a phone’s screen and closes from its own button; on a wider screen it drops down, with no such button', async ({
     on,
     page,

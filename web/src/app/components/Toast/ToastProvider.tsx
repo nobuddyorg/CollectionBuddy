@@ -53,7 +53,7 @@ type ToastApi = {
   announce: (message: string) => void;
   /** console.error(scope, error) plus toast.error(message). */
   reportError: (scope: string, error: unknown, message: string) => void;
-  /** Expires every toast now, running each onExpire, and resolves once all of them have finished. */
+  /** Expires every toast now, and resolves once every onExpire has finished, one already running included. */
   commitPending: () => Promise<void>;
 };
 
@@ -83,6 +83,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   // Kept by id so expire() reads onExpire outside a setState updater, which Strict Mode runs twice.
   const [pending] = useState(() => createPendingToasts<PendingToast>());
 
+  // Commits under way: their toasts are gone, but leaving or signing out would still cut them short.
+  const committing = useRef(new Set<Promise<void>>());
+  const [committingCount, setCommittingCount] = useState(0);
+
   // Every way out of a toast goes through here; take() makes it the toast's only one.
   const settle = useCallback(
     (id: number) => {
@@ -96,8 +100,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   // Auto-dismiss and the close button both commit; only Undo skips onExpire.
   const expire = useCallback(
-    async (id: number) => {
-      await settle(id)?.onExpire?.();
+    (id: number) => {
+      const onExpire = settle(id)?.onExpire;
+      if (!onExpire) return;
+      const commit = (async () => onExpire())();
+      const running = committing.current;
+      running.add(commit);
+      setCommittingCount(running.size);
+      void commit
+        .catch((error: unknown) => console.error('toast commit', error))
+        .finally(() => {
+          running.delete(commit);
+          setCommittingCount(running.size);
+        });
     },
     [settle],
   );
@@ -112,7 +127,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const schedule = useCallback(
     (id: number, countdown: Countdown) =>
       countdown.kind === 'running'
-        ? setTimeout(() => void expire(id), countdown.remainingMs)
+        ? setTimeout(() => expire(id), countdown.remainingMs)
         : undefined,
     [expire],
   );
@@ -144,11 +159,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   const commitPending = useCallback(async () => {
-    await Promise.all(pending.ids().map(expire));
+    pending.ids().forEach(expire);
+    await Promise.all(committing.current);
   }, [pending, expire]);
 
-  // A deferred delete lives only in this tab: leaving inside its undo window would drop it unsent.
-  useBeforeUnloadGuard(toasts.some((entry) => entry.onExpire));
+  // A deferred delete lives only in this tab: leaving would drop it unsent, or half done once it has started.
+  useBeforeUnloadGuard(
+    committingCount > 0 || toasts.some((entry) => entry.onExpire),
+  );
 
   const post = useCallback(
     (kind: ToastKind, message: string, options?: SuccessOptions) => {
@@ -216,12 +234,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {/* The one polite live region for the whole app; unlike the toasts, never meant to be seen */}
-      <span className="sr-only" aria-live="polite">
-        <span key={announcement.key}>{announcement.message}</span>
-      </span>
       {mounted && (
         <Portal>
+          {/* The app's one polite live region, in the portal because an open dialog makes everything under #app-root inert */}
+          <span className="sr-only" aria-live="polite">
+            <span key={announcement.key}>{announcement.message}</span>
+          </span>
           <div className="fixed inset-x-0 bottom-4 z-overlay flex flex-col items-center gap-2 px-4 pointer-events-none">
             {toasts.map((entry) => (
               // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover and focus only hold the timer; the buttons inside carry every interaction
@@ -248,7 +266,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                       data-testid="toast-action"
                       onClick={() => undo(entry.id)}
                       aria-keyshortcuts="Control+Z Meta+Z"
-                      className="shrink-0 -my-1 px-1 py-1 text-sm font-medium underline underline-offset-2"
+                      className="shrink-0 -my-1 px-1 py-1 text-sm font-medium underline underline-offset-2 focus-visible:outline-current"
                     >
                       {t('common.undo')}
                     </button>
@@ -263,8 +281,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   data-testid="toast-close"
-                  onClick={() => void expire(entry.id)}
-                  className="shrink-0 -m-1 p-1"
+                  onClick={() => expire(entry.id)}
+                  className="shrink-0 -m-1 p-1 focus-visible:outline-current"
                   aria-label={t('common.close')}
                 >
                   <Icon icon={IconType.Close} className="w-4 h-4" />

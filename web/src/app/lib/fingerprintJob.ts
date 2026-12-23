@@ -1,16 +1,23 @@
 import type { InferenceSession } from 'onnxruntime-web/wasm';
 
+import { opaqueBounds, ownTransparency } from './cutoutImage';
+import { drawScaled } from './downscale';
+import { drawFitted } from './drawPhoto';
 import {
   centreSquare,
   FINGERPRINT_INPUT,
   fingerprintOf,
+  outlineSquare,
+  type PhotoView,
+  squareOnInput,
   toFingerprintInput,
 } from './fingerprintTensor';
 import { FINGERPRINT_MODEL_CACHE } from './modelCache';
 import { loadModel } from './modelDownload';
+import { offscreen } from './rotationJob';
 
 export type FingerprintRequest =
-  | { kind: 'fingerprint'; file: Blob; modelUrl: string }
+  | { kind: 'fingerprint'; file: Blob; modelUrl: string; view: PhotoView }
   | { kind: 'preload-fingerprint'; modelUrl: string };
 
 export type FingerprintReply =
@@ -49,29 +56,55 @@ function sessionFor(modelUrl: string, reply: Reply) {
   return session.opened;
 }
 
+/** The square around a cut-out's outline, or `null` for a photo with no see-through pixel. */
+function cutoutSquare(file: Blob, bitmap: ImageBitmap) {
+  // JPEG has no alpha channel, so there is nothing to read back.
+  if (file.type === 'image/jpeg') return null;
+  const copy = drawFitted(bitmap, {
+    maxWidthOrHeight: FINGERPRINT_INPUT,
+    type: file.type,
+    contextOfSize: offscreen,
+  });
+  const { data } = copy
+    .getContext('2d')!
+    .getImageData(0, 0, copy.width, copy.height);
+  const alpha = ownTransparency(data);
+  if (alpha === null) return null;
+  return outlineSquare({
+    bounds: opaqueBounds(alpha, copy),
+    copy,
+    photo: bitmap,
+  });
+}
+
 // Orientation from EXIF, so a portrait phone photo is seen upright; see-through pixels land on the backdrop.
-async function modelPixels(file: Blob): Promise<Uint8ClampedArray> {
+async function modelPixels(
+  file: Blob,
+  { quarterTurns = 0, cropShare }: PhotoView,
+): Promise<Uint8ClampedArray> {
   const bitmap = await createImageBitmap(file, {
     imageOrientation: 'from-image',
   });
   try {
-    const crop = centreSquare(bitmap);
+    const { box, to } = squareOnInput({
+      square: cutoutSquare(file, bitmap) ?? centreSquare(bitmap, cropShare),
+      photo: bitmap,
+      input: FINGERPRINT_INPUT,
+    });
     const canvas = new OffscreenCanvas(FINGERPRINT_INPUT, FINGERPRINT_INPUT);
     const context = canvas.getContext('2d')!;
     context.fillStyle = BACKDROP;
     context.fillRect(0, 0, FINGERPRINT_INPUT, FINGERPRINT_INPUT);
-    context.imageSmoothingQuality = 'high';
-    context.drawImage(
-      bitmap,
-      crop.x,
-      crop.y,
-      crop.side,
-      crop.side,
-      0,
-      0,
-      FINGERPRINT_INPUT,
-      FINGERPRINT_INPUT,
-    );
+    const middle = FINGERPRINT_INPUT / 2;
+    context.translate(middle, middle);
+    context.rotate((quarterTurns * Math.PI) / 2);
+    context.translate(-middle, -middle);
+    drawScaled(context, {
+      source: bitmap,
+      box,
+      to,
+      contextOfSize: offscreen,
+    });
     return context.getImageData(0, 0, FINGERPRINT_INPUT, FINGERPRINT_INPUT)
       .data;
   } finally {
@@ -79,10 +112,17 @@ async function modelPixels(file: Blob): Promise<Uint8ClampedArray> {
   }
 }
 
-async function fingerprint(file: Blob, modelUrl: string, reply: Reply) {
+async function fingerprint(
+  {
+    file,
+    modelUrl,
+    view,
+  }: Extract<FingerprintRequest, { kind: 'fingerprint' }>,
+  reply: Reply,
+) {
   const [opened, pixels] = await Promise.all([
     sessionFor(modelUrl, reply),
-    modelPixels(file),
+    modelPixels(file, view),
   ]);
   const { Tensor } = await import('onnxruntime-web/wasm');
   const input = new Tensor('float32', toFingerprintInput(pixels), [
@@ -112,7 +152,7 @@ export async function handleFingerprintRequest(
     }
     reply({
       kind: 'fingerprint',
-      fingerprint: await fingerprint(request.file, request.modelUrl, reply),
+      fingerprint: await fingerprint(request, reply),
     });
   } catch (error: unknown) {
     reply({ kind: 'failed', message: String(error) });

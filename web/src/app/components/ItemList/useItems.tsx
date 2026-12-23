@@ -15,6 +15,7 @@ import {
 import { takePrefetchedFirstPage } from './firstPagePrefetch';
 import { useSyncedRef } from '../../lib/useSyncedRef';
 import type { PageImages } from './imageEntries';
+import { useHiddenIds, withoutHidden } from './pendingDeletes';
 import type { ItemLite } from './types';
 
 export function useItems(
@@ -41,6 +42,8 @@ export function useItems(
   const [loading, setLoading] = useState(true);
   // Kept apart from an empty list: a failed load must not read as a category with no entries.
   const [loadFailed, setLoadFailed] = useState(false);
+  // What the entries on screen answer, so a failed load can tell its own list from another one's.
+  const shownKey = useRef<string | null>(null);
   // Aborted when superseded or unmounted, so the response stops downloading and its answer is dropped.
   const abortRef = useRef<AbortController | null>(null);
   // Counts non-silent loads in flight, so a superseding silent load cannot leave `loading` stuck true.
@@ -78,7 +81,7 @@ export function useItems(
     setLoading(true);
   }
 
-  // `silent` refetches without raising `loading`: a delete already removed its card up front.
+  // `silent` refetches without raising `loading`: a delete already hid its card up front.
   const load = useCallback(
     async ({ silent = false }: { silent?: boolean } = {}) => {
       abortRef.current?.abort();
@@ -110,6 +113,8 @@ export function useItems(
         if (controller.signal.aborted) return;
         if (error !== null) {
           setLoadFailed(true);
+          // Another page's or search's entries must not pass for this one's; `total` stays, for the pager.
+          if (shownKey.current !== loadKey) setItems([]);
           toast.reportError(
             'load items',
             error,
@@ -118,6 +123,7 @@ export function useItems(
           return;
         }
 
+        shownKey.current = loadKey;
         setItems(data);
         setPageImages({
           itemIdsKey: data.map((item) => item.id).join(','),
@@ -133,7 +139,7 @@ export function useItems(
         }
       }
     },
-    [categoryId, currentPage, pageSize, place, query, tag, t, toast],
+    [categoryId, currentPage, loadKey, pageSize, place, query, tag, t, toast],
   );
 
   // A filter change aborts the previous load itself; unmount never gets that chance otherwise.
@@ -153,10 +159,17 @@ export function useItems(
     [loadRef],
   );
 
+  const hiddenIds = useHiddenIds();
+  const shownItems = useMemo(
+    () => withoutHidden(items, hiddenIds),
+    [items, hiddenIds],
+  );
+
   return {
-    items,
+    items: shownItems,
     pageImages,
-    total,
+    // Counted without this page's hidden entries: deleting the only one shows an empty collection, not a skeleton.
+    total: total - (items.length - shownItems.length),
     loading,
     loadFailed,
     page: currentPage,

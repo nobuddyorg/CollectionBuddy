@@ -56,22 +56,40 @@ export function updateItem(
     .single<ItemFields>();
 }
 
-/** One `.in()` filter's worth of items, what `updateItemsPlace` chunks over. */
-export function rawUpdateItemsPlace(
-  ids: string[],
-  payload: Pick<ItemUpdate, 'place_lat' | 'place_lng'>,
-) {
-  return supabase.from('items').update(payload).in('id', ids);
+/** The coordinates looked up for `place`, and the items to write them on. */
+type PlaceUpdate = {
+  place: string;
+  ids: string[];
+  payload: Pick<ItemUpdate, 'place_lat' | 'place_lng'>;
+};
+
+/** One `.in()` filter's worth of items; an item given another place since the lookup began is left alone. */
+export function rawUpdateItemsPlace({ place, ids, payload }: PlaceUpdate) {
+  return supabase
+    .from('items')
+    .update(payload)
+    .in('id', ids)
+    .eq('place', place);
 }
 
-// `.select().single()` turns an RLS-refused delete (zero rows, `{ error: null }`) into an error.
-export function deleteItem(id: string) {
-  return supabase
+/** A delete that matched no row fails while the entry can still be read; one its collection's delete took first is done. */
+export async function deleteItem(id: string): Promise<{ error: Error | null }> {
+  // Zero rows, not an error, is also how RLS refuses a delete.
+  const deleted = await supabase
     .from('items')
     .delete()
     .eq('id', id)
+    .select('id');
+  if (deleted.error !== null) return deleted;
+  if (deleted.data.length > 0) return { error: null };
+  const remaining = await supabase
+    .from('items')
     .select('id')
-    .single<{ id: string }>();
+    .eq('id', id)
+    .maybeSingle();
+  if (remaining.error !== null) return remaining;
+  if (remaining.data === null) return { error: null };
+  return { error: new Error(`Entry ${id} was not deleted`) };
 }
 
 /** An entry's own fields, as the form edits them. */
@@ -138,14 +156,11 @@ export async function listCategoryPlaces(
 
 /** Writes a geocoded place onto every item at it, one request per chunk; `updatePage` is for the test. */
 export async function updateItemsPlace(
-  {
-    ids,
-    payload,
-  }: { ids: string[]; payload: Pick<ItemUpdate, 'place_lat' | 'place_lng'> },
+  { place, ids, payload }: PlaceUpdate,
   updatePage: typeof rawUpdateItemsPlace = rawUpdateItemsPlace,
 ): Promise<{ error: unknown }> {
   for (const page of chunk(ids, ID_FILTER_CHUNK_SIZE)) {
-    const { error } = await updatePage(page, payload);
+    const { error } = await updatePage({ place, ids: page, payload });
     if (error) return { error };
   }
   return { error: null };

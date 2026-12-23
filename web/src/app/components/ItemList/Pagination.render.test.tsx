@@ -45,23 +45,43 @@ describe('Pagination', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('disables Previous on the first page', () => {
-    renderPagination({ page: 1, totalPages: 3 });
-    expect(
-      screen.getAllByRole('button', { name: 'Previous' })[0],
-    ).toBeDisabled();
-    expect(
-      screen.getAllByRole('button', { name: 'Next' })[0],
-    ).not.toBeDisabled();
+  const previous = () => screen.getAllByRole('button', { name: 'Previous' })[0];
+  const next = () => screen.getAllByRole('button', { name: 'Next' })[0];
+
+  it('disables Previous on the first page', async () => {
+    const { setPage } = renderPagination({ page: 1, totalPages: 3 });
+    expect(previous()).toHaveAttribute('aria-disabled', 'true');
+    expect(next()).toHaveAttribute('aria-disabled', 'false');
+
+    await userEvent.click(previous());
+    expect(setPage).not.toHaveBeenCalled();
   });
 
-  it('disables Next on the last page', () => {
-    renderPagination({ page: 3, totalPages: 3 });
-    expect(
-      screen.getAllByRole('button', { name: 'Previous' })[0],
-    ).not.toBeDisabled();
-    expect(screen.getAllByRole('button', { name: 'Next' })[0]).toBeDisabled();
+  it('disables Next on the last page', async () => {
+    const { setPage } = renderPagination({ page: 3, totalPages: 3 });
+    expect(previous()).toHaveAttribute('aria-disabled', 'false');
+    expect(next()).toHaveAttribute('aria-disabled', 'true');
+
+    await userEvent.click(next());
+    expect(setPage).not.toHaveBeenCalled();
   });
+
+  // The browser drops focus from a button that becomes `disabled`; jsdom does not, hence the attribute check.
+  it.each([
+    ['Next', next, { page: 1 }, { page: 2 }],
+    ['Previous', previous, { page: 2 }, { page: 1 }],
+  ])(
+    'keeps focus on %s when it reaches the end',
+    async (_name, button, from, to) => {
+      const { rerender } = renderPagination({ ...from, totalPages: 2 });
+      await userEvent.click(button());
+
+      rerender({ ...to, totalPages: 2 });
+
+      expect(button()).toHaveFocus();
+      expect(button()).not.toHaveAttribute('disabled');
+    },
+  );
 
   it('moves one page back or forward from the buttons', async () => {
     const user = userEvent.setup();

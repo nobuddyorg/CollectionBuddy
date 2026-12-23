@@ -1,29 +1,109 @@
 'use client';
 
+import { useRef, useState } from 'react';
+
+import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
 import { Preview } from '../BackgroundRemoval/PhotoPreview';
-import { downloadPercent } from '../BackgroundRemoval/downloadPercent';
 import CenteredModal from '../CenteredModal';
 import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
 import { IndexPanel } from './IndexPanel';
 import { LookupPicker } from './LookupPicker';
 import { LookupResults, type OpenEntry } from './LookupResults';
+import type { LookupResult } from './lookupResult';
+import type { LookupAnswer } from './lookupRuntime';
+import { unindexedLeft, useBackfill, type Backfill } from './useBackfill';
+import { useKeptFocus } from './useKeptFocus';
 import { useLookup, type LookupState } from './useLookup';
 
-function WorkingStatus({
-  state,
+/** A download under way, or `null`: none, or already complete. */
+const runningDownload = (state: LookupState) =>
+  state.kind === 'working' &&
+  state.download !== 'none' &&
+  state.download.loaded < state.download.total
+    ? state.download
+    : null;
+
+function resultText(t: Translate, kind: LookupResult['kind']) {
+  if (kind === 'strong') return t('lookup.result_strong');
+  if (kind === 'similar') return t('lookup.result_similar');
+  return t('lookup.result_nothing');
+}
+
+/** The one live region from choosing to the answer: always mounted, since one inserted already filled is not reliably read. */
+function LookupStatus({ state }: { state: LookupState }) {
+  const { t } = useI18n();
+  if (state.kind === 'working') {
+    return (
+      <p role="status" data-testid="lookup-working" className="text-sm">
+        {runningDownload(state)
+          ? t('lookup.downloading')
+          : t('lookup.comparing')}
+      </p>
+    );
+  }
+  if (state.kind === 'answered') {
+    // "Looks like", never certain: the model cannot tell two coins of one type apart.
+    const { kind } = state.answer.result;
+    return (
+      <p
+        role="status"
+        data-testid="lookup-result"
+        data-result={kind}
+        className="text-sm font-medium"
+      >
+        {resultText(t, kind)}
+      </p>
+    );
+  }
+  return <p role="status" className="sr-only" />;
+}
+
+function Choosing({
+  onPick,
+  backfill,
 }: {
-  state: Extract<LookupState, { kind: 'working' }>;
+  onPick: (photo: File) => void;
+  backfill: Backfill;
 }) {
   const { t } = useI18n();
-  const { download } = state;
-  const downloading = download !== 'none' && download.loaded < download.total;
   return (
-    <p role="status" data-testid="lookup-working" className="text-sm">
-      {downloading
-        ? t('lookup.downloading', { percent: downloadPercent(download) })
-        : t('lookup.comparing')}
-    </p>
+    <div className="space-y-4">
+      <p className="text-sm">{t('lookup.intro')}</p>
+      <LookupPicker onPick={onPick} />
+      <IndexPanel backfill={backfill} />
+    </div>
+  );
+}
+
+function Answer({
+  answer: { result, photoUrls },
+  unindexed,
+  onOpen,
+}: {
+  answer: LookupAnswer;
+  unindexed: number;
+  onOpen: (target: OpenEntry) => void;
+}) {
+  const { tCount } = useI18n();
+  // The most there were since the answer: it never saw them, even once a run has indexed them.
+  const [missed, setMissed] = useState(unindexed);
+  if (unindexed > missed) setMissed(unindexed);
+  return (
+    <>
+      {result.kind !== 'strong' && missed > 0 && (
+        <p data-testid="lookup-unindexed" className="text-xs">
+          {tCount('lookup.index_missing', { count: missed })}
+        </p>
+      )}
+      {result.kind !== 'nothing' && (
+        <LookupResults
+          matches={result.matches}
+          photoUrls={photoUrls}
+          onOpen={onOpen}
+        />
+      )}
+    </>
   );
 }
 
@@ -38,28 +118,40 @@ function LookupBody({
 }) {
   const { t } = useI18n();
   const { state, lookUp, reset } = useLookup();
-
-  if (state.kind === 'choosing') {
-    return (
-      <div data-testid="lookup" className="space-y-4">
-        <p className="text-sm">{t('lookup.intro')}</p>
-        <LookupPicker onPick={(photo) => void lookUp(photo)} />
-        <IndexPanel />
-      </div>
-    );
-  }
+  // Held here, not in the panel that shows it, so choosing a photo leaves a run going.
+  const backfill = useBackfill();
+  const body = useRef<HTMLDivElement>(null);
+  useKeptFocus(state.kind, body);
+  const download = runningDownload(state);
 
   return (
-    <div data-testid="lookup" className="space-y-4">
-      <div className="mx-auto h-40 w-40 overflow-hidden rounded-sm bg-muted">
-        <Preview
-          blob={state.photo}
-          alt={t('lookup.photo_alt')}
-          testId="lookup-photo"
-          className="h-full w-full object-cover"
+    <div
+      ref={body}
+      tabIndex={-1}
+      data-testid="lookup"
+      className="space-y-4 outline-none"
+    >
+      {state.kind === 'choosing' ? (
+        <Choosing onPick={(photo) => void lookUp(photo)} backfill={backfill} />
+      ) : (
+        <div className="mx-auto h-40 w-40 overflow-hidden rounded-sm bg-muted">
+          <Preview
+            blob={state.photo}
+            alt={t('lookup.photo_alt')}
+            testId="lookup-photo"
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
+      <LookupStatus state={state} />
+      {download && (
+        <progress
+          className="w-full accent-primary"
+          aria-label={t('background_removal.download_label')}
+          max={download.total}
+          value={download.loaded}
         />
-      </div>
-      {state.kind === 'working' && <WorkingStatus state={state} />}
+      )}
       {state.kind === 'failed' && (
         <p
           role="alert"
@@ -70,32 +162,34 @@ function LookupBody({
         </p>
       )}
       {state.kind === 'answered' && (
-        <LookupResults
-          result={state.answer.result}
-          photoUrls={state.answer.photoUrls}
+        <Answer
+          answer={state.answer}
+          unindexed={unindexedLeft(backfill.state)}
           onOpen={onOpen}
         />
       )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <button
-          type="button"
-          data-testid="lookup-again"
-          onClick={reset}
-          className={buttonClasses()}
-        >
-          {state.kind === 'working' ? t('common.cancel') : t('lookup.again')}
-        </button>
-        {canAdd && state.kind !== 'working' && (
+      {state.kind !== 'choosing' && (
+        <div className="flex flex-wrap justify-end gap-2">
           <button
             type="button"
-            data-testid="lookup-add-new"
-            onClick={() => onAddAsNew(state.photo)}
-            className={filledButtonClasses('primary')}
+            data-testid="lookup-again"
+            onClick={reset}
+            className={buttonClasses()}
           >
-            {t('lookup.add_as_new')}
+            {state.kind === 'working' ? t('common.cancel') : t('lookup.again')}
           </button>
-        )}
-      </div>
+          {canAdd && state.kind !== 'working' && (
+            <button
+              type="button"
+              data-testid="lookup-add-new"
+              onClick={() => onAddAsNew(state.photo)}
+              className={filledButtonClasses('primary')}
+            >
+              {t('lookup.add_as_new')}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

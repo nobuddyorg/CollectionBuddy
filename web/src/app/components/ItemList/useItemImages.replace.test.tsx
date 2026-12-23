@@ -10,6 +10,7 @@ import {
   removeImageObjects,
   uploadImageObject,
 } from '../../data/images';
+import { hideDeleted } from './pendingDeletes';
 import {
   acceptsUploads,
   installDefaultImageMocks,
@@ -83,10 +84,11 @@ function removesFine() {
 
 async function replace() {
   const hook = renderItemImages();
+  let stored: boolean | undefined;
   await act(async () => {
-    await hook.result.current.replaceImage('item-1', old, cutout);
+    stored = await hook.result.current.replaceImage('item-1', old, cutout);
   });
-  return hook;
+  return { ...hook, stored };
 }
 
 describe('useItemImages replaceImage', () => {
@@ -154,21 +156,50 @@ describe('useItemImages replaceImage', () => {
     expect(moved).toBeLessThan(removed);
   });
 
-  it('keeps the original, and says the photo could not be stored, when the cover cannot be handed on', async () => {
+  it('keeps the original, says so and shows both, when the cover cannot be handed on', async () => {
     moveItemCover.mockResolvedValue({ error: new Error('refused') });
+    vi.mocked(listImagesForItems).mockResolvedValue({
+      data: [
+        {
+          id: OLD_ID,
+          item_id: 'item-1',
+          path_full: old.pathFull,
+          path_thumb: null,
+        },
+        {
+          id: AFTER_OLD_ID,
+          item_id: 'item-1',
+          path_full: 'uid/item-1/new.webp',
+          path_thumb: null,
+        },
+      ],
+      error: null,
+    });
 
-    await replace();
+    const { result, stored } = await replace();
+
+    // Stored, so the edit session ends: another try would insert the same id again.
+    expect(stored).toBe(true);
+    expect(result.current.images['item-1'].map((entry) => entry.id)).toEqual([
+      OLD_ID,
+      AFTER_OLD_ID,
+    ]);
+    expect(console.error).toHaveBeenCalledWith(
+      'replace image',
+      new Error('refused'),
+    );
 
     expect(removeImageObjects).not.toHaveBeenCalled();
     expect(deleteImageRow).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not upload this image.',
+      'The changed photo was saved, but the original could not be removed.',
     );
   });
 
   it('removes the old bytes, then the old row, only once the new row is in', async () => {
-    await replace();
+    const { stored } = await replace();
 
+    expect(stored).toBe(true);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(removeImageObjects).toHaveBeenCalledWith([
       old.pathFull,
@@ -205,13 +236,37 @@ describe('useItemImages replaceImage', () => {
     ]);
   });
 
+  // An edit whose original was kept, deleted since: editing that original again takes the same id.
+  it('shows the new photo although an earlier one under its id was deleted', async () => {
+    hideDeleted(AFTER_OLD_ID);
+    vi.mocked(listImagesForItems).mockResolvedValue({
+      data: [
+        {
+          id: AFTER_OLD_ID,
+          item_id: 'item-1',
+          path_full: 'uid/item-1/new.png',
+          path_thumb: null,
+        },
+      ],
+      error: null,
+    });
+
+    const { result } = await replace();
+
+    expect(result.current.images['item-1'].map((entry) => entry.id)).toEqual([
+      AFTER_OLD_ID,
+    ]);
+  });
+
   it('leaves the old photo alone when the new one cannot be stored', async () => {
     vi.mocked(uploadImageObject).mockResolvedValue({
       error: new Error('Storage is down'),
     } as never);
 
-    await replace();
+    const { stored } = await replace();
 
+    // Not stored, so the edit session keeps its edits for another try.
+    expect(stored).toBe(false);
     expect(createImageRow).not.toHaveBeenCalled();
     expect(removeImageObjects).not.toHaveBeenCalled();
     expect(deleteImageRow).not.toHaveBeenCalled();
@@ -254,8 +309,9 @@ describe('useItemImages replaceImage', () => {
       error: new Error('Storage refused'),
     } as never);
 
-    await replace();
+    const { stored } = await replace();
 
+    expect(stored).toBe(true);
     expect(deleteImageRow).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The changed photo was saved, but the original could not be removed.',
@@ -276,7 +332,7 @@ describe('useItemImages replaceImage', () => {
     );
     const { result } = renderItemImages();
 
-    let replacing: Promise<void> = Promise.resolve();
+    let replacing: Promise<boolean> | undefined;
     act(() => {
       replacing = result.current.replaceImage('item-1', old, cutout);
     });

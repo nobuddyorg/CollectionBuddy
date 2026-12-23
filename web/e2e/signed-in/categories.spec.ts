@@ -91,6 +91,9 @@ test.describe('managing categories', () => {
 
     await page.keyboard.press('ArrowRight');
     await expect(categories.tab(next)).toBeFocused();
+    // Drawn inside the tab: the scrolling strip clips a ring drawn around it.
+    await expect(categories.tab(next)).toHaveCSS('outline-style', 'solid');
+    await expect(categories.tab(next)).toHaveCSS('outline-offset', '-2px');
     await expect(categories.locators.selected).toHaveText('Münzen');
 
     await page.keyboard.press('End');

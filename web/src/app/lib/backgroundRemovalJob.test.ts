@@ -32,7 +32,9 @@ function discPrediction(radius: number): Float32Array {
 }
 
 // Worker-only canvas APIs, faked just far enough to carry pixels through the job.
-const drawn: { width: number; height: number; smoothing: string }[] = [];
+const drawn: { from: number[]; to: number[]; smoothing?: string }[] = [];
+/** False for Firefox, whose 2D context has no imageSmoothingQuality. */
+let smoothsItself = true;
 const encoded: { data: Uint8ClampedArray; width: number; height: number }[] =
   [];
 const bitmap = { ...PHOTO, close: vi.fn() };
@@ -48,16 +50,16 @@ class FakeOffscreenCanvas {
 
   getContext(type: string) {
     if (type !== '2d') throw new Error(`no ${type} context`);
-    const context = {
-      imageSmoothingQuality: 'low',
-      drawImage: (
-        _source: unknown,
-        _x: number,
-        _y: number,
-        width: number,
-        height: number,
-      ) =>
-        drawn.push({ width, height, smoothing: context.imageSmoothingQuality }),
+    const context: { imageSmoothingQuality?: string } = {
+      ...(smoothsItself && { imageSmoothingQuality: 'low' }),
+    };
+    return Object.assign(context, {
+      drawImage: (_source: unknown, ...area: number[]) =>
+        drawn.push({
+          from: area.slice(0, 4),
+          to: area.slice(4),
+          smoothing: context.imageSmoothingQuality,
+        }),
       getImageData: (
         _x: number,
         _y: number,
@@ -69,8 +71,7 @@ class FakeOffscreenCanvas {
         width: number;
         height: number;
       }) => encoded.push(image),
-    };
-    return context;
+    });
   }
 
   async convertToBlob(options: { type: string }) {
@@ -104,6 +105,7 @@ const cutOutRequest = {
 describe('handleRequest', () => {
   beforeEach(() => {
     drawn.length = 0;
+    smoothsItself = true;
     encoded.length = 0;
     photoPixels = (width, height) =>
       new Uint8ClampedArray(width * height * 4).fill(200);
@@ -275,10 +277,35 @@ describe('handleRequest', () => {
       imageOrientation: 'from-image',
     });
     expect(drawn).toEqual([
-      { width: 20, height: 15, smoothing: 'high' },
-      { width: MODEL_SIZE, height: MODEL_SIZE, smoothing: 'high' },
+      { from: [0, 0, 4000, 3000], to: [0, 0, 20, 15], smoothing: 'high' },
+      {
+        from: [0, 0, 4000, 3000],
+        to: [0, 0, MODEL_SIZE, MODEL_SIZE],
+        smoothing: 'high',
+      },
     ]);
     expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it('never shrinks by more than half in one step where the browser would skip pixels', async () => {
+    smoothsItself = false;
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn(async () => ({ width: 4000, height: 3000, close: bitmap.close })),
+    );
+
+    await repliesTo({ ...cutOutRequest, maxSide: 20 });
+
+    const shrinks = drawn.map(({ from, to }) =>
+      Math.max(from[2] / to[2], from[3] / to[3]),
+    );
+    expect(Math.max(...shrinks)).toBeLessThanOrEqual(2);
+    expect(drawn.map(({ to }) => to)).toEqual(
+      expect.arrayContaining([
+        [0, 0, 20, 15],
+        [0, 0, MODEL_SIZE, MODEL_SIZE],
+      ]),
+    );
   });
 
   it('feeds the model the photo stretched to its square input', async () => {

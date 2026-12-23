@@ -29,6 +29,15 @@ export type BackfillState =
       download: DownloadProgress | 'none';
     };
 
+/** How many photographs a lookup cannot find yet, as far as is known. */
+export function unindexedLeft(state: BackfillState): number {
+  if (state.kind === 'counted') return state.unindexed.length;
+  if (state.kind === 'indexing') {
+    return state.progress.total - state.progress.indexed;
+  }
+  return 0;
+}
+
 const NO_OUTCOME: BackfillOutcome = { kind: 'none' };
 
 /** What is left to index, beside how the last run ended. */
@@ -113,3 +122,5 @@ export function useBackfill() {
 
   return { state, indexAll, cancel, recount };
 }
+
+export type Backfill = ReturnType<typeof useBackfill>;

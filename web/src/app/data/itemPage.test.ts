@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   rawCountItems,
+  rawListFirstPage,
   rawListItemIds,
   rawListItemsByIds,
   rawSearchCategoryItems,
@@ -14,6 +15,21 @@ describe('the queries behind the catalogue page', () => {
     paramsOf(rawListItemIds({ categoryId: 'cat-1', from, to }));
   const byIdsRequest = () => requestOf(rawListItemsByIds({ ids: ['a', 'b'] }));
   const countRequest = () => requestOf(rawCountItems({ categoryId: 'cat-1' }));
+
+  it('reads the first page in one request: the links in page order, each with its entry, cover and photographs', () => {
+    const request = requestOf(rawListFirstPage({ categoryId: 'cat-1', to: 8 }));
+    expect(request.method).toBe('GET');
+    expect(request.url.pathname).toMatch(/\/item_categories$/);
+    expect(Object.fromEntries(request.url.searchParams)).toEqual({
+      select:
+        'items(id,title,description,place,place_lat,place_lng,tags,cover_image_id,images(id,item_id,path_full,path_thumb))',
+      category_id: 'eq.cat-1',
+      order: 'created_at.desc,item_id.asc',
+      'items.images.order': 'created_at.asc,id.asc',
+      offset: '0',
+      limit: '9',
+    });
+  });
 
   it('pages item_categories alone, asking only for the item ids', () => {
     const builder = requestOf(
@@ -58,6 +74,10 @@ describe('the queries behind the catalogue page', () => {
     const controller = new AbortController();
     const { signal } = controller;
 
+    expect(
+      requestOf(rawListFirstPage({ categoryId: 'cat-1', to: 8, signal }))
+        .signal,
+    ).toBe(signal);
     expect(
       requestOf(rawListItemIds({ categoryId: 'cat-1', from: 0, to: 8, signal }))
         .signal,

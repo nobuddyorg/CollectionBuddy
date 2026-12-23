@@ -35,9 +35,12 @@ function imported(overrides: Record<string, unknown> = {}) {
 const FILE = new File(['zip'], 'coins.zip');
 
 // The name the hook would give the category importCategory reads out of the archive.
-function namedFromArchive(archivedName: string): string {
+function namedFromArchive(
+  archivedName: string,
+  refusedNames: string[] = [],
+): string {
   const [[{ nameCategory }]] = vi.mocked(importCategory).mock.calls;
-  return nameCategory(archivedName);
+  return nameCategory(archivedName, refusedNames);
 }
 
 function holdImport(): {
@@ -67,19 +70,23 @@ describe('useImportCategory', () => {
 
   it('names the new category apart from the ones already there', async () => {
     const onImported = vi.fn();
+    const onStopped = vi.fn();
     const { result } = renderHook(() => useImportCategory(['Coins']), {
       wrapper,
     });
 
     await act(async () => {
-      await result.current.runImport(FILE, onImported);
+      await result.current.runImport(FILE, { onImported, onStopped });
     });
 
     expect(importCategory).toHaveBeenCalledWith(
       expect.objectContaining({ file: FILE }),
     );
     expect(namedFromArchive('Coins')).toBe('Coins (2)');
+    // Refused by the database: a collection this page never loaded holds that one.
+    expect(namedFromArchive('Coins', ['Coins (2)'])).toBe('Coins (3)');
     expect(onImported).toHaveBeenCalledWith('cat-9');
+    expect(onStopped).not.toHaveBeenCalled();
     expect(await screen.findByTestId('toast')).toHaveTextContent(
       'Imported as "Coins (2)".',
     );
@@ -252,6 +259,31 @@ describe('useImportCategory', () => {
 
 describe('useImportCategory cancel and in-flight guards', () => {
   beforeEach(installImportMocks);
+
+  // Its cleanup may have failed too, which only the caller's list can show.
+  it.each([
+    ['cancelled', new ImportCancelledError()],
+    ['failed', new Error('offline')],
+  ])(
+    'tells the caller when the import is %s, and names no category',
+    async (_end, failure) => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      vi.mocked(importCategory).mockRejectedValue(failure);
+      const onImported = vi.fn();
+      const onStopped = vi.fn();
+      const { result } = renderHook(() => useImportCategory([]), { wrapper });
+
+      await act(async () => {
+        await result.current.runImport(FILE, { onImported, onStopped });
+      });
+
+      expect(onStopped).toHaveBeenCalledOnce();
+      expect(onImported).not.toHaveBeenCalled();
+      consoleError.mockRestore();
+    },
+  );
 
   it('announces a cancelled import instead of reporting it', async () => {
     vi.mocked(importCategory).mockRejectedValue(new ImportCancelledError());

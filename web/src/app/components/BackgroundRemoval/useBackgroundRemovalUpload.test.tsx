@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { PhotoUpload } from '../../data/photoType';
 import type { Sharpness } from '../../lib/photoSharpness';
+import { leavingIsHeld } from '../../lib/useBeforeUnloadGuard.test-support';
 import { ToastProvider } from '../Toast/ToastProvider';
 
 // Spies on the feature's only import() sites: with the opt-in off, neither may ever run.
@@ -232,6 +233,75 @@ describe('useBackgroundRemovalUpload, with the opt-in off', () => {
     await settle();
 
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      [photo, second, third],
+      '2 photos were not added because you left the collection before they were checked.',
+    ],
+    [
+      [photo, second],
+      '1 photo was not added because you left the collection before it was checked.',
+    ],
+  ])(
+    'says how many photos a closed list leaves behind, the one uploaded not among them',
+    async (picked, message) => {
+      checkAnswersOnCue();
+      const { result, unmount } = setup();
+      act(() => result.current.pickPhotos('item-1', picked));
+      await answer('coin.jpg', 'sharp');
+      expect(toastError).not.toHaveBeenCalled();
+
+      unmount();
+
+      expect(toastError).toHaveBeenCalledExactlyOnceWith(message);
+    },
+  );
+
+  it('says nothing on closing once every photo is on its way', async () => {
+    const { result, unmount } = setup();
+    act(() => result.current.pickPhotos('item-1', [photo]));
+    await settle();
+
+    unmount();
+
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('asks before the tab goes while a photo waits for its check or is still uploading', async () => {
+    checkAnswersOnCue();
+    const finish: Array<() => void> = [];
+    const { result, unmount } = setup(
+      vi.fn<Upload>(() => new Promise<void>((resolve) => finish.push(resolve))),
+    );
+    expect(leavingIsHeld()).toBe(false);
+
+    act(() => result.current.pickPhotos('item-1', [photo]));
+    expect(leavingIsHeld()).toBe(true);
+
+    await answer('coin.jpg', 'sharp');
+    expect(leavingIsHeld()).toBe(true);
+
+    await act(async () => finish[0]());
+    expect(leavingIsHeld()).toBe(false);
+    unmount();
+  });
+
+  it('still asks while the second of two photos uploads', async () => {
+    const finish: Array<() => void> = [];
+    const { result, unmount } = setup(
+      vi.fn<Upload>(() => new Promise<void>((resolve) => finish.push(resolve))),
+    );
+    act(() => result.current.pickPhotos('item-1', [photo, photo]));
+    await settle();
+
+    await act(async () => finish[0]());
+    expect(leavingIsHeld()).toBe(true);
+
+    await act(async () => finish[1]());
+    expect(leavingIsHeld()).toBe(false);
+    unmount();
   });
 
   it('does nothing more for a pick of no photo at all', async () => {

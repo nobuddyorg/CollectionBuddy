@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   analyzeMask as analyzeMaskOf,
-  edgeNeighbours,
   ellipseCoverage,
   isOpaque,
+  visitEdgeNeighbours,
   type Ellipse,
 } from './objectMask';
 
@@ -307,7 +307,7 @@ describe('analyzeMask', () => {
     expect(count(mask)).toBe(49);
   });
 
-  // One notch per edge, so only that edge's seeds tell it from a hole; a loop, as Stryker cannot filter it.each.
+  // One notch per edge, so only that edge's seeds tell it from a hole.
   for (const [edge, x, y] of [
     ['top', 2, 0],
     ['bottom', 2, 4],
@@ -414,27 +414,35 @@ describe('isOpaque', () => {
   });
 });
 
-describe('edgeNeighbours', () => {
+describe('visitEdgeNeighbours', () => {
   // A 3x3 grid: 0 1 2 / 3 4 5 / 6 7 8.
+  function neighboursOf(index: number) {
+    const visited: number[] = [];
+    visitEdgeNeighbours({ index, width: 3, pixels: 9 }, (neighbour) =>
+      visited.push(neighbour),
+    );
+    return visited;
+  }
+
   it('gives a middle pixel all four', () => {
-    expect(edgeNeighbours(4, 3, 9)).toEqual([3, 5, 1, 7]);
+    expect(neighboursOf(4)).toEqual([3, 5, 1, 7]);
   });
 
   it('gives a top-left corner only right and below', () => {
-    expect(edgeNeighbours(0, 3, 9)).toEqual([1, 3]);
+    expect(neighboursOf(0)).toEqual([1, 3]);
   });
 
   it('gives a bottom-left corner only right and above', () => {
-    expect(edgeNeighbours(6, 3, 9)).toEqual([7, 3]);
+    expect(neighboursOf(6)).toEqual([7, 3]);
   });
 
   it('gives a bottom-right corner only left and above', () => {
-    expect(edgeNeighbours(8, 3, 9)).toEqual([7, 5]);
+    expect(neighboursOf(8)).toEqual([7, 5]);
   });
 
   it('never wraps from a row start to the previous row end, or back', () => {
-    expect(edgeNeighbours(3, 3, 9)).toEqual([4, 0, 6]);
-    expect(edgeNeighbours(2, 3, 9)).toEqual([1, 5]);
+    expect(neighboursOf(3)).toEqual([4, 0, 6]);
+    expect(neighboursOf(2)).toEqual([1, 5]);
   });
 });
 

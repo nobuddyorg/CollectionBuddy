@@ -1,6 +1,7 @@
 import { SELECTED_CATEGORY_KEY } from './components/CategorySelect/selection';
 import { forgetPrefetchedFirstPage } from './components/ItemList/firstPagePrefetch';
 import { clearImageCache } from './components/ItemList/imageCache';
+import { clearPendingDeletes } from './components/ItemList/pendingDeletes';
 import { removeStoredValue, writeStoredValue } from './lib/browserStorage';
 import {
   RETIRED_GEOCODE_CACHE_KEY,
@@ -22,6 +23,7 @@ const PER_USER_KEYS = [
 export function forgetUserData(): void {
   clearImageCache();
   forgetPrefetchedFirstPage();
+  clearPendingDeletes();
   for (const key of PER_USER_KEYS) removeStoredValue(key);
 }
 

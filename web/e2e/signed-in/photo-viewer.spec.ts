@@ -1,3 +1,5 @@
+import { type Locator } from '@playwright/test';
+
 import { expect, test } from './test';
 
 import { removeEntriesTitled } from './cleanup';
@@ -17,6 +19,12 @@ async function photoCount(token: string, itemId: string) {
     .eq('item_id', itemId);
   if (error) throw error;
   return count ?? 0;
+}
+
+/** A stored photo's name from its signed URL: the uuid both its sizes share. */
+async function storedName(photo: Locator) {
+  const { pathname } = new URL((await photo.getAttribute('src'))!);
+  return pathname.split('/').pop()!.split('.')[0];
 }
 
 test.describe('looking at a photograph full size', () => {
@@ -41,9 +49,28 @@ test.describe('looking at a photograph full size', () => {
         timeout: PHOTO_ARRIVES,
       });
 
+      // Drawn inside the photo, since the card clips an outline around it.
+      const openImage = card.locators.buttons.openImage.first();
+      await page.keyboard.press('Tab');
+      await openImage.focus();
+      await expect
+        .poll(() =>
+          openImage.evaluate(
+            (button) => getComputedStyle(button, '::after').borderTopWidth,
+          ),
+        )
+        .toBe('2px');
+
+      // The card's pair shows thumbnails, so only the viewer asks for the next photo's full size.
+      const nextName = await storedName(card.locators.images.nth(1));
+      const nextFetched = page.waitForRequest((request) => {
+        const file = new URL(request.url()).pathname.split('/').pop()!;
+        return file.startsWith(`${nextName}.`) && !file.includes('.thumb.');
+      });
       await card.do.openImage();
       await expect(app.viewer()).toBeVisible();
       await expect(app.viewer.locators.position).toHaveText('1 / 2');
+      await nextFetched;
 
       // Arrow keys and the buttons drive the same carousel.
       await page.keyboard.press('ArrowRight');
@@ -106,14 +133,8 @@ test.describe('looking at a photograph full size', () => {
   }) => {
     const app = on(page);
     await app.categories.do.open(SEED.viewerCategory);
-    // A stored photo's name from its signed URL: the uuid both its sizes share.
-    const nameOf = async (index: number) =>
-      new URL(
-        (await card.locators.images.nth(index).getAttribute('src'))!,
-      ).pathname
-        .split('/')
-        .pop()!
-        .split('.')[0];
+    const nameOf = (index: number) =>
+      storedName(card.locators.images.nth(index));
 
     const title = uniqueName('Titelbild');
     const card = app.catalogue.card(title);

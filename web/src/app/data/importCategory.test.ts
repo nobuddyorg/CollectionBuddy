@@ -85,8 +85,29 @@ describe('importCategory', () => {
       nameCategory,
       createCategoryRow,
     });
-    expect(nameCategory).toHaveBeenCalledWith('Coins');
+    expect(nameCategory).toHaveBeenCalledWith('Coins', []);
     expect(createCategoryRow).toHaveBeenCalledWith('Coins (2)');
+  });
+
+  // An earlier import whose cleanup failed leaves a collection the page has not listed.
+  it('imports under another name when a collection it did not know of holds the first', async () => {
+    const createCategoryRow = vi.fn(async (name: string) =>
+      name === 'Coins'
+        ? { data: null, error: { code: '23505' } }
+        : { data: { id: 'new-cat-1', name }, error: null },
+    ) as unknown as CreateCategoryRow;
+
+    const { category } = await importCategory({
+      file: await buildArchive(),
+      ...baseFakes(),
+      nameCategory: (archivedName, refusedNames) =>
+        refusedNames.includes(archivedName)
+          ? `${archivedName} (2)`
+          : archivedName,
+      createCategoryRow,
+    });
+
+    expect(category.name).toBe('Coins (2)');
   });
 
   it('does not touch the category at all when creating it fails -- nothing to clean up', async () => {

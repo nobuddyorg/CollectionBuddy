@@ -42,7 +42,7 @@ function renderModal(
     onIndexChange: vi.fn(),
     onClose: vi.fn(),
     onDelete: vi.fn(),
-    onEdit: vi.fn(async () => {}),
+    onEdit: vi.fn(async () => true),
     ...overrides,
   };
   const view = render(
@@ -95,6 +95,7 @@ beforeEach(() => {
 afterEach(() => {
   removeAppRoot();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('the Edit button', () => {
@@ -226,6 +227,42 @@ describe('the Edit button', () => {
     expect(panel()).not.toBeNull();
   });
 
+  it('moves focus into the edit’s panel, and back to Edit once it is cancelled or applied', async () => {
+    renderModal();
+    await openEdits();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Adjust' }));
+    expect(screen.getByRole('group', { name: 'Adjust photo' })).toHaveFocus();
+
+    await userEvent.click(screen.getByTestId('adjust-cancel'));
+    expect(toggle()).toHaveFocus();
+
+    await applyStep(step('first'));
+    expect(toggle()).toHaveFocus();
+  });
+
+  it('gives focus back to Edit once the session is saved', async () => {
+    renderModal();
+    await applyStep(step('first'));
+
+    await userEvent.click(screen.getByTestId('session-save'));
+
+    expect(toggle()).toHaveFocus();
+  });
+
+  it('fetches no other photo ahead while one is being edited', async () => {
+    const nextPhoto = vi.fn();
+    vi.stubGlobal('Image', nextPhoto);
+    renderModal();
+    await openEdits();
+
+    fireEvent.load(screen.getByTestId('viewer-photo'));
+    expect(nextPhoto).not.toHaveBeenCalled();
+
+    await userEvent.click(toggle());
+    expect(nextPhoto).toHaveBeenCalledOnce();
+  });
+
   it('waits while the entry is busy', () => {
     renderModal({ busy: true });
     expect(toggle()).toBeDisabled();
@@ -333,8 +370,8 @@ describe('an edit session', () => {
 
   it('stores every edit as one photo on Save, see-through where the last step was, then ends', async () => {
     const onEdit = vi.fn<
-      (image: ImageEntry, photo: PhotoUpload) => Promise<void>
-    >(async () => {});
+      (image: ImageEntry, photo: PhotoUpload) => Promise<boolean>
+    >(async () => true);
     renderModal({ onEdit });
     await applyStep(step('first'));
     await applyStep(step('second'));
@@ -352,10 +389,10 @@ describe('an edit session', () => {
   });
 
   it('shows it is saving and holds Undo, Cancel and Edit until the save is in', async () => {
-    let finish!: () => void;
+    let finish!: (stored: boolean) => void;
     renderModal({
       onEdit: () =>
-        new Promise<void>((resolve) => {
+        new Promise<boolean>((resolve) => {
           finish = resolve;
         }),
     });
@@ -373,7 +410,34 @@ describe('an edit session', () => {
     expect(toggle()).toBeDisabled();
     await userEvent.keyboard('{Escape}');
     expect(panel()).not.toBeNull();
-    await act(async () => finish());
+    await act(async () => finish(true));
+    expect(panel()).toBeNull();
+  });
+
+  it('keeps every edit when the save failed, to try again', async () => {
+    const onEdit = vi
+      .fn<(image: ImageEntry, photo: PhotoUpload) => Promise<boolean>>()
+      .mockImplementationOnce(async () => {
+        // As a browser does once Save is disabled; jsdom leaves focus on it.
+        (document.activeElement as HTMLElement).blur();
+        return false;
+      })
+      .mockResolvedValueOnce(true);
+    renderModal({ onEdit });
+    await applyStep(step('first'));
+
+    await userEvent.click(screen.getByTestId('session-save'));
+
+    expect(screen.getByTestId('viewer-photo')).toHaveAttribute(
+      'src',
+      'blob:first.png',
+    );
+    expect(screen.getByTestId('session-undo')).toBeEnabled();
+    expect(toggle()).toHaveFocus();
+
+    await userEvent.click(screen.getByTestId('session-save'));
+
+    expect(await onEdit.mock.calls[1][1].file.text()).toBe('first');
     expect(panel()).toBeNull();
   });
 

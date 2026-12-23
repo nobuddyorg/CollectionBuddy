@@ -140,6 +140,47 @@ describe('useItemImages', () => {
       }
     });
 
+    it('signs nothing while the tab is hidden, and at once when it is looked at again', async () => {
+      await withOnePhotographAndFakeTimers();
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      try {
+        vi.mocked(listImagesForItems).mockClear();
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await vi.advanceTimersByTimeAsync(8 * 3600_000);
+        });
+        expect(listImagesForItems).not.toHaveBeenCalled();
+
+        hidden.mockReturnValue(false);
+        await act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        expect(listImagesForItems).toHaveBeenCalledExactlyOnceWith(['item-1']);
+      } finally {
+        hidden.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it('re-signs only the page on screen, not the ones left', async () => {
+      const { result } = await withOnePhotographAndFakeTimers();
+      try {
+        await act(async () => {
+          await result.current.showImages(['item-2'], [row('img-2', 'item-2')]);
+        });
+        vi.mocked(listImagesForItems).mockClear();
+        vi.setSystemTime(Date.now() + 56 * 60_000);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60_000);
+        });
+
+        expect(listImagesForItems).toHaveBeenCalledExactlyOnceWith(['item-2']);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('does nothing once every tracked item has been forgotten', async () => {
       const { result } = await withOnePhotographAndFakeTimers();
       try {

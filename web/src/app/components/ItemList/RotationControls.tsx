@@ -44,9 +44,11 @@ export function RotationControls({
   return (
     <div
       role="group"
+      data-tool-panel
+      tabIndex={-1}
       data-testid="rotation-controls"
       aria-label={t('item_list.rotate_label')}
-      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60"
+      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60 outline-none"
     >
       <div className="flex items-center gap-2">
         <button

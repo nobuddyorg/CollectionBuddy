@@ -4,6 +4,7 @@ import {
   deleteCategory,
   type CategorySummary,
 } from './categories';
+import { createImportedCategory } from './createImportedCategory';
 import { createItemsInCategory, type ImportedItemInsert } from './items';
 import {
   createImageRow,
@@ -31,6 +32,7 @@ import {
 import { isPhotoStorageFull, isQuotaExceeded } from './quota';
 import { ZipLimitError, ZipReadError } from './zip';
 import { openZip, type ZipEntryReader } from './zipReader';
+import { writeWithRetry } from './writeWithRetry';
 import { chunk } from '../lib/chunk';
 import { runPool } from '../lib/pool';
 
@@ -69,12 +71,13 @@ type ItemToCreate = { item: ManifestItem; id: string; createdAt: string };
 type ItemBatchCalls = {
   categoryId: string;
   createItemRows: typeof createItemsInCategory;
+  signal?: AbortSignal;
 };
 
 /** Creates one batch and its links in one transaction, so a failed batch leaves no entry outside the category. */
 async function createImportedItems(
   batch: ItemToCreate[],
-  { categoryId, createItemRows }: ItemBatchCalls,
+  { categoryId, createItemRows, signal }: ItemBatchCalls,
 ): Promise<void> {
   const rows: ImportedItemInsert[] = batch.map(({ item, id, createdAt }) => ({
     id,
@@ -86,7 +89,10 @@ async function createImportedItems(
     place_lng: item.place_lng,
     tags: item.tags,
   }));
-  const { error } = await createItemRows(categoryId, rows);
+  const error = await writeWithRetry({
+    write: () => createItemRows(categoryId, rows),
+    signal,
+  });
   if (error) throw new ImportError('Could not create items', { cause: error });
 }
 
@@ -150,17 +156,14 @@ type OnProgress = (progress: ImportProgress) => void;
 async function createAllItems({
   toCreate,
   calls,
-  signal,
   onProgress,
 }: {
   toCreate: ItemToCreate[];
   calls: ItemBatchCalls;
-  signal?: AbortSignal;
   onProgress?: OnProgress;
 }): Promise<void> {
   let done = 0;
   for (const batch of chunk(toCreate, ITEM_INSERT_BATCH_SIZE)) {
-    checkCancelled(signal);
     await createImportedItems(batch, calls);
     done += batch.length;
     onProgress?.({ phase: 'items', done, total: toCreate.length });
@@ -237,7 +240,7 @@ async function discardPartialImport({
   }
 }
 
-/** Imports an archive as a new category; `nameCategory` turns the archived name into one trusted as unique. */
+/** Imports an archive as a new category; `nameCategory` turns the archived name into one apart from those the page knows and those already refused. */
 export async function importCategory({
   file,
   nameCategory,
@@ -255,7 +258,7 @@ export async function importCategory({
   compressThumb = realCompressThumb,
 }: {
   file: Blob;
-  nameCategory: (archivedName: string) => string;
+  nameCategory: (archivedName: string, refusedNames: string[]) => string;
   onProgress?: OnProgress;
   /** Checked between phases, between items and before every retry. */
   signal?: AbortSignal;
@@ -279,8 +282,9 @@ export async function importCategory({
   const { entries, prefix, manifest } = await openArchive(file);
 
   checkCancelled(signal);
-  const { data: category, error: categoryError } = await createCategoryRow(
-    nameCategory(manifest.category.name),
+  const { data: category, error: categoryError } = await createImportedCategory(
+    createCategoryRow,
+    (refusedNames) => nameCategory(manifest.category.name, refusedNames),
   );
   if (categoryError) {
     throw new ImportError('Could not create category', {
@@ -308,8 +312,7 @@ export async function importCategory({
     }));
     await createAllItems({
       toCreate,
-      calls: { categoryId: category.id, createItemRows },
-      signal,
+      calls: { categoryId: category.id, createItemRows, signal },
       onProgress,
     });
     const photoTasks = importPhotoTasks(toCreate, importedAt);

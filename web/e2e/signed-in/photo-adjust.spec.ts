@@ -106,9 +106,12 @@ test.describe('editing a stored photo', () => {
     await expect(viewer.locators.editTools).toBeVisible();
     await viewer.do.rotate();
     await expect(viewer.locators.editTools).toHaveCount(0);
+    // Its button is gone, so focus goes to the panel that took its place.
+    await expect(viewer.locators.rotation.controls).toBeFocused();
     await viewer.do.cancelRotation();
     // Back to the session, its edits under Edit again.
     await expect(viewer.locators.editTools).toBeVisible();
+    await expect(viewer.locators.buttons.edit).toBeFocused();
 
     await page.keyboard.press('Escape');
     await expect(viewer.locators.editTools).toHaveCount(0);

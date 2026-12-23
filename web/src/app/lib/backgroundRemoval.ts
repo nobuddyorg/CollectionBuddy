@@ -14,7 +14,7 @@ export type { Crop, Cutout, CutoutProgress };
 const MODEL_FILE = 'isnet-general-use-fp16.onnx';
 const MAX_SIDE = 2048;
 const MARGIN = 0.08;
-const MIN_FILL_RATIO = 0.95;
+const MIN_FILL_RATIO = 0.985;
 
 export class NoObjectFoundError extends Error {
   constructor() {

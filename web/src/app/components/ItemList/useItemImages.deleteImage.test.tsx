@@ -73,7 +73,7 @@ describe('useItemImages deleteImage', () => {
       void result.current.deleteImage('item-1', image);
     });
     await acceptConfirmation();
-    expect(result.current.images['item-1']).toEqual([]);
+    expect(result.current.images).not.toHaveProperty('item-1');
     expect(createSignedUrls).not.toHaveBeenCalled();
 
     await commitDeferredDelete();
@@ -83,7 +83,7 @@ describe('useItemImages deleteImage', () => {
     });
   });
 
-  it('tolerates undo for an item with no tracked images yet', async () => {
+  it('tolerates a failed delete for an item with no tracked images yet', async () => {
     vi.mocked(removeImageObjects).mockResolvedValue({ error: null } as never);
     vi.mocked(deleteImageRow).mockResolvedValue({
       data: null,
@@ -97,7 +97,8 @@ describe('useItemImages deleteImage', () => {
     await acceptConfirmation();
     await commitDeferredDelete();
 
-    expect(result.current.images['item-1']).toEqual([image]);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(result.current.images).not.toHaveProperty('item-1');
   });
 
   it('keeps the photograph when the confirmation is declined', async () => {

@@ -65,13 +65,13 @@ select lives_ok(
   'a photograph record whose thumbnail names its own item is accepted'
 );
 
--- 0028 validated it, so no row written before 0019 still names another entry's photograph.
+-- 0028 validated 0019's, so no older row still names another entry's photograph; 0045's length limit waits for a check that production holds no longer path.
 select is(
   (select array_agg(conname::text order by conname)
    from pg_catalog.pg_constraint
    where conrelid = 'public.images'::regclass and not convalidated),
-  null,
-  'every constraint on images holds for every row, not only for writes since it was added'
+  array['images_paths_length'],
+  'every constraint on images but the path length holds for every row, not only for writes since it was added'
 );
 
 -- Re-sharing the same (category, email) is a clear conflict, never a second grant (TEST_STRATEGY.md §8, idempotency).

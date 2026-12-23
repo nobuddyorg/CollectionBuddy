@@ -70,6 +70,34 @@ describe('useSignOut', () => {
     expectSessionEnded();
   });
 
+  it('waits for a delete that has already started before it ends the session', async () => {
+    signOut.mockResolvedValue({ error: null });
+    let finish = () => {};
+    const { result } = setUp();
+    act(() =>
+      result.current.toast.success('Entry deleted', {
+        onExpire: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      }),
+    );
+    act(() => screen.getByTestId('toast-close').click());
+
+    let signingOut = Promise.resolve();
+    await act(async () => {
+      signingOut = result.current.signOut();
+    });
+    expect(signOut).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finish();
+      await signingOut;
+    });
+    expect(signOut).toHaveBeenCalledOnce();
+    expectSessionEnded();
+  });
+
   // auth-js returns this without removing the stored session: an expired token it cannot refresh offline.
   it('reports a sign-out that could not reach the server, and still removes the stored session here', async () => {
     const error = new Error('Failed to fetch');

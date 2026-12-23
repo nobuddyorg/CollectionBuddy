@@ -10,6 +10,7 @@ import {
 } from '../../data/images';
 import { ToastConfirmWrapper } from '../providers.test-support';
 import { clearImageCache } from './imageCache';
+import { clearPendingDeletes } from './pendingDeletes';
 import { useItemImages } from './useItemImages';
 import type { ImageEntry } from './types';
 
@@ -62,6 +63,7 @@ export function acceptsUploads() {
 export function resetImageTestState() {
   vi.clearAllMocks();
   clearImageCache();
+  clearPendingDeletes();
   window.localStorage.setItem('lang', 'en');
 }
 
@@ -82,7 +84,7 @@ export async function withOnePhotograph() {
   });
   const hook = renderItemImages();
   await act(async () => {
-    await hook.result.current.refreshAllImages(['item-1']);
+    await hook.result.current.showImages(['item-1'], [row('img-1', 'item-1')]);
   });
   return hook;
 }

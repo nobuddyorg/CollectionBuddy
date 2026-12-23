@@ -1,9 +1,10 @@
 import { expect, test } from '../test';
 import { SEED } from '../fixtures';
-import { clearCollection, freshCollector } from '../collectors';
+import { clearCollection, fileEntry, freshCollector } from '../collectors';
 import {
   apiAs,
   context,
+  editorShare,
   ownedCategoryId,
   seededEntryId,
   share,
@@ -248,5 +249,59 @@ test.describe('per-owner quotas', () => {
       .from('items')
       .insert({ title: 'Tag probe', tags: ['short', 't'.repeat(101)] });
     expect(tagError?.code).toBe('23514');
+  });
+
+  // Storage refuses a request over about 1 MB, so rows with endless paths would stop the owner deleting the entry, even after the grant ends.
+  test('an editor cannot record a photograph whose path is past 300 bytes on the owner’s entry', async () => {
+    const { token, otherToken, otherUserId } = context();
+    const owner = apiAs(token);
+    const { data: category, error: categoryError } = await owner
+      .from('categories')
+      .insert({ name: `path-length-probe-${crypto.randomUUID()}` })
+      .select('id')
+      .single();
+    if (categoryError) throw categoryError;
+
+    try {
+      const itemId = await fileEntry(owner, {
+        categoryId: category.id,
+        fields: { title: 'Path length probe' },
+      });
+      await editorShare(token, category.id);
+      const prefix = `${otherUserId}/${itemId}/`;
+      const recordAsEditor = (paths: {
+        path_full: string;
+        path_thumb?: string;
+      }) =>
+        apiAs(otherToken)
+          .from('images')
+          .insert({ item_id: itemId, ...paths });
+
+      const { error: fullError } = await recordAsEditor({
+        path_full: prefix.padEnd(301, 'f'),
+      });
+      expect(fullError?.code).toBe('23514');
+      expect(fullError?.message).toContain('images_paths_length');
+      const { error: thumbError } = await recordAsEditor({
+        path_full: `${prefix}short.webp`,
+        path_thumb: prefix.padEnd(301, 't'),
+      });
+      expect(thumbError?.code).toBe('23514');
+      expect(thumbError?.message).toContain('images_paths_length');
+
+      // The same grant records one at the limit, so only the length was refused.
+      const { error: withinError } = await recordAsEditor({
+        path_full: prefix.padEnd(300, 'f'),
+        path_thumb: prefix.padEnd(300, 't'),
+      });
+      expect(withinError).toBeNull();
+    } finally {
+      // Takes the grant with it; its last link gone, the entry goes too, and its photograph's row.
+      const { error } = await owner
+        .from('categories')
+        .delete()
+        .eq('id', category.id);
+      if (error) throw error;
+    }
   });
 });

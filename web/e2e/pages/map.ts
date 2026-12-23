@@ -15,6 +15,7 @@ interface MapView {
   locators: {
     buttons: {
       close: Locator;
+      closePopup: Locator;
       frameAll: Locator;
       zoomIn: Locator;
       zoomOut: Locator;
@@ -40,6 +41,7 @@ export function initMap(page: Page): MapView {
   const locators = {
     buttons: {
       close: page.getByTestId('dialog-close'),
+      closePopup: page.locator('.leaflet-popup-close-button'),
       frameAll: page.getByTestId('frame-all-pins'),
       zoomIn: page.locator('.leaflet-control-zoom-in'),
       zoomOut: page.locator('.leaflet-control-zoom-out'),

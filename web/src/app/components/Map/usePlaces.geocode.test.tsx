@@ -43,6 +43,7 @@ describe('usePlaces geocoding', () => {
     ]);
     expect(result.current.error).toBe(false);
     expect(updateItemsPlace).toHaveBeenCalledWith({
+      place: 'Cologne',
       ids: ['row-1', 'row-2'],
       payload: { place_lat: 50.94, place_lng: 6.96 },
     });

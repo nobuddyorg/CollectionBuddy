@@ -69,6 +69,12 @@ export function importPartialMessage(
   return t('category_select.import_partial', counts);
 }
 
+/** What the caller does once a run ends: with the new category, or failed or cancelled, which can leave a half-built one behind. */
+type ImportOutcome = {
+  onImported?: (categoryId: string) => void;
+  onStopped?: () => void;
+};
+
 export function useImportCategory(existingCategoryNames: string[]) {
   const { t } = useI18n();
   const toast = useToast();
@@ -77,7 +83,7 @@ export function useImportCategory(existingCategoryNames: string[]) {
   const controllerRef = useRef<AbortController | null>(null);
 
   const runImport = useCallback(
-    async (file: File, onImported?: (categoryId: string) => void) => {
+    async (file: File, { onImported, onStopped }: ImportOutcome = {}) => {
       if (progress) return;
       const controller = new AbortController();
       controllerRef.current = controller;
@@ -88,8 +94,11 @@ export function useImportCategory(existingCategoryNames: string[]) {
         const result = await importCategory({
           file,
           // "Coins (2)" if taken, named from the one read of the archive importCategory makes.
-          nameCategory: (archivedName) =>
-            uniqueCategoryName(archivedName, existingCategoryNames),
+          nameCategory: (archivedName, refusedNames) =>
+            uniqueCategoryName(archivedName, [
+              ...existingCategoryNames,
+              ...refusedNames,
+            ]),
           onProgress: setProgress,
           signal: controller.signal,
         });
@@ -118,6 +127,7 @@ export function useImportCategory(existingCategoryNames: string[]) {
               : t('category_select.import_error'),
           );
         }
+        onStopped?.();
       } finally {
         controllerRef.current = null;
         setProgress(null);

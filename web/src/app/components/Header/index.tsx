@@ -14,6 +14,7 @@ export default function Header({
 }: HeaderProps) {
   const { open: menuOpen, toggle, close, anchorRef, panelRef } = useMenu();
   const { t } = useI18n();
+  const accountMenu = t('header.account_menu');
 
   const deleteAccount = () => {
     // The item unmounts with the menu, so the trigger is what the confirmation returns focus to.
@@ -75,14 +76,18 @@ export default function Header({
             aria-haspopup="true"
             aria-controls="user-menu"
             aria-expanded={menuOpen ? 'true' : 'false'}
-            aria-label={t('header.account_menu')}
-            title={user.email || t('header.title')}
+            aria-label={
+              user.email ? `${accountMenu}: ${user.email}` : accountMenu
+            }
+            title={accountMenu}
           >
             <Icon icon={IconType.Google} className="w-5 h-5" />
             <span className="text-sm text-muted-foreground max-sm:hidden">
               {user.email}
             </span>
-            <span className="text-xs text-muted-foreground">▾</span>
+            <span aria-hidden="true" className="text-xs text-muted-foreground">
+              ▾
+            </span>
           </button>
 
           <div ref={panelRef}>

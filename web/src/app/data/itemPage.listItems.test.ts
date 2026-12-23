@@ -35,7 +35,57 @@ describe('listItems', () => {
       error: null,
     });
   }
-  const params = { categoryId: 'cat-1', search: '', from: 0, to: 8 };
+  const firstPage = { categoryId: 'cat-1', search: '', from: 0, to: 8 };
+  // Past the first page: the ids, then their entries.
+  const params = { categoryId: 'cat-1', search: '', from: 9, to: 17 };
+
+  describe('on the first page', () => {
+    const photographs = [photo('1', 'a'), photo('2', 'a')];
+    const links = [
+      { items: { ...itemRow('a', photographs), cover_image_id: '2' } },
+      // The link of an entry an editor filed: the category's owner reads the one, not the other.
+      { items: null },
+      { items: { ...itemRow('b', [photo('3', 'b')]), cover_image_id: null } },
+    ];
+
+    it('reads the entries in one request beside the count, in the order they are linked, each cover first', async () => {
+      const rawFirstPage = vi
+        .fn()
+        .mockResolvedValue({ data: links, error: null });
+      const rawIds = vi.fn();
+      const rawItems = vi.fn();
+      const rawCount = vi.fn().mockResolvedValue({ count: 12, error: null });
+
+      const page = await listItems(firstPage, {
+        rawFirstPage,
+        rawIds,
+        rawItems,
+        rawCount,
+      });
+
+      expect(page).toEqual({
+        data: [item('a'), item('b')],
+        error: null,
+        count: 12,
+        imageRows: [photo('2', 'a'), photo('1', 'a'), photo('3', 'b')],
+      });
+      expect(rawFirstPage).toHaveBeenCalledExactlyOnceWith(firstPage);
+      expect(rawCount).toHaveBeenCalledExactlyOnceWith(firstPage);
+      expect(rawIds).not.toHaveBeenCalled();
+      expect(rawItems).not.toHaveBeenCalled();
+    });
+
+    it('returns no data and a null count when the read errors', async () => {
+      const error = new Error('boom');
+
+      const page = await listItems(firstPage, {
+        rawFirstPage: vi.fn().mockResolvedValue({ data: null, error }),
+        rawCount: vi.fn().mockResolvedValue({ count: 5, error: null }),
+      });
+
+      expect(page).toEqual({ data: null, error, count: null, imageRows: null });
+    });
+  });
 
   it("puts each entry's chosen cover first among the page's photographs, and leaves it off the entry", async () => {
     const photo = (itemId: string, id: string) => ({
@@ -187,7 +237,9 @@ describe('listItems', () => {
 
   it('returns no data and a null count when the count request errors, even though the page succeeded', async () => {
     const rawIds = idsPage('a');
-    const rawItems = vi.fn();
+    const rawItems = vi
+      .fn()
+      .mockResolvedValue({ data: [itemRow('a')], error: null });
     const rawCount = vi
       .fn()
       .mockResolvedValue({ count: null, error: new Error('boom') });
@@ -202,7 +254,6 @@ describe('listItems', () => {
     expect(error).toBeInstanceOf(Error);
     expect(count).toBeNull();
     expect(imageRows).toBeNull();
-    expect(rawItems).not.toHaveBeenCalled();
   });
 
   it('returns no data and a null count when the by-id read errors', async () => {
@@ -248,7 +299,7 @@ describe('listItems, once a search term earns a filter', () => {
   });
 
   it('calls the search RPC instead of the plain list/count pair', async () => {
-    const rawIds = vi.fn();
+    const rawFirstPage = vi.fn();
     const rawCount = vi.fn();
     const rawSearch = vi
       .fn()
@@ -256,10 +307,10 @@ describe('listItems, once a search term earns a filter', () => {
 
     await listItems(
       { categoryId: 'cat-1', search: 'coin', from: 0, to: 8 },
-      { rawIds, rawCount, rawSearch },
+      { rawFirstPage, rawCount, rawSearch },
     );
 
-    expect(rawIds).not.toHaveBeenCalled();
+    expect(rawFirstPage).not.toHaveBeenCalled();
     expect(rawCount).not.toHaveBeenCalled();
     expect(rawSearch).toHaveBeenCalledWith({
       categoryId: 'cat-1',
@@ -271,17 +322,17 @@ describe('listItems, once a search term earns a filter', () => {
   });
 
   it('narrows the page to one place through the same RPC, with no pattern when there is no search', async () => {
-    const rawIds = vi.fn();
+    const rawFirstPage = vi.fn();
     const rawSearch = vi
       .fn()
       .mockResolvedValue({ data: [searchRow('a', 1)], error: null });
 
     const { count } = await listItems(
       { categoryId: 'cat-1', search: '', place: 'Garmisch', from: 0, to: 8 },
-      { rawIds, rawSearch },
+      { rawFirstPage, rawSearch },
     );
 
-    expect(rawIds).not.toHaveBeenCalled();
+    expect(rawFirstPage).not.toHaveBeenCalled();
     expect(count).toBe(1);
     expect(rawSearch).toHaveBeenCalledWith({
       categoryId: 'cat-1',
@@ -311,7 +362,7 @@ describe('listItems, once a search term earns a filter', () => {
   });
 
   it('narrows the page to one tag through the same RPC, beside a place and a search', async () => {
-    const rawIds = vi.fn();
+    const rawFirstPage = vi.fn();
     const rawSearch = vi
       .fn()
       .mockResolvedValue({ data: [searchRow('a', 1)], error: null });
@@ -325,10 +376,10 @@ describe('listItems, once a search term earns a filter', () => {
         from: 0,
         to: 8,
       },
-      { rawIds, rawSearch },
+      { rawFirstPage, rawSearch },
     );
 
-    expect(rawIds).not.toHaveBeenCalled();
+    expect(rawFirstPage).not.toHaveBeenCalled();
     expect(count).toBe(1);
     expect(rawSearch).toHaveBeenCalledWith({
       categoryId: 'cat-1',
@@ -357,30 +408,30 @@ describe('listItems, once a search term earns a filter', () => {
 
   it('reads an empty tag as every tag, the plain page', async () => {
     const rawSearch = vi.fn();
-    const rawIds = vi.fn().mockResolvedValue({ data: [], error: null });
+    const rawFirstPage = vi.fn().mockResolvedValue({ data: [], error: null });
     const rawCount = vi.fn().mockResolvedValue({ count: 0, error: null });
 
     await listItems(
       { categoryId: 'cat-1', search: '', place: '', tag: '', from: 0, to: 8 },
-      { rawIds, rawCount, rawSearch },
+      { rawFirstPage, rawCount, rawSearch },
     );
 
     expect(rawSearch).not.toHaveBeenCalled();
-    expect(rawIds).toHaveBeenCalled();
+    expect(rawFirstPage).toHaveBeenCalled();
   });
 
   it('reads an empty place as every place, the plain page', async () => {
     const rawSearch = vi.fn();
-    const rawIds = vi.fn().mockResolvedValue({ data: [], error: null });
+    const rawFirstPage = vi.fn().mockResolvedValue({ data: [], error: null });
     const rawCount = vi.fn().mockResolvedValue({ count: 0, error: null });
 
     await listItems(
       { categoryId: 'cat-1', search: '', place: '', from: 0, to: 8 },
-      { rawIds, rawCount, rawSearch },
+      { rawFirstPage, rawCount, rawSearch },
     );
 
     expect(rawSearch).not.toHaveBeenCalled();
-    expect(rawIds).toHaveBeenCalled();
+    expect(rawFirstPage).toHaveBeenCalled();
   });
 
   it('strips total_count and the photographs off each row and reads the exact total from it', async () => {
@@ -510,17 +561,17 @@ describe('listItems, once a search term earns a filter', () => {
   });
 
   it('leaves the plain list/count pair in charge for a term below the minimum length', async () => {
-    const rawIds = vi.fn().mockResolvedValue({ data: [], error: null });
+    const rawFirstPage = vi.fn().mockResolvedValue({ data: [], error: null });
     const rawCount = vi.fn().mockResolvedValue({ count: 0, error: null });
     const rawSearch = vi.fn();
 
     await listItems(
       { categoryId: 'cat-1', search: 'ab', from: 0, to: 8 },
-      { rawIds, rawCount, rawSearch },
+      { rawFirstPage, rawCount, rawSearch },
     );
 
     expect(rawSearch).not.toHaveBeenCalled();
-    expect(rawIds).toHaveBeenCalled();
+    expect(rawFirstPage).toHaveBeenCalled();
     expect(rawCount).toHaveBeenCalled();
   });
 });

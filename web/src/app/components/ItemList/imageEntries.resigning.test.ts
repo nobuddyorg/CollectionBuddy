@@ -180,11 +180,35 @@ describe('re-signing that fails', () => {
 describe('itemsDueForResigning', () => {
   beforeEach(clearImageCache);
 
+  // Every item given is on the page, as it is until the collector pages on.
+  const dueAt = (images: Record<string, ImageEntry[]>, now: number) =>
+    itemsDueForResigning({
+      images,
+      pageItemIds: new Set(Object.keys(images)),
+      now,
+    });
+
+  it('names nothing of a page left, however old its signatures', () => {
+    cacheSignedUrls(
+      [
+        ['p/left.webp', 'u'],
+        ['p/on.webp', 'u'],
+      ],
+      T0,
+    );
+
+    expect(
+      itemsDueForResigning({
+        images: { left: [shown('p/left.webp')], on: [shown('p/on.webp')] },
+        pageItemIds: new Set(['on']),
+        now: T0 + DUE_AFTER,
+      }),
+    ).toEqual(['on']);
+  });
+
   it('names nothing while every shown signature is fresh', () => {
     cacheSignedUrls([['p/a.webp', 'u']], T0);
-    expect(
-      itemsDueForResigning({ 'item-1': [shown('p/a.webp')] }, T0 + 1000),
-    ).toEqual([]);
+    expect(dueAt({ 'item-1': [shown('p/a.webp')] }, T0 + 1000)).toEqual([]);
   });
 
   // A page re-shown from the cache carries its old signatures, and they come due on their own clock.
@@ -193,7 +217,7 @@ describe('itemsDueForResigning', () => {
     cacheSignedUrls([['p/page-2.webp', 'u']], T0 + 50 * 60_000);
 
     expect(
-      itemsDueForResigning(
+      dueAt(
         {
           'item-1': [shown('p/page-1.webp')],
           'item-2': [shown('p/page-2.webp')],
@@ -208,7 +232,7 @@ describe('itemsDueForResigning', () => {
     cacheSignedUrls([['p/a.webp', 'u']], T0 + DUE_AFTER);
 
     expect(
-      itemsDueForResigning(
+      dueAt(
         { 'item-1': [shown('p/a.webp', 'p/a.thumb.webp')] },
         T0 + DUE_AFTER,
       ),
@@ -217,9 +241,9 @@ describe('itemsDueForResigning', () => {
 
   it('names an item still showing a signature a failed re-sign left behind', () => {
     cacheSignedUrls([['p/a.webp', 'u']], T0);
-    expect(
-      itemsDueForResigning({ 'item-1': [shown('p/a.webp')] }, T0 + DUE_AFTER),
-    ).toEqual(['item-1']);
+    expect(dueAt({ 'item-1': [shown('p/a.webp')] }, T0 + DUE_AFTER)).toEqual([
+      'item-1',
+    ]);
   });
 
   it('ignores photographs the card does not show signed', () => {
@@ -236,7 +260,7 @@ describe('itemsDueForResigning', () => {
     cacheSignedUrls([['p/b.webp', 'v']], T0);
 
     expect(
-      itemsDueForResigning(
+      dueAt(
         {
           'item-1': [shown('p/a.webp'), unsignedPastThePlates],
           'item-2': [thumbnailNotShown],

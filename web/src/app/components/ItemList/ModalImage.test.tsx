@@ -11,7 +11,6 @@ import {
 } from '../CenteredModal/appRoot.test-support';
 import { useEscapeToClose } from '../CenteredModal/useEscapeToClose';
 import { ModalImage } from './ModalImage';
-import { openEdits } from './viewerTools.test-support';
 import type { ImageEntry } from './types';
 
 const photo = (name: string): ImageEntry => ({
@@ -102,6 +101,44 @@ describe('ModalImage', () => {
     expect(screen.getByRole('img')).not.toHaveClass('bg-white');
   });
 
+  describe('fetching the next photo ahead', () => {
+    let requested: string[] = [];
+    beforeEach(() => {
+      requested = [];
+      vi.stubGlobal(
+        'Image',
+        class {
+          set src(url: string) {
+            requested.push(url);
+          }
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const three = [photo('a'), photo('b'), photo('c')];
+
+    it('asks for it only once the shown one has loaded', () => {
+      renderModal({ images: three });
+      expect(requested).toEqual([]);
+
+      fireEvent.load(screen.getByTestId('viewer-photo'));
+
+      expect(requested).toEqual(['https://example.test/b.webp']);
+    });
+
+    it('goes on from the last photo to the first', () => {
+      renderModal({ images: three, index: 2 });
+      fireEvent.load(screen.getByTestId('viewer-photo'));
+      expect(requested).toEqual(['https://example.test/a.webp']);
+    });
+
+    it('asks for nothing where there is only one', () => {
+      renderModal();
+      fireEvent.load(screen.getByTestId('viewer-photo'));
+      expect(requested).toEqual([]);
+    });
+  });
+
   it('fetches the full-size image without credentials', () => {
     renderModal();
     expect(screen.getByRole('img')).toHaveAttribute('crossorigin', 'anonymous');
@@ -157,14 +194,6 @@ describe('ModalImage', () => {
   });
 
   describe('removing the background of the current photograph', () => {
-    it('is not offered unless this browser opted in', async () => {
-      renderModal();
-      await openEdits();
-      expect(
-        screen.queryByRole('button', { name: 'Remove background' }),
-      ).toBeNull();
-    });
-
     it('is not offered to a viewer of a shared collection', () => {
       renderModal({ offerRemoveBackground: true, readOnly: true });
       expect(screen.queryByRole('button', { name: 'Edit photo' })).toBeNull();

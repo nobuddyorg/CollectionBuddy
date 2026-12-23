@@ -8,13 +8,18 @@ import {
 import { createSignedUrls, downloadImageObject } from '../../data/images';
 import {
   FINGERPRINT_MODEL,
-  fingerprintPhoto,
   openFingerprinter,
   type DownloadProgress,
 } from '../../lib/fingerprint';
+import type { PhotoView } from '../../lib/fingerprintTensor';
 import { toVectorText } from '../../lib/vectorText';
 import { indexPhotographs, type BackfillProgress } from './backfill';
-import { lookupResultOf, shownPath, type LookupResult } from './lookupResult';
+import {
+  lookupResultOf,
+  mergeNearest,
+  shownPath,
+  type LookupResult,
+} from './lookupResult';
 
 export {
   isFingerprintModelCached,
@@ -24,18 +29,58 @@ export {
 // More than a result shows, so a near-duplicate of another entry cannot crowd the true one out of the cut.
 const CANDIDATES = 12;
 
+// The stored look first; then, for an item small in the photo or lying turned, what the evaluation in design-decisions.md gained most from first.
+const VIEWS: PhotoView[] = [
+  {},
+  { cropShare: 0.6 },
+  { quarterTurns: 2 },
+  { quarterTurns: 1 },
+  { quarterTurns: 3 },
+];
+
 export type LookupAnswer = {
   result: LookupResult;
   /** Signed thumbnail URLs by path; a path that would not sign is missing and its card shows no photo. */
   photoUrls: Record<string, string>;
 };
 
+type SharedFingerprinter = {
+  fingerprinter: ReturnType<typeof openFingerprinter>;
+  pending: number;
+};
+
+// Uploads do not wait for their indexing, so photographs added together overlap and share one open model.
+let shared: SharedFingerprinter | null = null;
+
+function forget(held: SharedFingerprinter) {
+  if (shared === held) shared = null;
+}
+
+async function fingerprintNew(photo: Blob): Promise<Float32Array> {
+  shared ??= { fingerprinter: openFingerprinter(), pending: 0 };
+  const held = shared;
+  held.pending += 1;
+  try {
+    return await held.fingerprinter.fingerprint(photo);
+  } catch (error: unknown) {
+    // Its worker may be broken, so the next photograph opens another.
+    forget(held);
+    throw error;
+  } finally {
+    held.pending -= 1;
+    if (held.pending === 0) {
+      held.fingerprinter.close();
+      forget(held);
+    }
+  }
+}
+
 /** Stores a just-uploaded photograph's fingerprint; throws so the caller can log it. */
 export async function indexNewPhotograph(
   imageId: string,
   photo: Blob,
 ): Promise<void> {
-  const fingerprint = await fingerprintPhoto(photo);
+  const fingerprint = await fingerprintNew(photo);
   const { error } = await insertFingerprints([
     { imageId, model: FINGERPRINT_MODEL, embedding: toVectorText(fingerprint) },
   ]);
@@ -57,23 +102,48 @@ async function signedPhotos(
   );
 }
 
-/** The entries that look like `photo`: fingerprinted here, compared in the database; the photo itself is never sent. */
-export async function lookUp(
-  photo: Blob,
-  options: {
-    onProgress?: (progress: DownloadProgress) => void;
-    signal?: AbortSignal;
-  },
-): Promise<LookupAnswer> {
-  const fingerprint = await fingerprintPhoto(photo, options);
-  options.signal?.throwIfAborted();
+type LookupOptions = {
+  onProgress?: (progress: DownloadProgress) => void;
+  signal?: AbortSignal;
+};
+
+async function findNearest(fingerprint: Float32Array): Promise<SimilarEntry[]> {
   const { data, error } = await findSimilarEntries({
     embedding: toVectorText(fingerprint),
     model: FINGERPRINT_MODEL,
     count: CANDIDATES,
   });
   if (error) throw error;
-  const result = lookupResultOf(data);
+  return data;
+}
+
+/** The nearest entries over every view of `photo` it takes: one that finds a strong match, or an empty index, ends the search. */
+async function nearestEntries(
+  photo: Blob,
+  options: LookupOptions,
+): Promise<SimilarEntry[]> {
+  const fingerprinter = openFingerprinter(options);
+  try {
+    let nearest: SimilarEntry[] = [];
+    for (const view of VIEWS) {
+      const fingerprint = await fingerprinter.fingerprint(photo, view);
+      options.signal?.throwIfAborted();
+      nearest = mergeNearest(nearest, await findNearest(fingerprint));
+      if (nearest.length === 0) break;
+      if (lookupResultOf(nearest).kind === 'strong') break;
+    }
+    return nearest;
+  } finally {
+    fingerprinter.close();
+  }
+}
+
+/** The entries that look like `photo`: fingerprinted here, compared in the database; the photo itself is never sent. */
+export async function lookUp(
+  photo: Blob,
+  options: LookupOptions,
+): Promise<LookupAnswer> {
+  const result = lookupResultOf(await nearestEntries(photo, options));
   const photoUrls = await signedPhotos(
     result.kind === 'nothing' ? [] : result.matches,
   );

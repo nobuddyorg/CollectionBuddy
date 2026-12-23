@@ -138,27 +138,46 @@ describe('ItemList photographs for the page', () => {
     expect(images.refreshAllImages).not.toHaveBeenCalled();
   });
 
-  it('lists the photographs itself when the carried rows are for other items', () => {
+  const pageRead = () => ({ itemIdsKey: 'a,b', rows });
+
+  it('leaves the photographs alone when an entry goes or comes back without a new read', () => {
     const images = defaultImagesState();
     useItemImagesMock.mockReturnValue(images);
-    useItemsMock.mockReturnValue(
-      itemsState({
-        items: [item('b')],
-        total: 1,
-        pageImages: { itemIdsKey: 'a,b', rows },
-      }),
-    );
+    const pageImages = pageRead();
+    const both = [item('a'), item('b')];
+    useItemsMock.mockReturnValue(itemsState({ items: both, pageImages }));
+    const { rerender } = renderList();
+    images.showImages.mockClear();
 
-    renderList();
+    for (const items of [[item('b')], both]) {
+      useItemsMock.mockReturnValue(itemsState({ items, pageImages }));
+      rerender(listTree());
+    }
 
-    expect(images.refreshAllImages).toHaveBeenCalledWith(['b']);
     expect(images.showImages).not.toHaveBeenCalled();
+    expect(images.refreshAllImages).not.toHaveBeenCalled();
+  });
+
+  it('shows the rows of a new read even when it lists the same entries', () => {
+    const images = defaultImagesState();
+    useItemImagesMock.mockReturnValue(images);
+    const items = [item('a'), item('b')];
+    useItemsMock.mockReturnValue(itemsState({ items, pageImages: pageRead() }));
+    const { rerender } = renderList();
+    images.showImages.mockClear();
+
+    useItemsMock.mockReturnValue(itemsState({ items, pageImages: pageRead() }));
+    rerender(listTree());
+
+    expect(images.showImages).toHaveBeenCalledExactlyOnceWith(['a', 'b'], rows);
   });
 
   it('asks for no photographs for an empty page', () => {
     const images = defaultImagesState();
     useItemImagesMock.mockReturnValue(images);
-    useItemsMock.mockReturnValue(itemsState());
+    useItemsMock.mockReturnValue(
+      itemsState({ pageImages: { itemIdsKey: '', rows: [] } }),
+    );
 
     renderList();
 

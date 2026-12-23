@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   createImageRow,
   deleteImageRow,
@@ -20,17 +20,23 @@ import {
   entryPaths,
   groupImageRows,
   keepingShown,
+  mergeSigned,
   RENDERABLE_PLATES,
   signAllEntries,
   signEntries,
-  withoutRows,
 } from './imageEntries';
 import type { PhotoUpload } from '../../data/photoType';
 import { idAfter } from '../../lib/idAfter';
-import { restoreAt } from '../../lib/optimistic';
 import { useSyncedRef } from '../../lib/useSyncedRef';
 import { storePhotoPair } from './storePhoto';
 import { indexInBackground } from '../Lookup/indexInBackground';
+import {
+  hideDeleted,
+  readHiddenIds,
+  showAgain,
+  useHiddenIds,
+  withoutHidden,
+} from './pendingDeletes';
 import { useSignedUrlRefresh } from './useSignedUrlRefresh';
 
 function withoutItems(loading: Set<string>, itemIds: string[]): Set<string> {
@@ -68,8 +74,19 @@ export function useItemImages() {
   // Distinct from "has no images", so a card doesn't grow an image region once pictures arrive.
   const [loadingItems, setLoadingItems] = useState<Set<string>>(new Set());
   const imagesRef = useSyncedRef(images);
-  // Like useItemMutations' list, and kept after the commit: a listing in flight may still carry the row.
-  const pendingDeleteIds = useRef(new Set<string>());
+  const pageItemIdsRef = useRef<ReadonlySet<string>>(new Set());
+  const hiddenIds = useHiddenIds();
+  // Hidden here, never dropped from `images`, so an Undo at any moment finds its photograph.
+  const shownImages = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(images).map(([itemId, entries]) => [
+          itemId,
+          withoutHidden(entries, hiddenIds),
+        ]),
+      ),
+    [images, hiddenIds],
+  );
 
   // Hands entries back rather than storing them, so the caller can settle its own state in one render.
   const fetchItemImages = useCallback(async (itemId: string) => {
@@ -78,19 +95,14 @@ export function useItemImages() {
       console.error('Failed to list images', listed.error);
       return undefined;
     }
-    const grouped = groupImageRows(
-      withoutRows(listed.data, pendingDeleteIds.current),
-    );
-    const entryData = grouped.get(itemId) ?? new Map();
+    const entryData = groupImageRows(listed.data).get(itemId) ?? new Map();
     const signed = await signEntries([[itemId, entryData]]);
     return signed[itemId];
   }, []);
 
   const applyImageRows = useCallback(
     async (itemIds: string[], rows: ImageListRow[]) => {
-      const grouped = groupImageRows(
-        withoutRows(rows, pendingDeleteIds.current),
-      );
+      const grouped = groupImageRows(rows);
       const perItem = itemIds.map(
         (itemId) => [itemId, grouped.get(itemId) ?? new Map()] as const,
       );
@@ -120,9 +132,10 @@ export function useItemImages() {
     [applyImageRows],
   );
 
-  // For rows the page read already carried: signing is all that's left.
+  // For the page now on screen, whose rows its read already carried: signing is all that's left.
   const showImages = useCallback(
     async (itemIds: string[], rows: ImageListRow[]) => {
+      pageItemIdsRef.current = new Set(itemIds);
       setLoadingItems((previous) => new Set([...previous, ...itemIds]));
       await applyImageRows(itemIds, rows);
     },
@@ -134,22 +147,27 @@ export function useItemImages() {
     async (itemId: string) => {
       const entries = imagesRef.current[itemId] ?? [];
       const signed = await signAllEntries([[itemId, entryDataOf(entries)]]);
-      setImages((previous) => ({ ...previous, ...signed }));
+      setImages(
+        updatingItem(itemId, (shown) => mergeSigned(shown, signed[itemId])),
+      );
     },
     [imagesRef],
   );
 
-  useSignedUrlRefresh(imagesRef, refreshAllImages);
+  useSignedUrlRefresh({ imagesRef, pageItemIdsRef, refreshAllImages });
 
   // A count, not a flag: a second photograph can be handed over while the first still compresses.
   const whilePending = useCallback(
-    async (itemId: string, work: () => Promise<void>) => {
+    async <Result,>(
+      itemId: string,
+      work: () => Promise<Result>,
+    ): Promise<Result> => {
       setPendingUploads((previous) => ({
         ...previous,
         [itemId]: (previous[itemId] ?? 0) + 1,
       }));
       try {
-        await work();
+        return await work();
       } finally {
         setPendingUploads((previous) => {
           const remaining = previous[itemId] - 1;
@@ -195,12 +213,12 @@ export function useItemImages() {
 
   // The new photograph takes the old one's place before the old bytes, then its row, go: a failure leaves two, never none.
   const replaceImage = useCallback(
-    (itemId: string, image: ImageEntry, photo: PhotoUpload) =>
+    (itemId: string, image: ImageEntry, photo: PhotoUpload): Promise<boolean> =>
       whilePending(itemId, async () => {
+        const id = idAfter(image.id);
         try {
           const added = await readImageCreatedAt(image.id);
           if (added.error) throw added.error;
-          const id = idAfter(image.id);
           const stored = await storePhotoPair(itemId, photo);
           const { error } = await createImageRow({
             ...stored.row,
@@ -209,59 +227,45 @@ export function useItemImages() {
           });
           if (error) throw error;
           indexInBackground(id, stored.thumbnail);
-          // A chosen cover stays the cover in its new form; a failure here keeps the original too.
-          const moved = await moveItemCover({ itemId, from: image.id, to: id });
-          if (moved.error) throw moved.error;
-          const removed = await removeObjectsThenRows({
-            paths: entryPaths(image),
-            deleteRows: () => deleteImageRow({ id: image.id, itemId }),
-          });
-          if (removed.error) {
-            toast.reportError(
-              'replace image',
-              removed.error,
-              t('item_list.replace_original_kept'),
-            );
-          }
-          await showListed(itemId);
         } catch (error: unknown) {
           toast.reportError(
             'replace image',
             error,
             uploadErrorMessage(error, t),
           );
+          return false;
         }
+        // The id is reused when an original that was kept is edited again, its first edit deleted.
+        showAgain(id);
+        // Stored by now, so a retry would only collide. A chosen cover moves on first; a failure keeps the original too.
+        const moved = await moveItemCover({ itemId, from: image.id, to: id });
+        const { error: keptBy } = moved.error
+          ? moved
+          : await removeObjectsThenRows({
+              paths: entryPaths(image),
+              deleteRows: () => deleteImageRow({ id: image.id, itemId }),
+            });
+        if (keptBy) {
+          toast.reportError(
+            'replace image',
+            keptBy,
+            t('item_list.replace_original_kept'),
+          );
+        }
+        await showListed(itemId);
+        return true;
       }),
     [showListed, t, toast, whilePending],
   );
 
-  // The thumbnail goes on confirm; its bytes, then its row, go once the toast's undo window closes.
+  // The thumbnail is hidden on confirm; its bytes, then its row, go once the toast's undo window closes.
   const deleteImage = useCallback(
     async (itemId: string, image: ImageEntry) => {
       if (!(await confirm(t('item_list.confirm_delete_image')))) return;
 
-      const shown = imagesRef.current[itemId] ?? [];
-      const index = shown.findIndex((entry) => entry.id === image.id);
-      const remaining = shown.filter((entry) => entry.id !== image.id);
-      pendingDeleteIds.current.add(image.id);
-      setImages((previous) => ({
-        ...previous,
-        [itemId]: (previous[itemId] || []).filter(
-          (entry) => entry.id !== image.id,
-        ),
-      }));
-
-      const restore = () => {
-        pendingDeleteIds.current.delete(image.id);
-        setImages(
-          updatingItem(itemId, (list) =>
-            restoreAt({ list, index, item: image }),
-          ),
-        );
-      };
-
+      hideDeleted(image.id);
       toast.success(t('item_list.delete_image_success'), {
-        onUndo: restore,
+        onUndo: () => showAgain(image.id),
         onExpire: async () => {
           const { error } = await removeObjectsThenRows({
             paths: entryPaths(image),
@@ -274,25 +278,21 @@ export function useItemImages() {
             error,
             t('item_list.delete_image_error'),
           );
-          restore();
+          showAgain(image.id);
         },
       });
 
       // A delete moves the next photograph up, and one past the plates was never signed.
-      if (
-        remaining.slice(0, RENDERABLE_PLATES).some((entry) => !entry.urlFull)
-      ) {
-        const signed = await signEntries([[itemId, entryDataOf(remaining)]]);
-        const signedById = new Map(
-          signed[itemId].map((entry) => [entry.id, entry]),
-        );
-        // Merged by id, not replaced, so an Undo pressed while signing keeps its photograph.
-        setImages(
-          updatingItem(itemId, (entries) =>
-            entries.map((entry) => signedById.get(entry.id) ?? entry),
-          ),
-        );
-      }
+      const entries = imagesRef.current[itemId] ?? [];
+      const plates = withoutHidden(entries, readHiddenIds()).slice(
+        0,
+        RENDERABLE_PLATES,
+      );
+      if (plates.every((entry) => entry.urlFull)) return;
+      const signed = await signEntries([[itemId, entryDataOf(entries)]]);
+      setImages(
+        updatingItem(itemId, (shown) => mergeSigned(shown, signed[itemId])),
+      );
     },
     [confirm, t, toast, imagesRef],
   );
@@ -324,7 +324,7 @@ export function useItemImages() {
   }, []);
 
   return {
-    images,
+    images: shownImages,
     loadingItems,
     refreshAllImages,
     showImages,

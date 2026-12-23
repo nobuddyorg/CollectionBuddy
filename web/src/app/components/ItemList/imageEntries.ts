@@ -11,6 +11,7 @@ import {
   lastSignedUrl,
   unsignedPaths,
 } from './imageCache';
+import { readHiddenIds } from './pendingDeletes';
 import type { ImageEntry } from './types';
 
 export type ImageEntryData = {
@@ -27,22 +28,6 @@ type PerItemEntryData = ReadonlyArray<
 
 /** Photograph rows a page read carried, tagged with the items they cover. */
 export type PageImages = { itemIdsKey: string; rows: ImageListRow[] };
-
-/** The carried rows only for the exact item set they were read with; any other set must re-list. */
-export function pageImageRowsFor(
-  pageImages: PageImages | null,
-  itemIdsKey: string,
-): ImageListRow[] | null {
-  return pageImages?.itemIdsKey === itemIdsKey ? pageImages.rows : null;
-}
-
-/** Drops rows whose delete is pending or done, so a re-list read before it commits can't bring them back. */
-export function withoutRows(
-  rows: ImageListRow[],
-  deletedIds: ReadonlySet<string>,
-): ImageListRow[] {
-  return rows.filter((row) => !deletedIds.has(row.id));
-}
 
 // Query order is preserved per item, which keeps the first photograph in the hero slot.
 export function groupImageRows(rows: ImageListRow[]): EntryDataByItem {
@@ -66,15 +51,21 @@ export const STRIP_MAX = 4;
 /** Plates a card can render; only these are signed up front, the rest wait for the carousel. */
 export const RENDERABLE_PLATES = 1 + STRIP_MAX;
 
-// A renderable plate is kept only once signed; later ones stay unsigned so counts still see them.
+// A photo within the signing limit is kept only once signed; later ones stay unsigned so counts still see them.
 export function toImageEntries(
   entryData: Map<string, ImageEntryData>,
-  signedUrlMap: ReadonlyMap<string, string | undefined>,
+  {
+    signedUrlMap,
+    limit,
+  }: {
+    signedUrlMap: ReadonlyMap<string, string | undefined>;
+    limit: number;
+  },
 ): ImageEntry[] {
   const entries: ImageEntry[] = [];
   for (const [position, data] of [...entryData.values()].entries()) {
     const urlFull = signedUrlMap.get(data.pathFull);
-    if (!urlFull && position < RENDERABLE_PLATES) continue;
+    if (!urlFull && position < limit) continue;
     entries.push({
       id: data.id,
       pathFull: data.pathFull,
@@ -121,9 +112,19 @@ async function signBatch(
 // A wanted path whose signing failed keeps its last signature: a stale photograph beats none.
 async function signItems(
   perItem: PerItemEntryData,
-  { signUrls, limit }: { signUrls: typeof createSignedUrls; limit: number },
+  {
+    signUrls,
+    limitOf,
+  }: {
+    signUrls: typeof createSignedUrls;
+    limitOf: (entryData: Map<string, ImageEntryData>) => number;
+  },
 ): Promise<Record<string, ImageEntry[]>> {
-  const wanted = perItem.flatMap(([, entryData]) =>
+  // Settled before signing: a delete or an Undo meanwhile changes what is hidden.
+  const limited = perItem.map(
+    ([itemId, entryData]) => [itemId, entryData, limitOf(entryData)] as const,
+  );
+  const wanted = limited.flatMap(([, entryData, limit]) =>
     pathsOf([...entryData.values()].slice(0, limit)),
   );
   await Promise.all(
@@ -149,18 +150,25 @@ async function signItems(
   );
 
   const result: Record<string, ImageEntry[]> = {};
-  for (const [itemId, entryData] of perItem) {
-    result[itemId] = toImageEntries(entryData, signedUrlMap);
+  for (const [itemId, entryData, limit] of limited) {
+    result[itemId] = toImageEntries(entryData, { signedUrlMap, limit });
   }
   return result;
 }
 
-/** Signs only what the cards can render: each item's first RENDERABLE_PLATES. */
+// A hidden photo takes a place in the list but no plate, so one more is signed for the photo that moves up.
+function platesOf(entryData: Map<string, ImageEntryData>): number {
+  const hiddenIds = readHiddenIds();
+  const hidden = [...entryData.keys()].filter((id) => hiddenIds.has(id));
+  return RENDERABLE_PLATES + hidden.length;
+}
+
+/** Signs only what the cards can render. */
 export function signEntries(
   perItem: PerItemEntryData,
   signUrls: typeof createSignedUrls = createSignedUrls,
 ): Promise<Record<string, ImageEntry[]>> {
-  return signItems(perItem, { signUrls, limit: RENDERABLE_PLATES });
+  return signItems(perItem, { signUrls, limitOf: platesOf });
 }
 
 /** Signs every photograph of the given items, for the carousel. */
@@ -168,7 +176,7 @@ export function signAllEntries(
   perItem: PerItemEntryData,
   signUrls: typeof createSignedUrls = createSignedUrls,
 ): Promise<Record<string, ImageEntry[]>> {
-  return signItems(perItem, { signUrls, limit: Infinity });
+  return signItems(perItem, { signUrls, limitOf: () => Infinity });
 }
 
 /** Back from shown entries to what signing takes, for a carousel top-up. */
@@ -183,6 +191,15 @@ export function entryDataOf(
   );
 }
 
+/** Puts fresh signatures onto the photos shown by now, by id: whatever was added, moved or replaced meanwhile stays. */
+export function mergeSigned(
+  entries: ImageEntry[],
+  signed: ImageEntry[],
+): ImageEntry[] {
+  const signedById = new Map(signed.map((entry) => [entry.id, entry]));
+  return entries.map((entry) => signedById.get(entry.id) ?? entry);
+}
+
 function shownPaths(entries: ImageEntry[]): string[] {
   return entries.flatMap(({ pathFull, urlFull, pathThumb, urlThumb }) =>
     [urlFull && pathFull, urlThumb && pathThumb].filter(
@@ -191,13 +208,22 @@ function shownPaths(entries: ImageEntry[]): string[] {
   );
 }
 
-/** Items showing a signature that is aged out or near it: the only ones a refresh re-signs. */
-export function itemsDueForResigning(
-  images: Readonly<Record<string, ImageEntry[]>>,
-  now: number,
-): string[] {
+/** Items on the shown page with a signature that is aged out or near it: the only ones a refresh re-signs. */
+export function itemsDueForResigning({
+  images,
+  pageItemIds,
+  now,
+}: {
+  images: Readonly<Record<string, ImageEntry[]>>;
+  pageItemIds: ReadonlySet<string>;
+  now: number;
+}): string[] {
   return Object.entries(images)
-    .filter(([, entries]) => unsignedPaths(shownPaths(entries), now).length > 0)
+    .filter(
+      ([itemId, entries]) =>
+        pageItemIds.has(itemId) &&
+        unsignedPaths(shownPaths(entries), now).length > 0,
+    )
     .map(([itemId]) => itemId);
 }
 

@@ -10,6 +10,10 @@ import {
   cacheSignedUrls,
   lastSignedUrl,
 } from './components/ItemList/imageCache';
+import {
+  hideDeleted,
+  readHiddenIds,
+} from './components/ItemList/pendingDeletes';
 import { claimUserData, forgetUserData } from './userData';
 import {
   RETIRED_GEOCODE_CACHE_KEY,
@@ -47,6 +51,7 @@ describe('forgetUserData', () => {
   it("drops the account's places, collection, photos and their links, and keeps the device's theme and language", () => {
     leaveBehind();
     prefetchTheirFirstPage();
+    hideDeleted('user-a-entry');
     window.localStorage.setItem(OWNER_KEY, 'user-a');
 
     forgetUserData();
@@ -54,6 +59,7 @@ describe('forgetUserData', () => {
     expect(storedKeys()).toEqual(['lang', 'theme']);
     expect(lastSignedUrl('user-a/item/full.jpg')).toBeUndefined();
     expect(takePrefetchedFirstPage('category-a', 9)).toBeNull();
+    expect(readHiddenIds().size).toBe(0);
     expect(storageOwner()).toBeNull();
   });
 

@@ -11,6 +11,7 @@ import { removeEntriesTitled } from './cleanup';
 import { SEED } from './fixtures';
 import {
   blurryPhoto,
+  discPhoto,
   itemPhoto,
   squareCutoutPhoto,
   uniqueName,
@@ -179,6 +180,41 @@ test.describe('background removal', () => {
         'background-color',
         WHITE,
       );
+    } finally {
+      await removeEntriesTitled(title);
+    }
+  });
+
+  test('says so when the photo shows no item, instead of cutting out noise', async ({
+    on,
+    page,
+  }, testInfo) => {
+    const app = on(page);
+    await serveStandInModel(page);
+    await turnOnBackgroundRemoval(app, page);
+    const title = uniqueName('Leerer Tisch');
+    try {
+      await app.catalogue.do.addEntry(title);
+      const card = app.catalogue.card(title);
+
+      // Far less red than blue, so the stand-in's prediction varies but never nears an object's confidence.
+      await card.do.uploadPhoto(
+        await discPhoto(page, {
+          path: testInfo.outputPath('no-item.png'),
+          table: '#202020',
+          disc: '#4060c0',
+        }),
+      );
+
+      const review = app.backgroundRemoval;
+      await expect(review.locators.status).toHaveText(
+        'No item was found in this photo. The original can still be uploaded.',
+        { timeout: ARRIVES },
+      );
+      await expect(review.locators.buttons.useCutout).toBeDisabled();
+      await review.do.keepOriginal();
+
+      await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
     } finally {
       await removeEntriesTitled(title);
     }
@@ -555,9 +591,11 @@ test.describe('background removal', () => {
 
     await app.account.do.downloadModel();
 
-    await expect(app.account.locators.backgroundRemoval.progress).toHaveText(
-      'Model downloaded',
-    );
+    await expect(
+      app.account.locators.backgroundRemoval.progress,
+    ).toHaveAccessibleName('Model downloaded');
+    // The button stays the same one throughout, so whoever pressed it keeps their place in the menu.
+    await expect(app.account.locators.backgroundRemoval.progress).toBeFocused();
     expect(requests).toHaveLength(1);
   });
 
@@ -571,16 +609,16 @@ test.describe('background removal', () => {
     await turnOnBackgroundRemoval(app, page);
     await app.account.do.open();
     await app.account.do.downloadModel();
-    await expect(app.account.locators.backgroundRemoval.progress).toHaveText(
-      'Model downloaded',
-    );
+    await expect(
+      app.account.locators.backgroundRemoval.progress,
+    ).toHaveAccessibleName('Model downloaded');
 
     await page.reload();
     await app.account.do.open();
 
-    await expect(app.account.locators.backgroundRemoval.progress).toHaveText(
-      'Model downloaded',
-    );
+    await expect(
+      app.account.locators.backgroundRemoval.progress,
+    ).toHaveAccessibleName('Model downloaded');
     await expect(app.account.locators.backgroundRemoval.download).toHaveCount(
       0,
     );

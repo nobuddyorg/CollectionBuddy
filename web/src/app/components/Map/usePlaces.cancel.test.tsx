@@ -141,6 +141,7 @@ describe('usePlaces cancellation', () => {
     });
 
     expect(updateItemsPlace).toHaveBeenCalledWith({
+      place: 'Cologne',
       ids: ['row-id'],
       payload: { place_lat: 50.94, place_lng: 6.96 },
     });

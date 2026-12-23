@@ -13,6 +13,7 @@ import iconRetinaUrl from 'leaflet/dist/images/marker-icon-2x.png';
 import iconUrl from 'leaflet/dist/images/marker-icon.png';
 import shadowUrl from 'leaflet/dist/images/marker-shadow.png';
 import { popupContent } from './popup';
+import { attachPopupControls } from './popupControls';
 import { afterZoomAnimation, removeMidZoom } from './afterZoomAnimation';
 import { diffMarkers } from './markerDiff';
 import {
@@ -64,7 +65,7 @@ const drawPins = (
 ): Marker[] => {
   const { layer, marker, offsets } = target;
   return offsets.map((offset) =>
-    L.marker([marker.lat, marker.lng + offset])
+    L.marker([marker.lat, marker.lng + offset], { alt: marker.popupText })
       .addTo(layer)
       .bindPopup(() => popupContent(marker)),
   );
@@ -182,6 +183,7 @@ const MapView: React.FC<MapProps> = ({
       }).setView([20, 0], 2);
       map.createPane('currentLocation').style.zIndex =
         CURRENT_LOCATION_PANE_Z_INDEX;
+      attachPopupControls(map, () => labelsRef.current.closePopup);
 
       const { zoomIn, zoomOut, attribution } = labelsRef.current;
       L.control.zoom({ zoomInTitle: zoomIn, zoomOutTitle: zoomOut }).addTo(map);
@@ -271,6 +273,8 @@ const MapView: React.FC<MapProps> = ({
             ],
           }),
           pane: 'currentLocation',
+          // Names the dot: Leaflet puts `alt` on an image icon only.
+          title: popupText,
         })
           .addTo(currentLocationLayer)
           .bindPopup(() => popupContent({ popupText }));
