@@ -20,7 +20,7 @@ beforeEach(() => {
 async function openMenu() {
   const user = userEvent.setup();
   const rendered = renderHeader();
-  await user.click(screen.getByRole('button', { name: 'Account menu' }));
+  await user.click(screen.getByRole('button', { name: /^Account menu/ }));
   return { user, ...rendered };
 }
 
@@ -61,6 +61,19 @@ describe('Menu', () => {
     expect(within(menu).getByText('collector@example.com')).toBeVisible();
     expect(within(menu).getByRole('button', { name: 'Deutsch' })).toBeVisible();
     expect(within(menu).getByRole('button', { name: 'English' })).toBeVisible();
+  });
+
+  // "Dark" and "Black" sit side by side; only the group says which setting each belongs to.
+  it('groups each setting’s choices under its caption', async () => {
+    await openMenu();
+    const choicesOf = (setting: string) =>
+      within(screen.getByRole('group', { name: setting }))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+
+    expect(choicesOf('Language')).toEqual(['Deutsch', 'English']);
+    expect(choicesOf('Appearance')).toEqual(['System', 'Light', 'Dark']);
+    expect(choicesOf('Photo background')).toEqual(['Theme', 'Black', 'White']);
   });
 
   it('marks the active language as pressed', async () => {
@@ -108,7 +121,7 @@ describe('Menu', () => {
 
   it('closes from its own close button, leaving focus on the trigger', async () => {
     const { user } = await openMenu();
-    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    const trigger = screen.getByRole('button', { name: /^Account menu/ });
     const menu = document.getElementById('user-menu') as HTMLElement;
 
     await user.click(within(menu).getByRole('button', { name: 'Close menu' }));
@@ -133,7 +146,7 @@ describe('Menu', () => {
     const onSignOut = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();
     renderHeader({ onSignOut });
-    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('button', { name: /^Account menu/ }));
     const menu = document.getElementById('user-menu') as HTMLElement;
     const signOut = within(menu).getByRole('button', { name: 'Sign out' });
     await user.click(signOut);
@@ -147,7 +160,7 @@ describe('Menu', () => {
     const onOpenHelp = vi.fn();
     const user = userEvent.setup();
     renderHeader({ onOpenHelp });
-    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    const trigger = screen.getByRole('button', { name: /^Account menu/ });
     await user.click(trigger);
     const menu = document.getElementById('user-menu') as HTMLElement;
     await user.click(within(menu).getByRole('button', { name: 'Help' }));
@@ -160,7 +173,7 @@ describe('Menu', () => {
     const onDeleteAccount = vi.fn();
     const user = userEvent.setup();
     renderHeader({ onDeleteAccount });
-    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    const trigger = screen.getByRole('button', { name: /^Account menu/ });
     await user.click(trigger);
     const menu = document.getElementById('user-menu') as HTMLElement;
     await user.click(

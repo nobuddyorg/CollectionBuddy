@@ -10,6 +10,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { leavingIsHeld } from '../../lib/useBeforeUnloadGuard.test-support';
+import {
+  appRoot,
+  mountAppRoot,
+  removeAppRoot,
+} from '../CenteredModal/appRoot.test-support';
+import CenteredModal from '../CenteredModal';
 import { ToastWrapper } from '../providers.test-support';
 import { useToast } from './ToastProvider';
 
@@ -125,8 +131,7 @@ function renderProvider(messages: string[]) {
   return renderWithToasts(<Trigger messages={messages} />);
 }
 
-const liveRegion = (container: HTMLElement) =>
-  container.querySelector('[aria-live="polite"]');
+const liveRegion = () => document.querySelector('[aria-live="polite"]');
 
 describe('ToastProvider', () => {
   beforeEach(() => {
@@ -145,20 +150,20 @@ describe('ToastProvider', () => {
   });
 
   it('starts the polite live region empty', () => {
-    const { container } = renderProvider([]);
-    expect(liveRegion(container)).toHaveTextContent('');
+    renderProvider([]);
+    expect(liveRegion()).toHaveTextContent('');
   });
 
   it('posts an announced outcome to the polite live region', async () => {
-    const { container } = renderProvider(['Entry added.']);
+    renderProvider(['Entry added.']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Entry added.' }));
 
-    expect(liveRegion(container)).toHaveTextContent('Entry added.');
+    expect(liveRegion()).toHaveTextContent('Entry added.');
   });
 
   it('replaces the previous announcement rather than accumulating them', async () => {
-    const { container } = renderProvider(['Changes saved.', 'Entry deleted.']);
+    renderProvider(['Changes saved.', 'Entry deleted.']);
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Changes saved.' }),
@@ -167,63 +172,86 @@ describe('ToastProvider', () => {
       screen.getByRole('button', { name: 'Entry deleted.' }),
     );
 
-    expect(liveRegion(container)).toHaveTextContent('Entry deleted.');
-    expect(liveRegion(container)?.textContent).not.toContain('Changes saved');
+    expect(liveRegion()).toHaveTextContent('Entry deleted.');
+    expect(liveRegion()?.textContent).not.toContain('Changes saved');
   });
 
   it('keeps announcements separate from the assertive error toasts', async () => {
-    const { container } = renderProvider(['Entry added.']);
+    renderProvider(['Entry added.']);
 
     await userEvent.click(screen.getByRole('button', { name: 'Entry added.' }));
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(container.querySelectorAll('[aria-live="assertive"]')).toHaveLength(
-      0,
-    );
+    expect(
+      document.querySelector('[aria-live="assertive"]'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows a success toast and speaks it through the polite live region, never as an assertive alert', async () => {
-    const { container } = renderWithToasts(
-      <SuccessTrigger message="Category deleted." />,
-    );
+    renderWithToasts(<SuccessTrigger message="Category deleted." />);
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Category deleted.' }),
     );
 
     expect(screen.getByTestId('toast')).toHaveTextContent('Category deleted.');
-    expect(liveRegion(container)).toHaveTextContent('Category deleted.');
+    expect(liveRegion()).toHaveTextContent('Category deleted.');
     expect(screen.getByTestId('toast')).not.toHaveAttribute('aria-live');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('tells a screen reader how to undo, and marks the shortcut on the Undo button', async () => {
-    const { container } = renderUndoable({ onExpire: vi.fn() });
+    renderUndoable({ onExpire: vi.fn() });
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Entry deleted.' }),
     );
 
-    expect(liveRegion(container)).toHaveTextContent(
-      'Entry deleted. Ctrl+Z undoes it.',
-    );
+    expect(liveRegion()).toHaveTextContent('Entry deleted. Ctrl+Z undoes it.');
     expect(screen.getByRole('button', { name: 'Undo' })).toHaveAttribute(
       'aria-keyshortcuts',
       'Control+Z Meta+Z',
     );
   });
 
+  // An inert ancestor silences a region; every dialog makes #app-root inert, a nested one keeps it so.
+  it('speaks an outcome posted from inside a dialog, and from one raised over it', async () => {
+    mountAppRoot();
+    try {
+      render(
+        <CenteredModal open onOpenChange={vi.fn()} title="Edit entry">
+          <Trigger messages={['Changes saved.']} />
+          <CenteredModal open onOpenChange={vi.fn()} title="Confirm">
+            <Trigger messages={['Image deleted.']} />
+          </CenteredModal>
+        </CenteredModal>,
+        { wrapper: ToastWrapper, container: appRoot() },
+      );
+      expect(appRoot().inert).toBe(true);
+
+      for (const message of ['Changes saved.', 'Image deleted.']) {
+        await userEvent.click(screen.getByRole('button', { name: message }));
+
+        expect(liveRegion()).toHaveTextContent(message);
+        expect(appRoot()).not.toContainElement(liveRegion() as HTMLElement);
+        expect(liveRegion()?.closest('[role="dialog"]')).toBeNull();
+      }
+    } finally {
+      removeAppRoot();
+    }
+  });
+
   // Replacing the text inside one node is not reliably read out; inserting a new node is.
   it('announces the same message twice as a new node each time', async () => {
-    const { container } = renderProvider(['Entry added.']);
+    renderProvider(['Entry added.']);
     const button = screen.getByRole('button', { name: 'Entry added.' });
 
     await userEvent.click(button);
-    const first = liveRegion(container)?.firstElementChild;
+    const first = liveRegion()?.firstElementChild;
     await userEvent.click(button);
 
-    expect(liveRegion(container)).toHaveTextContent('Entry added.');
-    expect(liveRegion(container)?.firstElementChild).not.toBe(first);
+    expect(liveRegion()).toHaveTextContent('Entry added.');
+    expect(liveRegion()?.firstElementChild).not.toBe(first);
   });
 
   it('reportError posts an assertive alert and logs the scope and error', async () => {
@@ -379,6 +407,48 @@ describe('ToastProvider', () => {
     });
     expect(onCommitted).toHaveBeenCalledTimes(1);
     expect(onExpire).toHaveBeenCalledTimes(1);
+  });
+
+  // Cut short between the objects and the row, a delete loses the photos and leaves the entry.
+  it('commitPending waits for a delete Close already started, and leaving is held until it is through', async () => {
+    let finish = () => {};
+    const onExpire = () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    const onCommitted = vi.fn();
+    renderUndoable({ onExpire, onCommitted });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Entry deleted.' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+    expect(leavingIsHeld()).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Commit' }));
+    expect(onCommitted).not.toHaveBeenCalled();
+
+    await act(async () => finish());
+    expect(onCommitted).toHaveBeenCalledTimes(1);
+    expect(leavingIsHeld()).toBe(false);
+  });
+
+  it('logs a delete that fails unexpectedly and stops holding the tab for it', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const failure = new Error('boom');
+    renderUndoable({ onExpire: vi.fn().mockRejectedValue(failure) });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Entry deleted.' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(consoleError).toHaveBeenCalledWith('toast commit', failure);
+    expect(leavingIsHeld()).toBe(false);
+    consoleError.mockRestore();
   });
 
   it('commitPending leaves an undone delete alone', async () => {

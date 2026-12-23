@@ -16,12 +16,14 @@ const MENU_ITEM =
   'w-full text-left px-3 min-h-11 flex items-center rounded-sm text-sm transition-colors';
 
 function SegmentedControl<T extends string>({
+  label,
   value,
   options,
   labels,
   onChange,
   testIdPrefix,
 }: {
+  label: string;
   value: T;
   options: readonly T[];
   labels: Record<T, string>;
@@ -30,7 +32,11 @@ function SegmentedControl<T extends string>({
 }) {
   return (
     // Equal segments: language names are never translated, so their width cannot be budgeted.
-    <div className="flex w-full rounded-lg border overflow-hidden">
+    <div
+      role="group"
+      aria-label={label}
+      className="flex w-full rounded-lg border overflow-hidden"
+    >
       {options.map((option) => (
         <button
           key={option}
@@ -38,7 +44,7 @@ function SegmentedControl<T extends string>({
           data-testid={`${testIdPrefix}-${option}`}
           aria-pressed={value === option}
           onClick={() => onChange(option)}
-          className={`flex-1 px-2.5 min-h-9 text-xs transition-colors ${
+          className={`flex-1 px-2.5 min-h-9 text-xs transition-colors focus-visible:-outline-offset-2 focus-visible:outline-current ${
             value === option
               ? 'bg-primary text-primary-foreground'
               : 'hover:bg-muted'
@@ -96,6 +102,7 @@ export default function Menu({
           <div className="px-3 py-2 space-y-1.5">
             <span className="block text-sm">{t('header.language')}</span>
             <SegmentedControl
+              label={t('header.language')}
               value={language}
               options={['de', 'en']}
               labels={{
@@ -110,6 +117,7 @@ export default function Menu({
           <div className="px-3 py-2 space-y-1.5">
             <span className="block text-sm">{t('header.theme')}</span>
             <SegmentedControl
+              label={t('header.theme')}
               value={preference}
               options={THEME_PREFERENCES}
               labels={{
@@ -125,6 +133,7 @@ export default function Menu({
           <div className="px-3 py-2 space-y-1.5">
             <span className="block text-sm">{t('header.photo_backdrop')}</span>
             <SegmentedControl
+              label={t('header.photo_backdrop')}
               value={backdrop}
               options={PHOTO_BACKDROPS}
               labels={{

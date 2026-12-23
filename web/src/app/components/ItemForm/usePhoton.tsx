@@ -133,7 +133,7 @@ export function usePhotonSearch({
         abortRef.current?.abort();
         const controller = new AbortController();
         abortRef.current = controller;
-        // Guarded on `abortRef.current === controller`: an aborted request's rejection can land a turn late.
+        // Once aborted, a request owns no state however it settles: a newer keystroke or a closed menu does.
         try {
           setLoading(true);
           setError(false);
@@ -142,21 +142,18 @@ export function usePhotonSearch({
             lang,
             signal: controller.signal,
           });
-          if (abortRef.current !== controller) return;
+          if (controller.signal.aborted) return;
 
           setResults(dedupePhotonFeatures(features, regionNames));
           setActiveIndex(-1);
         } catch (error) {
-          // A newer keystroke aborting this request is not a failure; the newer request owns the state.
-          if (error instanceof DOMException && error.name === 'AbortError')
-            return;
-          if (abortRef.current !== controller) return;
+          if (controller.signal.aborted) return;
           console.error('Place search failed:', error);
           setResults([]);
           setActiveIndex(-1);
           setError(true);
         } finally {
-          if (abortRef.current === controller) {
+          if (!controller.signal.aborted) {
             setLoading(false);
             setSearched(true);
           }
@@ -196,8 +193,23 @@ export function usePhotonSearch({
     [regionNames, onPickRef],
   );
 
+  const showMenu =
+    focus && (loading || error || searched || results.length > 0);
+
   const onKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
+      // Here, not on blur: Chromium makes the scrolling list a tab stop, so it must be gone before focus moves.
+      if (event.key === 'Tab') {
+        setFocus(false);
+        return;
+      }
+      if (event.key === 'Escape' && showMenu) {
+        // Left to bubble, the keystroke reaches the modal's Escape listener and closes the whole form.
+        event.preventDefault();
+        event.stopPropagation();
+        setFocus(false);
+        return;
+      }
       if (!results.length) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -211,15 +223,9 @@ export function usePhotonSearch({
         event.preventDefault();
         // Clamped, not branched: with nothing highlighted Enter picks the first.
         choose(results[Math.max(activeIndex, 0)]);
-      } else if (event.key === 'Escape') {
-        // Left to bubble, the keystroke reaches the modal's Escape listener and closes the whole form.
-        event.preventDefault();
-        event.stopPropagation();
-        // `showMenu` checks `focus` first, so the menu hides at once; the search effect clears the rest.
-        setFocus(false);
       }
     },
-    [results, activeIndex, choose],
+    [results, activeIndex, choose, showMenu],
   );
 
   return {
@@ -230,6 +236,7 @@ export function usePhotonSearch({
     loading,
     error,
     searched,
+    showMenu,
     activeIndex,
     dropdownRef,
     inputRef,

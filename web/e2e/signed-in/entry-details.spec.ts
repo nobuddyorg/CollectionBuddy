@@ -67,6 +67,27 @@ test.describe('an entry with a place and tags', () => {
     }
   });
 
+  // The suggestions lie over the tag field below, so a keyboard user has to be able to leave them.
+  test('is left by keyboard without picking a place: Escape closes the suggestions, Tab goes on to the tags', async ({
+    on,
+    page,
+  }) => {
+    const { catalogue, form } = on(page);
+    await catalogue.do.openEntryForm();
+
+    await form.locators.inputs.place.fill('Bre');
+    await expect(form.locators.placeOptions).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(form.locators.placeOptions).toHaveCount(0);
+    await expect(form.locators.inputs.place).toBeFocused();
+
+    await form.locators.inputs.place.fill('Brem');
+    await expect(form.locators.placeOptions).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(form.locators.placeOptions).toHaveCount(0);
+    await expect(form.locators.inputs.tags).toBeFocused();
+  });
+
   test('drops a tag with Backspace when the field is empty', async ({
     on,
     page,

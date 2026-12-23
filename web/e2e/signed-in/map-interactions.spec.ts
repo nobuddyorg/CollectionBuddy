@@ -27,6 +27,38 @@ test.describe('the map, up close', () => {
     );
   });
 
+  // A row of buttons all called "Marker" tells a screen reader nothing apart.
+  test('names each pin after its place', async ({ on, page }) => {
+    const app = on(page);
+    await openMap(app);
+    await expect(app.map.locators.pins).toHaveCount(2);
+
+    const names = await app.map.locators.pins.evaluateAll((pins) =>
+      pins.map((pin) => pin.getAttribute('alt')).sort(),
+    );
+    expect(names).toEqual(['Florence', 'Rome']);
+  });
+
+  test('Escape closes the open popup first, then the map', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await openMap(app);
+    await expect(app.map.locators.pins).toHaveCount(2);
+    await app.map.locators.pins.first().focus();
+    await page.keyboard.press('Enter');
+    await expect(app.map.locators.popup).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(app.map.locators.popup).toHaveCount(0);
+    await expect(app.map()).toBeVisible();
+    await expect(app.map.locators.pins.first()).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(app.map()).toBeHidden();
+  });
+
   test('Show in list narrows the catalogue to the pin’s entries, with a chip, until × or another collection', async ({
     on,
     page,
@@ -91,7 +123,7 @@ test.describe('the map, in German', () => {
   });
 
   // Leaflet builds both itself, and left alone it labels them in English whatever the app's language.
-  test('labels its zoom control and attribution in the app language', async ({
+  test('labels its zoom control, popup and attribution in the app language', async ({
     on,
     page,
   }) => {
@@ -105,6 +137,12 @@ test.describe('the map, in German', () => {
       'Verkleinern',
     );
     await expect(app.map()).toContainText('OpenStreetMap-Mitwirkende');
+
+    await expect(app.map.locators.pins).toHaveCount(2);
+    await app.map.do.openPin();
+    await expect(app.map.locators.buttons.closePopup).toHaveAccessibleName(
+      'Schließen',
+    );
   });
 });
 
@@ -123,6 +161,9 @@ test.describe('the map, with a location to show', () => {
     await openMap(app);
     await expect(app.map.locators.pins).toHaveCount(3);
 
+    await expect(app.map.locators.pins.last()).toHaveAccessibleName(
+      'You are here',
+    );
     await app.map.locators.pins.last().click();
     await expect(app.map.locators.popup).toContainText('You are here');
   });

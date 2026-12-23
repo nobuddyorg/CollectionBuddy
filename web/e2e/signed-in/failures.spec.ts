@@ -4,7 +4,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from '../fixture';
 
 import { writeArchiveClaiming } from './archives';
-import { removeEntriesTitled } from './cleanup';
+import { removeCategoryNamed, removeEntriesTitled } from './cleanup';
 import { SEED } from './fixtures';
 import {
   GEOCODER,
@@ -156,6 +156,48 @@ test.describe('when something outside the app fails', () => {
       await expect(card.locators.images).toHaveCount(2, {
         timeout: PHOTO_ARRIVES,
       });
+    } finally {
+      await page.unroute('**/storage/v1/object/**');
+      await removeEntriesTitled(title);
+    }
+  });
+
+  // The toast asks to try again, so the edits must still be there to save.
+  test('the edits of a photo survive a save Storage refuses, and the next Save stores them', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    const { viewer } = app;
+    const title = uniqueName('Zweiter Versuch');
+    try {
+      await app.catalogue.do.addEntry(title);
+      const card = app.catalogue.card(title);
+      await card.do.uploadPhoto(PHOTO);
+      await expect(card.locators.images).toHaveCount(1, {
+        timeout: PHOTO_ARRIVES,
+      });
+      await card.do.openImage();
+      await viewer.do.rotate();
+      await viewer.do.rotateRight();
+      await viewer.do.applyRotation();
+
+      await page.route('**/storage/v1/object/**', (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({ status: 500, json: { message: 'nope' } })
+          : route.fallback(),
+      );
+      await viewer.locators.session.save.click();
+      await expect(app.toast.locators.alert).toContainText(
+        'Could not upload this',
+      );
+      await page.unroute('**/storage/v1/object/**');
+
+      await expect(viewer.locators.session.undo).toBeEnabled();
+      await expect(viewer.locators.photo).toHaveAttribute('src', /^blob:/);
+      await app.toast.do.dismissAlert();
+      await viewer.do.saveSession();
+      await expect(card.locators.images).toHaveCount(1);
     } finally {
       await page.unroute('**/storage/v1/object/**');
       await removeEntriesTitled(title);
@@ -436,6 +478,54 @@ test.describe('when an archive is not what the export wrote', () => {
     await expect(app.categories.locators.buttons.cancelImport).toBeHidden();
     await app.categories.do.openPanel();
     await expect(app.categories.tab(category)).toHaveCount(0);
+  });
+});
+
+// The cleanup needs the same connection the import lost, so what is left behind must be there to delete.
+test.describe('when an import fails and its cleanup does too', () => {
+  test('the half-built collection is listed at once, and trying again works', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    const leftover = `${SEED.failureCategory} (2)`;
+    const second = `${SEED.failureCategory} (3)`;
+    const createEntries = '**/rest/v1/rpc/create_items_in_category';
+    const categories = (url: URL) =>
+      url.pathname.endsWith('/rest/v1/categories');
+    await app.categories.do.open(SEED.failureCategory);
+    try {
+      const archive = await app.categories.do.downloadExport();
+      await page.route(createEntries, (route) =>
+        route.fulfill({ status: 500, json: { message: 'nope' } }),
+      );
+      await page.route(categories, (route) =>
+        route.request().method() === 'DELETE'
+          ? route.fulfill({ status: 500, json: { message: 'nope' } })
+          : route.fallback(),
+      );
+
+      await app.categories.do.importArchive(archive);
+      // Each batch is tried three times, 500 ms and a second apart.
+      await expect(app.toast()).toContainText('Could not import this archive', {
+        timeout: 15_000,
+      });
+      await expect(app.categories.tab(leftover)).toHaveCount(1);
+      await expect(app.categories.locators.selected).toHaveText(
+        SEED.failureCategory,
+      );
+
+      await page.unroute(createEntries);
+      await app.categories.do.importArchive(archive);
+      await expect(app.categories.locators.selected).toHaveText(second, {
+        timeout: 60_000,
+      });
+    } finally {
+      await page.unroute(createEntries);
+      await page.unroute(categories);
+      await removeCategoryNamed(leftover);
+      await removeCategoryNamed(second);
+    }
   });
 });
 

@@ -93,7 +93,6 @@ export function TagsInput({
         readOnly={atLimit}
         onChange={(event) => setTagInput(event.target.value)}
         onKeyDown={onKeyDown}
-        aria-label={t('item_create.tags_placeholder')}
         placeholder={
           atLimit
             ? t('item_create.tags_limit', { max: MAX_TAGS })

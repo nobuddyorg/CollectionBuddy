@@ -116,4 +116,32 @@ test.describe('deleting a collection that still holds things', () => {
       await removeCategoryNamed(name);
     }
   });
+
+  // Creating reads the collections again, and until the window closes the deleted one is still among them.
+  test('stays gone when another collection is created inside the undo window', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    const deleted = uniqueName('E2E Bleibt weg');
+    const created = uniqueName('E2E Danach angelegt');
+
+    await app.categories.do.load();
+    await app.categories.do.create(deleted);
+    try {
+      await app.categories.do.delete();
+      await app.confirm.do.accept();
+      await expect(app.categories.locators.selected).not.toHaveText(deleted);
+
+      await app.categories.do.create(created);
+      await app.categories.do.openPanel();
+      await expect(app.categories.tab(created)).toHaveCount(1);
+      // Read once: a retrying assertion would outlast the window, after which it is gone in any case.
+      const names = await app.categories.locators.tabNames.allTextContents();
+      expect(names).not.toContain(deleted);
+    } finally {
+      await removeCategoryNamed(deleted);
+      await removeCategoryNamed(created);
+    }
+  });
 });

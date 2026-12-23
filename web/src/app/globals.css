@@ -252,6 +252,25 @@ body {
     }
   }
 
+  /* Drawn inside the photo, as the card clips an outline outside it, in two tones to show on any picture. */
+  .photo-focus-ring {
+    position: relative;
+  }
+
+  .photo-focus-ring:focus-visible {
+    outline: none;
+  }
+
+  .photo-focus-ring:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 2px solid var(--foreground);
+    outline: 2px solid var(--background);
+    outline-offset: -4px;
+  }
+
   /* A class, not an arbitrary Tailwind value: both shadow parts change with the theme. */
   .card-lift {
     box-shadow:

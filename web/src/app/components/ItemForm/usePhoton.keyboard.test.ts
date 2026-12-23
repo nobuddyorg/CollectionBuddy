@@ -167,6 +167,38 @@ describe('usePhotonSearch onKeyDown', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
+  // No preventDefault: the same keystroke still has to move focus to the next field.
+  it('closes the suggestions on Tab and leaves the keystroke to move focus', async () => {
+    const { result, onPick } = await searchAndGetResults([
+      feature(1, { city: 'Cologne' }),
+    ]);
+    const { event, preventDefault, stopPropagation } = keyEvent('Tab');
+
+    act(() => {
+      result.current.onKeyDown(event);
+    });
+
+    expect(result.current.focus).toBe(false);
+    expect(result.current.showMenu).toBe(false);
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(stopPropagation).not.toHaveBeenCalled();
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('dismisses an open "No results" menu with Escape, keeping the keystroke from the form', async () => {
+    const { result } = await searchAndGetResults([]);
+    expect(result.current.showMenu).toBe(true);
+
+    const { event, preventDefault, stopPropagation } = keyEvent('Escape');
+    act(() => {
+      result.current.onKeyDown(event);
+    });
+
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(stopPropagation).toHaveBeenCalledOnce();
+    expect(result.current.showMenu).toBe(false);
+  });
+
   it('leaves Escape alone when there is no suggestion menu to dismiss', () => {
     const { result } = renderPhotonSearch();
     const { event, preventDefault, stopPropagation } = keyEvent('Escape');
@@ -175,5 +207,73 @@ describe('usePhotonSearch onKeyDown', () => {
     });
     expect(preventDefault).not.toHaveBeenCalled();
     expect(stopPropagation).not.toHaveBeenCalled();
+  });
+});
+
+describe('usePhotonSearch showMenu', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is off for a focused field with nothing searched yet', () => {
+    const { result } = renderPhotonSearch();
+
+    act(() => {
+      result.current.setFocus(true);
+    });
+
+    expect(result.current.showMenu).toBe(false);
+  });
+
+  it('is on while a search runs, and stays off once one closed mid-search settles', async () => {
+    const abortable = (_url: string, options: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () =>
+          reject(new DOMException('Aborted', 'AbortError')),
+        );
+      });
+    vi.stubGlobal('fetch', vi.fn(abortable));
+    const { result } = renderPhotonSearch();
+    await searchFor(result, 'Col');
+    expect(result.current.showMenu).toBe(true);
+
+    await act(async () => {
+      result.current.onKeyDown(keyEvent('Tab').event);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(result.current.showMenu).toBe(false);
+  });
+
+  it('keeps the last results up while the next keystroke waits to be searched', async () => {
+    const { result } = await searchAndGetResults([
+      feature(1, { city: 'Cologne' }),
+    ]);
+
+    act(() => {
+      result.current.setQuery('Colo');
+    });
+
+    expect(result.current.searched).toBe(false);
+    expect(result.current.showMenu).toBe(true);
+  });
+
+  it('keeps a failure up while the next keystroke waits to be searched', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network')));
+    const { result } = renderPhotonSearch();
+    await searchFor(result, 'Col');
+
+    act(() => {
+      result.current.setQuery('Colo');
+    });
+
+    expect(result.current.searched).toBe(false);
+    expect(result.current.showMenu).toBe(true);
   });
 });

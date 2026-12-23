@@ -81,6 +81,39 @@ test.describe('signing out', () => {
     await expect(page).toHaveURL(LOGIN_URL);
   });
 
+  // Its toast already gone, the delete is still between its steps: signing out must not cut it short.
+  test('waits for a deletion that has already started', async ({
+    on,
+    page,
+    collector,
+  }) => {
+    const app = on(page);
+    const title = uniqueName('Schon unterwegs');
+    await app.categories.do.open(SEED.signOut.category);
+    await app.catalogue.do.addEntry(title);
+    await app.catalogue.do.removeEntry(title);
+
+    // The delete reads the entry's photos first; held there, its row still stands while sign-out is pressed.
+    const released = new Promise((resolve) => setTimeout(resolve, 2_000));
+    await page.route('**/rest/v1/images*', async (route) => {
+      await released;
+      await route.continue();
+    });
+    await app.toast.do.close();
+
+    await app.account.do.open();
+    await app.account.do.signOut();
+    await expect(page).toHaveURL(LOGIN_URL);
+
+    const reader = await mintSession(collector.email, SEED.signOut.password);
+    const { data, error } = await reader.client
+      .from('items')
+      .select('id')
+      .eq('title', title);
+    if (error) throw error;
+    expect(data).toEqual([]);
+  });
+
   test('leaves the next person none of its collection, and keeps the appearance', async ({
     on,
     page,
