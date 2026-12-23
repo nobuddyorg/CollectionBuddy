@@ -2,7 +2,12 @@
 import { check } from 'k6';
 import { Trend } from 'k6/metrics';
 
-import { ITEM_FIELDS, PAGE_SIZE, listPage, query } from '../lib/api.js';
+import {
+  ITEM_WITH_IMAGES_SELECT,
+  PAGE_SIZE,
+  listPage,
+  query,
+} from '../lib/api.js';
 import { LIFECYCLE_TIMEOUTS } from '../lib/options.js';
 import { clearAccount } from '../lib/seed.js';
 import {
@@ -71,7 +76,7 @@ function idsOnlyPage({ session, categoryId, page }) {
 
 function embedNine({ session, itemIds }) {
   const params = query({
-    select: `${ITEM_FIELDS},images(id,item_id,path_full,path_thumb)`,
+    select: ITEM_WITH_IMAGES_SELECT,
     id: inList(itemIds),
     'images.order': 'created_at.asc,id.asc',
   });

@@ -12,7 +12,35 @@ type ItemWithImages = ItemFields & {
 
 const ITEM_WITH_IMAGES_SELECT = `${ITEM_FIELDS_SELECT},cover_image_id,images(${IMAGE_LIST_SELECT})`;
 
-/** The page's item ids, newest first, walking idx_item_categories_cat_created. */
+/** The first page in one request, newest first through the same index as `rawListItemIds`: with no offset, no embed is built for nothing. */
+export function rawListFirstPage({
+  categoryId,
+  to,
+  signal,
+}: {
+  categoryId: string;
+  to: number;
+  /** Aborts a request superseded by a newer one. */
+  signal?: AbortSignal;
+}) {
+  const query = supabase
+    .from('item_categories')
+    .select(`items(${ITEM_WITH_IMAGES_SELECT})`)
+    .eq('category_id', categoryId);
+  return (
+    withSignal(query, signal)
+      .order('created_at', { ascending: false })
+      .order('item_id')
+      // The photographs' order, as rawListItemsByIds asks for it.
+      .order('created_at', { referencedTable: 'items.images', ascending: true })
+      .order('id', { referencedTable: 'items.images', ascending: true })
+      .range(0, to)
+      // Null where RLS shows the link but not its entry, as with one an editor filed.
+      .overrideTypes<{ items: ItemWithImages | null }[], { merge: false }>()
+  );
+}
+
+/** A later page's item ids, newest first, walking idx_item_categories_cat_created. */
 export function rawListItemIds({
   categoryId,
   from,
@@ -22,7 +50,6 @@ export function rawListItemIds({
   categoryId: string;
   from: number;
   to: number;
-  /** Aborts a request superseded by a newer one. */
   signal?: AbortSignal;
 }) {
   // No embed: PostgREST builds one for every row an offset skips, so a deep page would cost O(offset).
@@ -132,10 +159,48 @@ function itemFieldsOf({
   return { id, title, description, place, place_lat, place_lng, tags };
 }
 
+type RowsRead =
+  | { rows: ItemWithImages[]; error: null }
+  | { rows: null; error: NonNullable<unknown> };
+
+type PageParams = {
+  categoryId: string;
+  from: number;
+  to: number;
+  signal?: AbortSignal;
+};
+
+async function firstPageRows(
+  params: PageParams,
+  rawFirstPage: typeof rawListFirstPage,
+): Promise<RowsRead> {
+  const { data, error } = await rawFirstPage(params);
+  if (error) return { rows: null, error };
+  return { rows: data.flatMap((link) => link.items ?? []), error: null };
+}
+
 /** The rows in `ids` order; an id whose entry was deleted between the two reads drops out. */
 function inIdOrder<T extends { id: string }>(ids: string[], rows: T[]): T[] {
   const byId = new Map(rows.map((row) => [row.id, row] as const));
   return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+/** Two requests, so PostgREST embeds only the page's own entries, not every one the offset skips. */
+async function laterPageRows(
+  params: PageParams,
+  { rawIds, rawItems }: Required<Pick<ListItemsCalls, 'rawIds' | 'rawItems'>>,
+): Promise<RowsRead> {
+  const { data: links, error } = await rawIds(params);
+  if (error) return { rows: null, error };
+  const ids = links.map((link) => link.item_id);
+  if (ids.length === 0) return { rows: [], error: null };
+
+  const { data, error: itemsError } = await rawItems({
+    ids,
+    signal: params.signal,
+  });
+  if (itemsError) return { rows: null, error: itemsError };
+  return { rows: inIdOrder(ids, data), error: null };
 }
 
 type PageRead =
@@ -203,6 +268,7 @@ async function searchedPage(
 }
 
 type ListItemsCalls = {
+  rawFirstPage?: typeof rawListFirstPage;
   rawIds?: typeof rawListItemIds;
   rawItems?: typeof rawListItemsByIds;
   rawCount?: typeof rawCountItems;
@@ -223,6 +289,7 @@ export async function listItems(
     signal?: AbortSignal;
   },
   {
+    rawFirstPage = rawListFirstPage,
     rawIds = rawListItemIds,
     rawItems = rawListItemsByIds,
     rawCount = rawCountItems,
@@ -236,25 +303,19 @@ export async function listItems(
     return searchedPage({ ...params, likePattern, place, tag }, rawSearch);
   }
 
-  const [{ data: links, error }, { count: headCount, error: countError }] =
-    await Promise.all([rawIds(params), rawCount(params)]);
-  if (error) return failedPage(error);
+  const [{ rows, error }, { count, error: countError }] = await Promise.all([
+    params.from === 0
+      ? firstPageRows(params, rawFirstPage)
+      : laterPageRows(params, { rawIds, rawItems }),
+    rawCount(params),
+  ]);
+  if (error !== null) return failedPage(error);
   if (countError) return failedPage(countError);
-  const count = headCount ?? 0;
-  const ids = links.map((link) => link.item_id);
-  if (ids.length === 0) return { data: [], error: null, count, imageRows: [] };
-
-  const { data: rows, error: itemsError } = await rawItems({
-    ids,
-    signal: params.signal,
-  });
-  if (itemsError) return failedPage(itemsError);
-  const page = inIdOrder(ids, rows);
   return {
-    data: page.map(itemFieldsOf),
+    data: rows.map(itemFieldsOf),
     error: null,
-    count,
-    imageRows: page.flatMap((row) =>
+    count: count ?? 0,
+    imageRows: rows.flatMap((row) =>
       coverFirst(row.images, row.cover_image_id),
     ),
   };

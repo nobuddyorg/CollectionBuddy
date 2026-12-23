@@ -143,14 +143,13 @@ function signPage({ session, paths, probe }) {
   return call({ ...signUrlsRequest({ session, paths }), probe });
 }
 
-/** Wall time and sequential steps from request to signed URLs: browse = (ids ∥ count) → entries → sign; search = rpc → sign. */
+/** Wall time and sequential steps from request to signed URLs: browse = (first page ∥ count) → sign; search = rpc → sign. */
 export function searchPhotos({ owner, categoryId }) {
   const browseStart = Date.now();
   // The app sends list and count in parallel; k6 sends them one after the other, which only slows browse, not search.
   const { items } = listPage({ session: owner, categoryId, page: 1 });
   countItems(owner, categoryId);
-  // listPage reads the page's ids, then its entries with their photographs: two steps.
-  let browseSteps = items.length ? 2 : 1;
+  let browseSteps = 1;
   const browsePaths = items.flatMap((item) => platePaths(item.images));
   if (browsePaths.length) {
     signPage({ session: owner, paths: browsePaths, probe: 'browse_sign' });

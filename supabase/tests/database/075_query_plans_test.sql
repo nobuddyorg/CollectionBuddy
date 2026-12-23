@@ -136,7 +136,7 @@ select
 from pg_catalog.pg_proc p
 where p.oid = 'public.filter_category_entries(uuid, int, int, text, text, text)'::regprocedure \gset
 
--- The catalogue page's ids as data/itemPage.ts rawListItemIds reads them: item_categories alone, newest first, no embed (#758).
+-- A later catalogue page's ids as data/itemPage.ts rawListItemIds reads them: item_categories alone, newest first, no embed (#758).
 select format(
   $sql$
     select ic.item_id
@@ -147,6 +147,32 @@ select format(
   $sql$,
   :'category_id'
 ) as catalogue_sql \gset
+
+-- The first page as rawListFirstPage reads it, in the shape PostgREST gives the embed: each link with its entry and its ordered photographs.
+select format(
+  $sql$
+    select row_to_json(entry) as items
+    from public.item_categories ic
+    left join lateral (
+      select i.id, i.title, i.cover_image_id, coalesce(photos.body, '[]') as images
+      from public.items i
+      left join lateral (
+        select json_agg(im) as body
+        from (
+          select im.id, im.item_id, im.path_full, im.path_thumb
+          from public.images im
+          where im.item_id = i.id
+          order by im.created_at, im.id
+        ) im
+      ) photos on true
+      where i.id = ic.item_id
+    ) entry on true
+    where ic.category_id = %L::uuid
+    order by ic.created_at desc, ic.item_id
+    limit 9 offset 0
+  $sql$,
+  :'category_id'
+) as first_page_sql \gset
 
 -- Level 1, reachability: fixture rows only, with every cheaper path off -- a trigram bitmap scan is left as items' only non-penalised access.
 set local enable_seqscan = off;
@@ -363,9 +389,20 @@ select pg_temp.plan_has_no_seq_scan_on(
   :'places_sql', 'item_categories', 'preferred: a small category''s map does not scan every link'
 );
 
--- A grantee's reads ask for its grants once per statement (0017): no plan calls has_category_read_access() on a row.
+-- The first page with its entries, default settings, now that every table it reads has rows and statistics.
 reset enable_seqscan;
 reset enable_bitmapscan;
+select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
+select pg_temp.plan_uses_index(
+  :'first_page_sql', index_name, 'preferred: the first page with its entries uses ' || index_name || ' under RLS'
+)
+from unnest(array['idx_item_categories_cat_created', 'items_pkey', 'idx_images_item_created_at']) as index_name;
+select pg_temp.plan_has_no_seq_scan_on(
+  :'first_page_sql', relation, 'preferred: the first page with its entries does not scan ' || relation || ' sequentially'
+)
+from unnest(array['item_categories', 'items']) as relation;
+
+-- A grantee's reads ask for its grants once per statement (0017): no plan calls has_category_read_access() on a row.
 select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
 insert into public.category_shares (category_id, invited_email)
 values (:'category_id'::uuid, 'plans-viewer@collectionbuddy.test');
@@ -507,6 +544,25 @@ select is(
     'readable_photograph_ids', 'search_category_entries', 'tg_item_categories_quota', 'tg_items_quota'
   ],
   'the map, search and lookup RPCs plan each call for the caller and arguments they name, entry creation and its quotas for the rows it adds, the orphan cleanup for the links it lost'
+);
+
+-- The write checks run once per row inside other queries: an sql body with a SET clause would be planned at each call, and a caller's force_custom_plan would do the same to a plpgsql one (0044).
+select is(
+  (select array_agg(p.proname::text order by p.proname)
+   from pg_catalog.pg_proc p
+   join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+   join pg_catalog.pg_language l on l.oid = p.prolang
+   where n.nspname = 'public'
+     and l.lanname = 'plpgsql'
+     and p.proname in ('caller_email', 'granted_category_ids', 'has_category_write_access')),
+  array['caller_email', 'granted_category_ids', 'has_category_write_access'],
+  'what a write policy asks per row keeps its plan for the connection'
+);
+select ok(
+  (select p.proconfig @> array['plan_cache_mode=auto']
+   from pg_catalog.pg_proc p
+   where p.oid = 'public.has_category_write_access(uuid)'::regprocedure),
+  'has_category_write_access() keeps its plan under a caller that forces its own'
 );
 
 select * from finish();

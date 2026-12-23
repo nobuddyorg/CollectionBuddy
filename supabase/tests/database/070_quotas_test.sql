@@ -1,4 +1,4 @@
--- Per-owner and bucket quotas (0009, 0016, 0025); rls/quotas.spec.ts proves the same refusals through PostgREST.
+-- Per-owner and bucket quotas (0009, 0016, 0025, 0045); rls/quotas.spec.ts proves the same refusals through PostgREST.
 begin;
 select no_plan();
 
@@ -342,6 +342,30 @@ select throws_ok(
   ),
   '23514', 'new row for relation "category_shares" violates check constraint "category_shares_invited_email_length"',
   'an invited email past 320 characters is refused'
+);
+
+-- Paths (0045): Storage takes about 1 MB per request, so over-long ones would block the owner's delete.
+select :'curator_id' || '/' || :'linked_item_id' || '/' as path_prefix \gset
+select lives_ok(
+  format('insert into public.images (item_id, path_full, path_thumb) values (%L, %L, %L)',
+    :'linked_item_id', rpad(:'path_prefix', 300, 'f'), rpad(:'path_prefix', 300, 't')),
+  'a photograph''s two paths may be 300 bytes each'
+);
+select throws_ok(
+  format('insert into public.images (item_id, path_full) values (%L, %L)', :'linked_item_id', rpad(:'path_prefix', 301, 'f')),
+  '23514', 'new row for relation "images" violates check constraint "images_paths_length"',
+  'a full-size path past 300 bytes is refused'
+);
+select throws_ok(
+  format('insert into public.images (item_id, path_full, path_thumb) values (%L, %L, %L)',
+    :'linked_item_id', :'path_prefix' || 'short.webp', rpad(:'path_prefix', 301, 't')),
+  '23514', 'new row for relation "images" violates check constraint "images_paths_length"',
+  'a thumbnail path past 300 bytes is refused'
+);
+select throws_ok(
+  format('insert into public.images (item_id, path_full) values (%L, %L)', :'linked_item_id', rpad(:'path_prefix', 299, 'f') || 'ä'),
+  '23514', 'new row for relation "images" violates check constraint "images_paths_length"',
+  'measured in bytes, as a request to Storage is, not characters'
 );
 
 -- storage.protect_delete() refuses a delete from SQL without this; the policies are what is under test.

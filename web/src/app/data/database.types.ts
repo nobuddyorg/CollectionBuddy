@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0043).
+// Generated from the migrations in supabase/migrations/ (0001-0045).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start

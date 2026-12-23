@@ -50,7 +50,7 @@ function signCards(session, items) {
   if (paths.length) signUrls({ session, paths });
 }
 
-/** A page as the app opens it: ids and count side by side, then the entries, then their photographs signed. */
+/** A page as the app opens it: its entries beside the count, then their photographs signed. */
 function viewPage({ session, categoryId, page, name }) {
   const shown = readPage({ session, categoryId, page, name });
   signCards(session, shown.items);
