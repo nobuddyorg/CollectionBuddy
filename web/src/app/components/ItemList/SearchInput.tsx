@@ -1,5 +1,7 @@
 'use client';
 
+import { useRef } from 'react';
+
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
 
@@ -11,6 +13,11 @@ export function SearchInput({
   onChange: (value: string) => void;
 }) {
   const { t } = useI18n();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const clear = () => {
+    onChange('');
+    inputRef.current!.focus();
+  };
   return (
     <div className="relative flex w-full items-center">
       <Icon
@@ -19,6 +26,7 @@ export function SearchInput({
         aria-hidden
       />
       <input
+        ref={inputRef}
         type="search"
         enterKeyHint="search"
         data-testid="search-input"
@@ -33,7 +41,7 @@ export function SearchInput({
         <button
           type="button"
           data-testid="search-clear"
-          onClick={() => onChange('')}
+          onClick={clear}
           // -mr-2 only: -mt-2 would double the vertical shift -translate-y-1/2 already applies.
           className="absolute right-3 top-1/2 -translate-y-1/2 p-2 -mr-2 inline-flex items-center justify-center"
           aria-label={t('item_list.search_clear')}

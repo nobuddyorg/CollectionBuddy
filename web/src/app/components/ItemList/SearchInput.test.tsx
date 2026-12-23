@@ -56,6 +56,14 @@ describe('SearchInput', () => {
     expect(onChange).toHaveBeenCalledWith('');
   });
 
+  it('goes back to the field once cleared, ready for the next term', async () => {
+    const { field } = renderSearch('coin');
+
+    await userEvent.click(clearButton()!);
+
+    expect(field).toHaveFocus();
+  });
+
   // Named, unlike the browser's own glyph, so it can be reached without sight.
   it('names the clear button for a screen reader', () => {
     renderSearch('coin');

@@ -8,6 +8,11 @@ import { useToast } from '../Toast/ToastProvider';
 import { deleteItem, updateItem } from '../../data/items';
 import { removeImageObjects } from '../../data/images';
 import { geocodeOnce } from '../../data/photon';
+import {
+  clearPendingDeletes,
+  useHiddenIds,
+  withoutHidden,
+} from './pendingDeletes';
 import { useItemMutations } from './useItemMutations';
 import { EMPTY_ITEM_FORM_VALUES } from '../ItemForm/types';
 import {
@@ -33,19 +38,17 @@ vi.mock('../../data/images', () => ({
   REMOVE_OBJECTS_BATCH_SIZE: 1000,
 }));
 
-type Collaborators = Omit<
-  Parameters<typeof useItemMutations>[0],
-  'items' | 'setItems'
->;
+type Collaborators = Omit<Parameters<typeof useItemMutations>[0], 'setItems'>;
 
-// `items` is the harness's own state, so a stale closure over it can't pass by never re-rendering.
+// `items` is the harness's own state, shown the way useItems shows it: without what is hidden.
 function useHarness({
   initial,
   ...collaborators
 }: Collaborators & { initial: ItemLite[] }) {
   const [items, setItems] = useState<ItemLite[]>(initial);
-  const mutations = useItemMutations({ items, setItems, ...collaborators });
-  return { items, setItems, ...mutations };
+  const mutations = useItemMutations({ setItems, ...collaborators });
+  const shown = withoutHidden(items, useHiddenIds());
+  return { items: shown, setItems, ...mutations };
 }
 
 function noopCollaborators(): Collaborators {
@@ -60,6 +63,7 @@ function noopCollaborators(): Collaborators {
 describe('useItemMutations removeItem', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearPendingDeletes();
     window.localStorage.setItem('lang', 'en');
   });
 
@@ -88,7 +92,7 @@ describe('useItemMutations removeItem', () => {
   it('puts the deleted item back at its original index, not the end, when deleteItem fails', async () => {
     vi.mocked(deleteItem).mockResolvedValue({
       error: new Error('offline'),
-    } as never);
+    });
     const collaborators = {
       captureItemImagePaths: vi.fn().mockResolvedValue([]),
       forgetItemImages: vi.fn(),
@@ -160,7 +164,7 @@ describe('useItemMutations removeItem', () => {
   });
 
   it('removes the photographs before the row, and restores the entry without deleting the row when that fails', async () => {
-    vi.mocked(deleteItem).mockResolvedValue({ error: null } as never);
+    vi.mocked(deleteItem).mockResolvedValue({ error: null });
     const capturedPaths = [{ path_full: 'b/a.webp', path_thumb: null }];
     const collaborators = {
       captureItemImagePaths: vi.fn().mockResolvedValue(capturedPaths),
@@ -208,7 +212,7 @@ describe('useItemMutations removeItem', () => {
   });
 
   it('deletes the row only after every photograph object is gone', async () => {
-    vi.mocked(deleteItem).mockResolvedValue({ error: null } as never);
+    vi.mocked(deleteItem).mockResolvedValue({ error: null });
     vi.mocked(removeImageObjects).mockResolvedValue({
       data: [],
       error: null,
@@ -256,7 +260,7 @@ describe('useItemMutations removeItem', () => {
   });
   // Sign-out waits on this commit; a refetch still running after it would go out signed out.
   it('counts the delete as committed only once its refetch has finished', async () => {
-    vi.mocked(deleteItem).mockResolvedValue({ error: null } as never);
+    vi.mocked(deleteItem).mockResolvedValue({ error: null });
     let finishReload = () => {};
     const collaborators = {
       captureItemImagePaths: vi.fn().mockResolvedValue([]),
@@ -293,7 +297,7 @@ describe('useItemMutations removeItem', () => {
   });
 
   it('calls whichever reload function is current after a re-render, not a stale one', async () => {
-    vi.mocked(deleteItem).mockResolvedValue({ error: null } as never);
+    vi.mocked(deleteItem).mockResolvedValue({ error: null });
     const staleReload = vi.fn();
     const freshReload = vi.fn();
     const captureItemImagePaths = vi.fn().mockResolvedValue([]);
@@ -302,7 +306,6 @@ describe('useItemMutations removeItem', () => {
     const { result, rerender } = renderHook(
       (props: { reload: Collaborators['reload'] }) =>
         useItemMutations({
-          items: [item('a')],
           setItems: vi.fn(),
           reload: props.reload,
           captureItemImagePaths,
@@ -372,9 +375,9 @@ describe('useItemMutations removeItem', () => {
     );
   });
 
-  // Nothing to snapshot for an id never in the list; undo must not throw trying to restore it.
-  it('does nothing to restore when undo is pressed for an id that was never in the list', async () => {
-    vi.mocked(deleteItem).mockResolvedValue({ error: null } as never);
+  // Undo pressed on another page or search must not put the entry among entries it does not belong to.
+  it('adds nothing to a list that never held the entry when undo is pressed', async () => {
+    vi.mocked(deleteItem).mockResolvedValue({ error: null });
 
     const { result } = renderHook(
       () =>
@@ -399,6 +402,7 @@ describe('useItemMutations removeItem', () => {
 describe('useItemMutations saveEdit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearPendingDeletes();
     window.localStorage.setItem('lang', 'en');
   });
 

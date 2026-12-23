@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import type { PairLayout } from '../../data/categories';
 import { useI18n } from '../../i18n/useI18n';
@@ -14,13 +14,12 @@ import { ModalImage } from './ModalImage';
 import { GridSkeleton } from './Skeleton';
 import { useItems } from './useItems';
 import { useItemImages } from './useItemImages';
-import { pageImageRowsFor } from './imageEntries';
 import { useItemMutations } from './useItemMutations';
 import { useMakeCover } from './useMakeCover';
+import { useCreateForm } from './useCreateForm';
+import { ListStatus } from './ListStatus';
 import { searchStatusFor } from './searchStatus';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
-import { useSyncedRef } from '../../lib/useSyncedRef';
-import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
 import { EditItemModal } from './EditItemModal';
 import { MapModal } from './MapModal';
 import CenteredModal from '../CenteredModal';
@@ -38,7 +37,6 @@ import type { OpenEntry } from '../Lookup/LookupResults';
 
 // Stable identity: a fresh [] per render would defeat ItemCard's reference-equality memo.
 const EMPTY_IMAGES: ImageEntry[] = [];
-const NO_PHOTOS: File[] = [];
 
 // Loaded on the first lookup: a device that never turns the lookup on never downloads it.
 const LookupDialog = dynamic(loadLookupDialog, { ssr: false });
@@ -59,24 +57,9 @@ export default function ItemList({
   initialQuery?: string;
   onOpenEntry: (target: OpenEntry) => void;
 }) {
-  const { t, tCount } = useI18n();
+  const { t } = useI18n();
 
-  const [isCreateOpen, setCreateOpen] = useState(false);
-  const [isCreateDirty, setCreateDirty] = useState(false);
-  // A lookup's photo, carried into the new entry; closing the form drops it.
-  const [createPhotos, setCreatePhotos] = useState(NO_PHOTOS);
   const [isLookupOpen, setLookupOpen] = useState(false);
-
-  const closeCreate = useCallback(() => {
-    setCreateOpen(false);
-    setCreatePhotos(NO_PHOTOS);
-  }, []);
-  const discardCreate = useCallback(() => setCreateDirty(false), []);
-  const guardedCloseCreate = useGuardedModalClose({
-    isDirty: isCreateDirty || createPhotos.length > 0,
-    onClose: closeCreate,
-    onDiscard: discardCreate,
-  });
 
   const [query, setQuery] = useState(initialQuery);
   const debouncedQuery = useDebouncedValue(query, 200).trim();
@@ -102,17 +85,6 @@ export default function ItemList({
   } = useItems(categoryId, debouncedQuery, pageSize, { place, tag });
   const searchStatus = searchStatusFor(debouncedQuery, total);
 
-  const handleCreated = useCallback(() => {
-    setCreateOpen(false);
-    setCreatePhotos(NO_PHOTOS);
-    // New entries sort to page 1: setPage(1) fetches on its own; already there, only a reload does.
-    if (page !== 1) {
-      setPage(1);
-    } else {
-      void reload();
-    }
-  }, [setCreateOpen, page, setPage, reload]);
-
   const {
     images,
     loadingItems,
@@ -130,27 +102,21 @@ export default function ItemList({
   const makeCover = useMakeCover({ updateItemImages, refreshAllImages });
   const backgroundRemoval = useBackgroundRemovalUpload(uploadImage);
   const { pickPhotos } = backgroundRemoval;
-  const handleEntryCreated = useCallback(
-    (id: string) => {
-      if (createPhotos.length > 0) pickPhotos(id, createPhotos);
-      handleCreated();
-    },
-    [createPhotos, pickPhotos, handleCreated],
-  );
+  const createForm = useCreateForm(({ id, photos }) => {
+    // A lookup's photo, carried into the new entry.
+    if (photos.length > 0) pickPhotos(id, photos);
+    // New entries sort to page 1: setPage(1) fetches on its own; already there, only a reload does.
+    if (page !== 1) setPage(1);
+    else void reload();
+  });
   const { enabled: removesBackgrounds } = useBackgroundRemovalPreference();
-  // Read through a ref so a reload that keeps the same items re-signs nothing.
-  const pageImagesRef = useSyncedRef(pageImages);
-  const itemIdsKey = items.map((item) => item.id).join(',');
+  // Once per page read, not per change of `items`: a delete or its Undo must not bring back the rows read then.
   useEffect(() => {
-    if (!itemIdsKey) return;
-    const itemIds = itemIdsKey.split(',');
-    const carried = pageImageRowsFor(pageImagesRef.current, itemIdsKey);
-    if (carried) void showImages(itemIds, carried);
-    else void refreshAllImages(itemIds);
-  }, [itemIdsKey, pageImagesRef, refreshAllImages, showImages]);
+    if (!pageImages?.itemIdsKey) return;
+    void showImages(pageImages.itemIdsKey.split(','), pageImages.rows);
+  }, [pageImages, showImages]);
 
   const { saveEdit, isSaving, removeItem } = useItemMutations({
-    items,
     setItems,
     reload,
     captureItemImagePaths,
@@ -177,7 +143,10 @@ export default function ItemList({
 
   const closeEdit = () => setEditingItem(null);
   const handleEditSubmit = async (values: ItemFormValues) => {
-    if (await saveEdit(editingItem!.id, values)) closeEdit();
+    const { id } = editingItem!;
+    if (!(await saveEdit(id, values))) return;
+    // Another entry may have been opened while this one saved; its form stays.
+    setEditingItem((current) => (current?.id === id ? null : current));
   };
 
   const view = listViewFor({
@@ -186,14 +155,6 @@ export default function ItemList({
     loading,
     loadFailed,
   });
-  let searchAnnouncement = '';
-  if (!loading) {
-    if (searchStatus.kind === 'active' || place || tag) {
-      searchAnnouncement = tCount('item_list.results_count', { count: total });
-    } else if (searchStatus.kind === 'tooShort') {
-      searchAnnouncement = t('item_list.search_too_short');
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -201,7 +162,7 @@ export default function ItemList({
         query={query}
         onQueryChange={setQuery}
         canEdit={canEdit}
-        onNewEntry={() => setCreateOpen(true)}
+        onNewEntry={() => createForm.open()}
         onOpenMap={() => setMapOpen(true)}
         onOpenLookup={() => setLookupOpen(true)}
       />
@@ -231,10 +192,14 @@ export default function ItemList({
         </div>
       )}
 
-      {/* A too-short term earns no filter, so its count would pass off the whole category as results. */}
-      <span data-testid="search-status" className="sr-only" aria-live="polite">
-        {searchAnnouncement}
-      </span>
+      <ListStatus
+        settled={!loading && !loadFailed}
+        search={searchStatus.kind}
+        filtered={Boolean(place || tag)}
+        total={total}
+        page={page}
+        totalPages={totalPages}
+      />
 
       {view === 'skeleton' && <GridSkeleton />}
 
@@ -322,10 +287,7 @@ export default function ItemList({
           onClose={() => setLookupOpen(false)}
           canAdd={canEdit}
           onOpenEntry={onOpenEntry}
-          onAddAsNew={(photo) => {
-            setCreatePhotos([photo]);
-            setCreateOpen(true);
-          }}
+          onAddAsNew={(photo) => createForm.open([photo])}
         />
       )}
 
@@ -352,15 +314,15 @@ export default function ItemList({
       />
 
       <CenteredModal
-        open={isCreateOpen}
-        onOpenChange={guardedCloseCreate}
+        open={createForm.isOpen}
+        onOpenChange={createForm.guardedClose}
         title={t('item_create.new_entry')}
       >
         <ItemCreate
           categoryId={categoryId}
-          onCreated={handleEntryCreated}
-          photos={createPhotos}
-          onDirtyChange={setCreateDirty}
+          onCreated={createForm.handleCreated}
+          photos={createForm.photos}
+          onDirtyChange={createForm.setDirty}
         />
       </CenteredModal>
     </div>

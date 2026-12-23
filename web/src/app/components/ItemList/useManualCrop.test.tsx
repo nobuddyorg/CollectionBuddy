@@ -229,6 +229,7 @@ describe('useManualCrop', () => {
       result.current.move({ x: 0, y: 0, width: 1, height: 1 }, { x: 1, y: 1 }),
     );
     await act(() => result.current.apply());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     expect(result.current.crop).toEqual({ kind: 'closed' });
     expect(onApply).not.toHaveBeenCalled();

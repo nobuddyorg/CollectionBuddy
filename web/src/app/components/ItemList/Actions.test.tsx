@@ -56,6 +56,15 @@ describe('Actions', () => {
     expect(screen.getByTitle('Delete entry')).toBeInTheDocument();
   });
 
+  // The input itself is clipped away, so its focus shows on the control around it; `peer-*` reaches siblings only.
+  it('shows the file picker’s keyboard focus on its control', () => {
+    const { input } = renderActions();
+    expect(input.closest('label')).toHaveClass(
+      'has-focus-visible:outline-2',
+      'has-focus-visible:outline-offset-2',
+    );
+  });
+
   it('hands the chosen file to onUpload', async () => {
     const { onUpload, input } = renderActions();
     const file = new File(['x'], 'photo.png', { type: 'image/png' });
@@ -189,6 +198,15 @@ describe('AddPhotoPlate', () => {
     renderPlate();
     expect(screen.getByText('No images')).toBeVisible();
     expect(screen.getByText('Add image')).toBeVisible();
+  });
+
+  // Inside the plate: the card clips an outline outside it.
+  it('shows the file picker’s keyboard focus inside the plate', () => {
+    const { input } = renderPlate();
+    expect(input.closest('label')).toHaveClass(
+      'has-focus-visible:outline-2',
+      'has-focus-visible:-outline-offset-4',
+    );
   });
 
   it('is itself the upload target, so an empty card needs no second control', async () => {

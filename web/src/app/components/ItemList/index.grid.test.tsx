@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   item,
   itemsState,
+  listTree,
   renderList,
   resetHookMocks,
 } from './index.test-support';
@@ -190,6 +191,43 @@ describe('ItemList search', () => {
     await user.click(clearButtons[clearButtons.length - 1]);
 
     expect(screen.getByTestId('search-input')).toHaveValue('');
+  });
+
+  // Another search's total must not be read out as this one's result.
+  it('announces no count for a search that failed', async () => {
+    useItemsMock.mockReturnValue(itemsState({ total: 12, loadFailed: true }));
+    const user = userEvent.setup();
+    renderList();
+
+    await user.type(screen.getByTestId('search-input'), 'coin');
+    await vi.waitFor(() =>
+      expect(useItemsMock).toHaveBeenCalledWith(
+        'cat-1',
+        'coin',
+        expect.anything(),
+        expect.anything(),
+      ),
+    );
+
+    expect(screen.getByTestId('search-status')).toBeEmptyDOMElement();
+  });
+
+  it('announces the new page once it is there', () => {
+    const paged = { items: [item('1')], total: 20, totalPages: 3 };
+    useItemsMock.mockReturnValue(itemsState({ ...paged, page: 1 }));
+    const { rerender } = renderList();
+
+    useItemsMock.mockReturnValue(
+      itemsState({ ...paged, page: 2, loading: true }),
+    );
+    rerender(listTree());
+    expect(screen.getByTestId('search-status')).toBeEmptyDOMElement();
+
+    useItemsMock.mockReturnValue(itemsState({ ...paged, page: 2 }));
+    rerender(listTree());
+    expect(screen.getByTestId('search-status')).toHaveTextContent(
+      'Page 2 of 3',
+    );
   });
 
   it('announces that the term is too short to search yet, not a result count', async () => {

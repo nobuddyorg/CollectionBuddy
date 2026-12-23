@@ -27,7 +27,7 @@ function UploadInput({
       capture={camera ? 'environment' : undefined}
       multiple={!camera}
       data-testid={camera ? 'take-photo' : 'upload-photo'}
-      className="peer sr-only"
+      className="sr-only"
       aria-label={label}
       disabled={busy}
       onChange={(event) => {
@@ -64,7 +64,7 @@ export function AddPhotoPlate({
     : t('item_list.add_image');
   const plate = (
     <Frame
-      className={`group/plate relative flex aspect-4/3 w-full items-center justify-center bg-mount transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground ${interactionClasses}`}
+      className={`group/plate relative flex aspect-4/3 w-full items-center justify-center bg-mount transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-4 has-focus-visible:outline-foreground ${interactionClasses}`}
       title={readOnly ? undefined : filesLabel}
     >
       {!readOnly && <UploadInput onUpload={onUpload} busy={busy} />}
@@ -144,7 +144,7 @@ export function Actions({
     <div className="mt-auto flex items-center gap-2 border-t border-border pt-3">
       {/* A file input needs a label, not a button, so it borrows the icon button's own classes. */}
       <label
-        className={`${iconButtonClasses({ variant: 'outline' })} peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground cursor-pointer ${
+        className={`${iconButtonClasses({ variant: 'outline' })} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground cursor-pointer ${
           busy ? 'pointer-events-none opacity-60' : ''
         }`}
         title={filesLabel}
@@ -159,7 +159,7 @@ export function Actions({
 
       {hasCamera && (
         <label
-          className={`${iconButtonClasses({ variant: 'outline' })} peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground cursor-pointer ${
+          className={`${iconButtonClasses({ variant: 'outline' })} has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground cursor-pointer ${
             busy ? 'pointer-events-none opacity-60' : ''
           }`}
           title={t('item_list.take_photo')}

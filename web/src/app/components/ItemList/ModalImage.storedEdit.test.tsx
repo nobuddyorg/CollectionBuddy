@@ -58,7 +58,7 @@ function renderModal(
     onIndexChange: vi.fn(),
     onClose: vi.fn(),
     onDelete: vi.fn(),
-    onEdit: vi.fn(async () => {}),
+    onEdit: vi.fn(async () => true),
     offerRemoveBackground: true,
     ...overrides,
   };
@@ -149,11 +149,11 @@ describe('cropping the shown photo to its item', () => {
 
     await openEdits();
     await userEvent.click(screen.getByTestId('crop-image'));
-    expect(
-      within(screen.getByRole('group', { name: 'Crop photo' })).getByTestId(
-        'edit-status',
-      ),
-    ).toHaveTextContent('Finding the item…');
+    const panel = screen.getByRole('group', { name: 'Crop photo' });
+    expect(panel).toHaveFocus();
+    expect(within(panel).getByTestId('edit-status')).toHaveTextContent(
+      'Finding the item…',
+    );
     await vi.waitFor(() => expect(cropToObject).toHaveBeenCalled());
     act(() => report!({ stage: 'download', loaded: 1, total: 2 }));
     expect(status()).toHaveTextContent('Downloading model: 50%');

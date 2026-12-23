@@ -25,7 +25,7 @@ export function usePhotoEdits({
   onSave,
 }: {
   current: ImageEntry | null;
-  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<void>;
+  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<boolean>;
 }) {
   const session = useEditSession(onSave);
   const rotation = useRotationDraft(session.apply);

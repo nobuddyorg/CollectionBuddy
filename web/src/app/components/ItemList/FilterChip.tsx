@@ -1,5 +1,6 @@
 'use client';
 
+import { focusMainContent } from '../../lib/focusMainContent';
 import Icon, { IconType } from '../Icon';
 
 /** Says the list is narrowed to one place or tag, so a short list never looks broken; × lifts it. */
@@ -36,7 +37,10 @@ export function FilterChip({
       <button
         type="button"
         data-testid={`${testId}-clear`}
-        onClick={onClear}
+        onClick={() => {
+          onClear();
+          focusMainContent();
+        }}
         title={clearLabel}
         aria-label={clearLabel}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-background/60"

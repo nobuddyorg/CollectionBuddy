@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -9,15 +10,15 @@ import {
   entryDataOf,
   entryPaths,
   groupImageRows,
-  pageImageRowsFor,
+  mergeSigned,
   RENDERABLE_PLATES,
   signAllEntries,
   signEntries,
   STRIP_MAX,
   toImageEntries,
-  withoutRows,
   type ImageEntryData,
 } from './imageEntries';
+import { clearPendingDeletes, hideDeleted } from './pendingDeletes';
 
 // Seven photographs of one item: more than a card's hero and strip can show.
 function sevenPhotos(): Map<string, ImageEntryData> {
@@ -32,23 +33,6 @@ function sevenPhotos(): Map<string, ImageEntryData> {
     ]),
   );
 }
-
-describe('withoutRows', () => {
-  const rowFor = (id: string) => ({
-    id,
-    item_id: 'item-1',
-    path_full: `p/1/${id}.webp`,
-    path_thumb: null,
-  });
-
-  it('drops only the rows whose id is listed, keeping the order of the rest', () => {
-    const result = withoutRows(
-      [rowFor('a'), rowFor('b'), rowFor('c')],
-      new Set(['b']),
-    );
-    expect(result.map((row) => row.id)).toEqual(['a', 'c']);
-  });
-});
 
 describe('groupImageRows', () => {
   it("groups a row by item, keyed by the row's own id", () => {
@@ -135,7 +119,10 @@ describe('toImageEntries', () => {
       ['p/a.thumb.webp', 'https://signed/a-thumb'],
       ['p/b.webp', 'https://signed/b'],
     ]);
-    const result = toImageEntries(entryData, signed);
+    const result = toImageEntries(entryData, {
+      signedUrlMap: signed,
+      limit: RENDERABLE_PLATES,
+    });
     expect(result).toEqual([
       {
         id: 'a',
@@ -156,26 +143,11 @@ describe('toImageEntries', () => {
 
   it('drops an entry whose full path has no signed URL, even if signing partially succeeded', () => {
     const signed = new Map([['p/a.thumb.webp', 'https://signed/a-thumb']]);
-    const result = toImageEntries(entryData, signed);
+    const result = toImageEntries(entryData, {
+      signedUrlMap: signed,
+      limit: RENDERABLE_PLATES,
+    });
     expect(result).toEqual([]);
-  });
-});
-
-describe('pageImageRowsFor', () => {
-  const rows = [
-    { id: 'p1', item_id: 'a', path_full: 'u/a/p1.webp', path_thumb: null },
-  ];
-
-  it('hands back the carried rows for the exact item set they were read with', () => {
-    expect(pageImageRowsFor({ itemIdsKey: 'a,b', rows }, 'a,b')).toBe(rows);
-  });
-
-  it('refuses them for any other item set', () => {
-    expect(pageImageRowsFor({ itemIdsKey: 'a,b', rows }, 'b')).toBeNull();
-  });
-
-  it('has nothing when the read carried no rows', () => {
-    expect(pageImageRowsFor(null, 'a,b')).toBeNull();
   });
 });
 
@@ -188,7 +160,10 @@ describe('what a card can render', () => {
 
 describe('toImageEntries past the plates', () => {
   it('keeps an unsigned photograph past the plates, so it still counts', () => {
-    const result = toImageEntries(sevenPhotos(), new Map());
+    const result = toImageEntries(sevenPhotos(), {
+      signedUrlMap: new Map(),
+      limit: RENDERABLE_PLATES,
+    });
     // The first five are dropped unsigned; the last two are kept.
     expect(result.map((entry) => entry.id)).toEqual(['img-5', 'img-6']);
     expect(result[0].urlFull).toBeUndefined();
@@ -211,6 +186,19 @@ describe('entryDataOf', () => {
       ['a', { id: 'a', pathFull: 'p/a.webp', pathThumb: 'p/a.thumb.webp' }],
       ['b', { id: 'b', pathFull: 'p/b.webp', pathThumb: undefined }],
     ]);
+  });
+});
+
+describe('mergeSigned', () => {
+  const unsigned = (id: string) => ({ id, pathFull: `p/${id}.webp` });
+  const signed = (id: string) => ({ ...unsigned(id), urlFull: `u/${id}` });
+
+  it('signs what is shown by now, in its order, and brings nothing back', () => {
+    const shownByNow = [unsigned('added'), unsigned('b'), unsigned('a')];
+
+    expect(
+      mergeSigned(shownByNow, [signed('a'), signed('b'), signed('gone')]),
+    ).toEqual([unsigned('added'), signed('b'), signed('a')]);
   });
 });
 
@@ -348,6 +336,61 @@ function signsEverything() {
 describe('signing only what a card can render', () => {
   beforeEach(() => {
     clearImageCache();
+    clearPendingDeletes();
+  });
+
+  it('signs one more for each photograph hidden among them, and not for one elsewhere', async () => {
+    hideDeleted('img-1');
+    hideDeleted('of-another-item');
+
+    const result = await signEntries(
+      [['item-1', sevenPhotos()]],
+      signsEverything() as never,
+    );
+
+    expect(result['item-1'].map((entry) => Boolean(entry.urlFull))).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('keeps a photograph it never asked to sign when another is deleted meanwhile', async () => {
+    const signUrls = vi.fn(async (paths: string[]) => {
+      hideDeleted('img-0');
+      return signsEverything()(paths);
+    });
+
+    const result = await signEntries(
+      [['item-1', sevenPhotos()]],
+      signUrls as never,
+    );
+
+    expect(result['item-1']).toHaveLength(7);
+  });
+
+  it('leaves out of a top-up whatever Storage will not sign, wherever it is', async () => {
+    const signUrls = vi.fn(async (paths: string[]) =>
+      signsEverything()(paths.filter((path) => path !== 'p/6.webp')),
+    );
+
+    const result = await signAllEntries(
+      [['item-1', sevenPhotos()]],
+      signUrls as never,
+    );
+
+    expect(result['item-1'].map((entry) => entry.id)).toEqual([
+      'img-0',
+      'img-1',
+      'img-2',
+      'img-3',
+      'img-4',
+      'img-5',
+    ]);
   });
 
   it("signs each item's first five photographs and keeps the rest unsigned", async () => {

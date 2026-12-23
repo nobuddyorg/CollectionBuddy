@@ -22,13 +22,19 @@ export function Pagination({
 
   if (totalPages <= 1) return null;
 
+  const onFirstPage = page === 1;
+  const onLastPage = page === totalPages;
+
   const previousButton = (
     <button
       type="button"
       data-testid="page-previous"
-      disabled={page === 1}
-      onClick={() => setPage(page - 1)}
-      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+      // Not `disabled`, which would take focus off the button just pressed.
+      aria-disabled={onFirstPage}
+      onClick={() => {
+        if (!onFirstPage) setPage(page - 1);
+      }}
+      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-30 aria-disabled:hover:bg-transparent transition-colors"
       aria-label={t('item_list.previous')}
       title={t('item_list.previous')}
     >
@@ -40,9 +46,11 @@ export function Pagination({
     <button
       type="button"
       data-testid="page-next"
-      disabled={page === totalPages}
-      onClick={() => setPage(page + 1)}
-      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+      aria-disabled={onLastPage}
+      onClick={() => {
+        if (!onLastPage) setPage(page + 1);
+      }}
+      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-30 aria-disabled:hover:bg-transparent transition-colors"
       aria-label={t('item_list.next')}
       title={t('item_list.next')}
     >

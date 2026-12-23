@@ -53,7 +53,7 @@ function renderModal(
     onIndexChange: vi.fn(),
     onClose: vi.fn(),
     onDelete: vi.fn(),
-    onEdit: vi.fn(async () => {}),
+    onEdit: vi.fn(async () => true),
     ...overrides,
   };
   const view = render(
@@ -128,9 +128,7 @@ describe('rotating the shown photo', () => {
 
     await startRotating();
 
-    expect(
-      screen.getByRole('group', { name: 'Rotate photo' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Rotate photo' })).toHaveFocus();
     expect(screen.queryByTestId('previous-image')).not.toBeInTheDocument();
     expect(screen.getByTestId('delete-image')).toBeDisabled();
     expect(screen.getByTestId('edit-photo')).toBeDisabled();

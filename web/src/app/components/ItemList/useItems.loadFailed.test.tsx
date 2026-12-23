@@ -115,6 +115,46 @@ describe('useItems load failure', () => {
     expect(result.current.loadFailed).toBe(true);
   });
 
+  const PAGE_ONE = { ...ONE_ENTRY, count: 20 };
+
+  // Page 1's entries under a pager on 2 would pass for page 2's.
+  it('shows none of the last page when the next one fails, and keeps the pager', async () => {
+    listItemsMock.mockResolvedValueOnce(PAGE_ONE).mockResolvedValue(FAILED);
+    const { result } = renderHook(() => useItems('cat1', '', 9), { wrapper });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    act(() => result.current.setPage(2));
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+
+    expect(result.current.items).toEqual([]);
+    expect(result.current).toMatchObject({ total: 20, page: 2, totalPages: 3 });
+  });
+
+  it('shows none of the whole collection when a search of it fails', async () => {
+    listItemsMock.mockResolvedValueOnce(PAGE_ONE).mockResolvedValue(FAILED);
+    const { result, rerender } = renderHook(
+      ({ query }: { query: string }) => useItems('cat1', query, 9),
+      { wrapper, initialProps: { query: '' } },
+    );
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    rerender({ query: 'zinn' });
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+
+    expect(result.current.items).toEqual([]);
+  });
+
+  it('keeps the entries when only a refresh of the same list fails', async () => {
+    listItemsMock.mockResolvedValueOnce(PAGE_ONE).mockResolvedValue(FAILED);
+    const { result } = renderHook(() => useItems('cat1', '', 9), { wrapper });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+
+    await act(() => result.current.reload({ silent: true }));
+
+    expect(result.current.loadFailed).toBe(true);
+    expect(result.current.items.map((entry) => entry.id)).toEqual(['coin']);
+  });
+
   // A superseded load answers with an AbortError, which is not a failure the collector should see.
   it('stays silent about a load a newer one aborted', async () => {
     listItemsMock

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,6 +95,32 @@ describe('ItemList create flow', () => {
     expect(setPage).toHaveBeenCalledWith(1);
     expect(reload).not.toHaveBeenCalled();
   });
+
+  // A place typed by hand is looked up before the insert, so a create can take seconds.
+  it('leaves a second form open, with what was typed in it, when the first create finishes late', async () => {
+    let finishCreate = () => {};
+    vi.mocked(createItemsInCategory).mockReturnValue(
+      new Promise((resolve) => {
+        finishCreate = () => resolve({ data: null, error: null });
+      }) as never,
+    );
+    const reload = vi.fn();
+    useItemsMock.mockReturnValue(itemsState({ reload }));
+    const user = userEvent.setup();
+    renderList();
+    await user.click(screen.getByTestId('new-entry'));
+    await user.type(await screen.findByTestId('item-title'), 'First');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByTestId('dialog-close'));
+    await user.click(await screen.findByTestId('confirm-accept'));
+
+    await user.click(screen.getByTestId('new-entry'));
+    await user.type(await screen.findByTestId('item-title'), 'Second');
+    await act(async () => finishCreate());
+
+    expect(reload).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('item-title')).toHaveValue('Second');
+  });
 });
 
 describe('ItemList map modal', () => {
@@ -142,6 +168,37 @@ describe('ItemList edit flow', () => {
     await vi.waitFor(() => {
       expect(screen.queryByTestId('item-title')).not.toBeInTheDocument();
     });
+  });
+
+  it('leaves the form of another entry open when a slow save finishes', async () => {
+    let finishSave = () => {};
+    const saveEdit = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishSave = () => resolve(true);
+        }),
+    );
+    useItemMutationsMock.mockReturnValue({
+      ...defaultMutationsState(),
+      saveEdit,
+    });
+    useItemsMock.mockReturnValue(
+      itemsState({ items: [item('1'), item('2')], total: 2 }),
+    );
+    const user = userEvent.setup();
+    renderList();
+    const [first, second] = screen.getAllByTestId('item-card');
+    await user.click(within(first).getByTestId('edit-entry'));
+    await user.type(await screen.findByTestId('item-title'), ' saved');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByTestId('dialog-close'));
+    await user.click(await screen.findByTestId('confirm-accept'));
+
+    await user.click(within(second).getByTestId('edit-entry'));
+    await user.type(await screen.findByTestId('item-title'), ' typed');
+    await act(async () => finishSave());
+
+    expect(screen.getByTestId('item-title')).toHaveValue('Item 2 typed');
   });
 
   it('keeps the edit modal open when the save fails', async () => {

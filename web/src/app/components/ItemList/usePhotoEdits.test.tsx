@@ -62,7 +62,7 @@ describe('shownPhotoOf', () => {
 describe('usePhotoEdits', () => {
   function renderEdits() {
     return renderHook(
-      () => usePhotoEdits({ current: image, onSave: vi.fn(async () => {}) }),
+      () => usePhotoEdits({ current: image, onSave: vi.fn(async () => true) }),
       { wrapper: ToastConfirmWrapper },
     );
   }

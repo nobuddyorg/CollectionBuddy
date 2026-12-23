@@ -40,9 +40,11 @@ export function AdjustControls({
   return (
     <div
       role="group"
+      data-tool-panel
+      tabIndex={-1}
       data-testid="adjust-controls"
       aria-label={t('item_list.adjust_label')}
-      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-1 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60"
+      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-1 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60 outline-none"
     >
       {sliders.map(({ property, label }) => {
         const value = t('item_list.adjust_value', {

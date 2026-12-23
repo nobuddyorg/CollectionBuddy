@@ -36,9 +36,9 @@ export function canSaveSession(state: SessionState): state is Open {
   return isDirty(state) && !state.saving;
 }
 
-/** One photo's edits, from Edit to Save or Cancel: the stored photo is read once, every tool works on the session's copy, and Save uploads once. */
+/** One photo's edits, from Edit to Save or Cancel: the stored photo is read once, every tool works on the session's copy, and Save uploads once; `onSave` answers whether it was stored. */
 export function useEditSession(
-  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<void>,
+  onSave: (image: ImageEntry, photo: PhotoUpload) => Promise<boolean>,
 ) {
   const { t } = useI18n();
   const toast = useToast();
@@ -87,6 +87,11 @@ export function useEditSession(
     setState(CLOSED);
   };
 
+  const keepEdits = () =>
+    setState((current) =>
+      current.kind === 'open' ? { ...current, saving: false } : current,
+    );
+
   /** Ends the session, asking first where that would throw edits away; whether it ended. */
   const leave = async () => {
     // A session being saved has edits too, and leaves once the save is in.
@@ -101,10 +106,12 @@ export function useEditSession(
   const save = async () => {
     if (!canSaveSession(state)) return;
     setState({ ...state, saving: true });
+    let stored = false;
     try {
-      await onSave(state.image, sessionUpload(state.session));
+      stored = await onSave(state.image, sessionUpload(state.session));
     } finally {
-      end();
+      if (stored) end();
+      else keepEdits();
     }
   };
 

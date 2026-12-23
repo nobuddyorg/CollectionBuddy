@@ -30,9 +30,11 @@ export function ManualCropControls({
   return (
     <div
       role="group"
+      data-tool-panel
+      tabIndex={-1}
       data-testid="manual-crop-controls"
       aria-label={t('item_list.crop_by_hand')}
-      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60"
+      className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60 outline-none"
     >
       <p data-testid="manual-crop-hint" className="min-h-11 text-sm">
         {t('item_list.crop_by_hand_hint')}

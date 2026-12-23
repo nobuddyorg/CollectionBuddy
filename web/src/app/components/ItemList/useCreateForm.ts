@@ -1,0 +1,48 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+
+import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
+import { useSyncedRef } from '../../lib/useSyncedRef';
+
+const NO_PHOTOS: File[] = [];
+
+/** One opening of the new-entry form; its identity tells a create finishing late whose form is open now. */
+type Opening = { photos: File[] };
+
+/** The new-entry form's dialog. `onCreated` gets the entry's id and the photos its form was opened with. */
+export function useCreateForm(
+  onCreated: (entry: { id: string; photos: File[] }) => void,
+) {
+  const [opening, setOpening] = useState<Opening | null>(null);
+  const [isDirty, setDirty] = useState(false);
+  const latestOnCreated = useSyncedRef(onCreated);
+
+  const photos = opening?.photos ?? NO_PHOTOS;
+  const close = useCallback(() => setOpening(null), []);
+  const discard = useCallback(() => setDirty(false), []);
+  const guardedClose = useGuardedModalClose({
+    isDirty: isDirty || photos.length > 0,
+    onClose: close,
+    onDiscard: discard,
+  });
+
+  const handleCreated = useCallback(
+    (id: string) => {
+      // Discarded and opened again while this create ran: the newer form, and what was typed in it, stays.
+      setOpening((current) => (current === opening ? null : current));
+      latestOnCreated.current({ id, photos });
+    },
+    [opening, photos, latestOnCreated],
+  );
+
+  return {
+    isOpen: opening !== null,
+    photos,
+    /** With a lookup's photo to carry into the entry, or none; closing the form drops it. */
+    open: (withPhotos = NO_PHOTOS) => setOpening({ photos: withPhotos }),
+    guardedClose,
+    setDirty,
+    handleCreated,
+  };
+}
