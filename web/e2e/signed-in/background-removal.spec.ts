@@ -192,7 +192,7 @@ test.describe('background removal', () => {
     const app = on(page);
     await serveStandInModel(page);
     await turnOnBackgroundRemoval(app, page);
-    const title = uniqueName('Kein Objekt');
+    const title = uniqueName('Leerer Tisch');
     try {
       await app.catalogue.do.addEntry(title);
       const card = app.catalogue.card(title);

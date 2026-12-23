@@ -75,13 +75,13 @@ test.describe('an entry with a place and tags', () => {
     const { catalogue, form } = on(page);
     await catalogue.do.openEntryForm();
 
-    await form.locators.inputs.place.fill('Bre');
+    await form.locators.inputs.place.fill('Brem');
     await expect(form.locators.placeOptions).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(form.locators.placeOptions).toHaveCount(0);
     await expect(form.locators.inputs.place).toBeFocused();
 
-    await form.locators.inputs.place.fill('Brem');
+    await form.locators.inputs.place.fill('Bremen');
     await expect(form.locators.placeOptions).toHaveCount(1);
     await page.keyboard.press('Tab');
     await expect(form.locators.placeOptions).toHaveCount(0);
