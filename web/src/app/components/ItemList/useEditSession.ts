@@ -58,9 +58,12 @@ export function useEditSession(
     opened.current += 1;
     const attempt = opened.current;
     setState({ kind: 'reading', image });
-    const downloaded = await downloadImageObject(image.pathFull);
+    // storage-js rejects, rather than answers with an error, when the photo's bytes stop halfway.
+    const downloaded = await downloadImageObject(image.pathFull).catch(
+      (error: unknown) => ({ data: null, error }),
+    );
     if (attempt !== opened.current) return;
-    if (downloaded.error) {
+    if (downloaded.data === null) {
       setState(CLOSED);
       toast.reportError(
         'load photo for editing',

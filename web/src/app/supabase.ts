@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './data/database.types';
 import { removeStoredValue } from './lib/browserStorage';
 import { requireEnv } from './lib/env';
+import { fetchWithTimeout } from './lib/fetchWithTimeout';
 
 export { isAuthRetryableFetchError } from '@supabase/supabase-js';
 
@@ -33,4 +34,5 @@ export const supabase = createClient<Database>(url, anonKey, {
     autoRefreshToken: true,
     detectSessionInUrl: true,
   },
+  global: { fetch: fetchWithTimeout },
 });
