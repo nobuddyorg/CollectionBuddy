@@ -240,6 +240,22 @@ export type Database = {
         };
         Relationships: [];
       };
+      suggestion_opt_ins: {
+        Row: {
+          opted_in_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          opted_in_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          opted_in_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       suggestion_usage: {
         Row: {
           used: number;
@@ -402,6 +418,7 @@ export type Database = {
         }[];
       };
       storage_item_id: { Args: { path: string }; Returns: string };
+      suggestion_blocker: { Args: { cat_id: string }; Returns: string };
       suggestions_left: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -409,7 +426,7 @@ export type Database = {
           everyone_left: number;
         }[];
       };
-      take_suggestion: { Args: Record<PropertyKey, never>; Returns: undefined };
+      take_suggestion: { Args: { cat_id: string }; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

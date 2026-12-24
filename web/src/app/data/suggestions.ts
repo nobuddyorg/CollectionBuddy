@@ -1,5 +1,6 @@
 import { compressPhoto } from '../lib/imageCompression';
 import { FunctionsFetchError, supabase } from '../supabase';
+import type { SuggestionBlocker } from './suggestionOptIn';
 import type { QuotaOwner } from './suggestionsLeft';
 
 /** What the `suggest` function reads from a photo; null or empty where it is not sure. */
@@ -18,10 +19,12 @@ export type SuggestionFailure =
 export type SuggestionOutcome =
   | { kind: 'answered'; suggestion: Suggestion }
   | { kind: 'failed'; failure: SuggestionFailure }
-  | { kind: 'spent'; owner: QuotaOwner };
+  | { kind: 'spent'; owner: QuotaOwner }
+  | { kind: 'blocked'; blocker: SuggestionBlocker };
 
 export type SuggestionQuestion = {
   photo: File;
+  categoryId: string;
   /** The collection's name. */
   collection: string;
   /** The collection's tags, most used first. */
@@ -43,6 +46,9 @@ const NO_ANSWER = failed('no_answer');
 const REFUSAL_BY_CODE = new Map<string, SuggestionOutcome>([
   ['account_limit', { kind: 'spent', owner: 'account' }],
   ['project_limit', { kind: 'spent', owner: 'everyone' }],
+  ['switched_off', { kind: 'blocked', blocker: 'off' }],
+  ['owner_off', { kind: 'blocked', blocker: 'owner_off' }],
+  ['no_access', { kind: 'blocked', blocker: 'no_access' }],
   ['photo_too_large', failed('unreadable_photo')],
   ['unsupported_photo', failed('unreadable_photo')],
 ]);
@@ -70,7 +76,7 @@ async function refusalOf(response: Response): Promise<SuggestionOutcome> {
 
 /** Sends a reduced copy of the photo, without its embedded data or file name; throws only once `signal` is aborted. */
 export async function askForSuggestion(
-  { photo, collection, tags, language }: SuggestionQuestion,
+  { photo, categoryId, collection, tags, language }: SuggestionQuestion,
   signal: AbortSignal,
 ): Promise<SuggestionOutcome> {
   let reduced: File;
@@ -83,6 +89,7 @@ export async function askForSuggestion(
   signal.throwIfAborted();
   const body = new FormData();
   body.append('photo', reduced, 'photo');
+  body.append('category', categoryId);
   body.append('collection', collection);
   body.append('tags', JSON.stringify(tags.slice(0, MAX_TAGS_SENT)));
   body.append('language', language);

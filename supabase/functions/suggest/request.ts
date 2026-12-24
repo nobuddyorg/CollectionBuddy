@@ -5,12 +5,15 @@ export type Language = 'de' | 'en';
 
 export type SuggestionRequest = {
   photo: string;
+  /** The collection's id, for Postgres alone. */
+  category: string;
   collection: string;
   tags: string[];
   language: Language;
 };
 
 const MAX_COLLECTION_LENGTH = 200;
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const MAX_TAGS = 100;
 const MAX_TAG_LENGTH = 100;
 // The photograph, and room for the longest name, a hundred of the longest tags and the form's own lines.
@@ -43,6 +46,14 @@ async function readForm(request: Request): Promise<FormData> {
       received > MAX_BODY_BYTES ? 'photo_too_large' : 'bad_request',
     );
   }
+}
+
+/** Checked for its shape alone: whether the caller may write there is for Postgres to say. */
+function readCategory(form: FormData): string {
+  const category = form.get('category');
+  if (typeof category !== 'string' || !UUID.test(category))
+    throw new Refusal('bad_request');
+  return category;
 }
 
 function readCollection(form: FormData): string {
@@ -94,6 +105,7 @@ export async function readSuggestionRequest(
 ): Promise<SuggestionRequest> {
   const form = await readForm(request);
   return {
+    category: readCategory(form),
     collection: readCollection(form),
     tags: readTags(form),
     language: readLanguage(form),

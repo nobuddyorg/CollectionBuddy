@@ -1,12 +1,14 @@
 import { expect, test } from './test';
 
 import { themeAttribute } from '../helpers';
+import { keepSwitchInPage } from './suggestionStubs';
 
 // The only place either is changed; the signed-out specs seed that storage.
 test.use({ locale: 'en-GB' });
 
 test.describe('the account menu', () => {
   test.beforeEach(async ({ on, page }) => {
+    await keepSwitchInPage(page);
     await on(page).categories.do.load();
     await on(page).account.do.open();
   });

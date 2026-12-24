@@ -6,7 +6,6 @@ import { expect, test } from './test';
 
 import { expectNoSeriousA11yViolations } from '../axe';
 import { test as noisyTest } from '../fixture';
-import type { PageTree } from '../pages';
 import { removeEntriesTitled } from './cleanup';
 import { OTHER_AUTH_STATE_PATH, SEED } from './fixtures';
 import {
@@ -18,30 +17,11 @@ import {
   uniqueName,
 } from './helpers';
 import { serveStandInModel, turnOnLookup } from './lookupModel';
-
-const FUNCTION = '**/functions/v1/suggest';
-
-/** Answers in the function's place, and counts how often it was asked. */
-async function answerSuggest(
-  page: Page,
-  {
-    status = 200,
-    json,
-    when = Promise.resolve(),
-  }: { status?: number; json: unknown; when?: Promise<void> },
-) {
-  const asked: string[] = [];
-  await page.route(FUNCTION, async (route) => {
-    asked.push(route.request().method());
-    await when;
-    await route.fulfill({
-      status,
-      json,
-      headers: { 'access-control-allow-origin': '*' },
-    });
-  });
-  return asked;
-}
+import {
+  answerSuggest,
+  keepSwitchInPage,
+  turnOnSuggestions,
+} from './suggestionStubs';
 
 /** What the database says is left today, in place of its own count. */
 async function answerSuggestionsLeft(
@@ -54,13 +34,6 @@ async function answerSuggestionsLeft(
       headers: { 'access-control-allow-origin': '*' },
     }),
   );
-}
-
-async function turnOnSuggestions(app: PageTree, page: Page) {
-  await app.account.do.open();
-  await app.account.do.toggleSuggestions();
-  await expect(app.account.locators.suggestions.toggle).toBeChecked();
-  await page.keyboard.press('Escape');
 }
 
 /** Puts the second collector's session in place of the one signed in, as signing in on the same browser would. */
@@ -83,6 +56,7 @@ test.describe.configure({ timeout: 120_000 });
 
 test.describe('suggestions from a photo', () => {
   test.beforeEach(async ({ on, page }) => {
+    await keepSwitchInPage(page);
     await on(page).categories.do.open(SEED.suggestionCategory);
   });
 
@@ -285,7 +259,7 @@ test.describe('suggestions from a photo', () => {
     });
   }
 
-  test('stay off for another account on the same device', async ({
+  test('are gone for another account on the same device', async ({
     on,
     page,
   }) => {
@@ -357,6 +331,10 @@ test.describe('the daily quota for suggestions', () => {
   // An hour ahead of UTC in winter and two in summer, so midnight UTC reads 01:00 or 02:00 there.
   test.use({ timezoneId: 'Europe/Berlin' });
 
+  test.beforeEach(async ({ page }) => {
+    await keepSwitchInPage(page);
+  });
+
   test('once used up, says so before any press and until when, sends nothing, and leaves the form usable', async ({
     on,
     page,
@@ -427,6 +405,7 @@ noisyTest(
     const app = on(page);
     const { suggestions } = app;
     const photo = await itemPhoto(page, testInfo.outputPath('coin.png'));
+    await keepSwitchInPage(page);
     const asked = await answerSuggest(page, {
       status: 429,
       json: { error: 'project_limit' },

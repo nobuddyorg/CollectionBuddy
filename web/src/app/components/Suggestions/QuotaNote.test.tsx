@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { FormQuotaNote, MenuQuotaNote } from './QuotaNote';
 import { clockTime, type SuggestionQuota } from './suggestionQuota';
+import type { SwitchState } from './suggestionSwitch';
 
 const MIDNIGHT = Date.parse('2026-12-25T00:00:00Z');
 const LOCAL_TIME = clockTime(MIDNIGHT, navigator.language);
@@ -12,13 +14,24 @@ const LOCAL_TIME = clockTime(MIDNIGHT, navigator.language);
 const inForm = (quota: SuggestionQuota, similar = false) =>
   render(
     <I18nProvider>
-      <FormQuotaNote id="note" quota={quota} similar={similar} />
+      <FormQuotaNote
+        id="note"
+        permission="allowed"
+        quota={quota}
+        similar={similar}
+      />
     </I18nProvider>,
   );
-const inMenu = (quota: SuggestionQuota) =>
+const inMenu = (
+  quota: SuggestionQuota,
+  {
+    state = 'on',
+    onRetry = vi.fn(),
+  }: { state?: SwitchState; onRetry?: () => void } = {},
+) =>
   render(
     <I18nProvider>
-      <MenuQuotaNote quota={quota} />
+      <MenuQuotaNote state={state} quota={quota} onRetry={onRetry} />
     </I18nProvider>,
   );
 const note = () => screen.getByTestId('suggestions-quota');
@@ -29,8 +42,8 @@ beforeEach(() => {
 });
 
 describe.each([
-  ['form', inForm],
-  ['menu', inMenu],
+  ['form', (quota: SuggestionQuota) => inForm(quota)],
+  ['menu', (quota: SuggestionQuota) => inMenu(quota)],
 ])('the quota in the %s', (_, renderNote) => {
   it.each([
     ['account', 'en', /^Suggestions for 87 of 100 photos left today\.$/],
@@ -109,4 +122,36 @@ describe('a day used up', () => {
       new RegExp(`^Daily quota used up until ${LOCAL_TIME}$`),
     );
   });
+});
+
+describe('the line under the setting', () => {
+  it.each(['off', 'unknown'] as const)(
+    'is held empty while the setting is %s, so nothing moves later',
+    (state) => {
+      inMenu(
+        { kind: 'spent', owner: 'account', startsAgain: MIDNIGHT },
+        { state },
+      );
+
+      expect(note()).toHaveTextContent(/^$/);
+      expect(note().parentElement).toHaveClass('min-h-6');
+    },
+  );
+
+  it.each([
+    ['en', 'Setting not loaded. Try again'],
+    ['de', 'Einstellung nicht geladen. Erneut versuchen'],
+  ])(
+    'offers to read a setting that failed to load again, in %s',
+    async (language, text) => {
+      localStorage.setItem('lang', language);
+      const onRetry = vi.fn();
+      inMenu({ kind: 'loading' }, { state: 'unreadable', onRetry });
+      expect(screen.getByRole('alert')).toHaveTextContent(text);
+
+      await userEvent.click(screen.getByRole('button'));
+
+      expect(onRetry).toHaveBeenCalledOnce();
+    },
+  );
 });

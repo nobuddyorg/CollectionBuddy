@@ -37,7 +37,7 @@ const ask = (
   signal: AbortSignal = new AbortController().signal,
 ) =>
   askForSuggestion(
-    { photo, collection: 'Coins', tags, language: 'en' },
+    { photo, categoryId: 'cat-1', collection: 'Coins', tags, language: 'en' },
     signal,
   );
 
@@ -74,11 +74,13 @@ describe('askForSuggestion', () => {
     expect(await sentPhoto.text()).toBe('small');
     expect(sentPhoto.name).toBe('photo');
     expect([...body.keys()].sort()).toEqual([
+      'category',
       'collection',
       'language',
       'photo',
       'tags',
     ]);
+    expect(body.get('category')).toBe('cat-1');
     expect(body.get('collection')).toBe('Coins');
     expect(body.get('tags')).toBe('["Silver"]');
     expect(body.get('language')).toBe('en');
@@ -102,6 +104,18 @@ describe('askForSuggestion', () => {
     functionAnswers(refusal(429, { error }));
 
     expect(await ask()).toEqual({ kind: 'spent', owner });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['switched_off', 'off'],
+    ['owner_off', 'owner_off'],
+    ['no_access', 'no_access'],
+  ])('reads %s as a switch in the way, no log', async (error, blocker) => {
+    const log = silenceConsole();
+    functionAnswers(refusal(403, { error }));
+
+    expect(await ask()).toEqual({ kind: 'blocked', blocker });
     expect(log).not.toHaveBeenCalled();
   });
 

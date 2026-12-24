@@ -7,7 +7,6 @@ import { ConfirmProvider } from './components/Confirm/ConfirmProvider';
 import { ToastProvider, useToast } from './components/Toast/ToastProvider';
 import { deleteOwnAccount } from './data/account';
 import { I18nProvider } from './i18n/I18nProvider';
-import { suggestionStorageKey } from './components/Suggestions/useSuggestionPreference';
 import { useDeleteAccount } from './useDeleteAccount';
 import { forgetUserData } from './userData';
 
@@ -63,7 +62,6 @@ describe('useDeleteAccount', () => {
         finish = resolve;
       }),
     );
-    localStorage.setItem(suggestionStorageKey('uid-1'), 'on');
     const pendingDelete = vi.fn();
     const { result } = setUp();
     act(() =>
@@ -86,7 +84,6 @@ describe('useDeleteAccount', () => {
     await act(async () => finish({ error: null }));
 
     expect(forgetUserData).toHaveBeenCalledOnce();
-    expect(localStorage.getItem(suggestionStorageKey('uid-1'))).toBeNull();
     expect(replace).toHaveBeenCalledWith('/login');
     // The toast, and the live region that reads it out.
     expect(

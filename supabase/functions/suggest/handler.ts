@@ -15,14 +15,14 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-/** Input and configuration first, then the count, then the model: a request that cannot be answered costs nothing. */
+/** Input and configuration first, then Postgres, which refuses or counts, then the model: a request that cannot be answered costs nothing. */
 async function suggest(request: Request, { fetch, settings }: Dependencies) {
   if (request.method !== 'POST') throw new Refusal('bad_request');
   const caller: Caller = readCaller(request.headers);
   const asked = await readSuggestionRequest(request);
   const { supabaseUrl, cloudflare } = settings;
   if (!cloudflare) throw new Refusal('not_configured');
-  await countSuggestion(caller, { fetch, supabaseUrl });
+  await countSuggestion(caller, asked.category, { fetch, supabaseUrl });
   const answer = await askModel(asked, { fetch, cloudflare });
   return suggestionFrom(answer, asked.collection);
 }

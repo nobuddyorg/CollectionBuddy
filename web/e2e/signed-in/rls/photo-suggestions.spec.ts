@@ -24,7 +24,43 @@ async function removeAccounts(accounts: { userId: string }[]) {
   }
 }
 
-const takeSuggestion = (token: string) => apiAs(token).rpc('take_suggestion');
+const takeSuggestion = (token: string, categoryId: string) =>
+  apiAs(token).rpc('take_suggestion', { cat_id: categoryId });
+
+type Account = { token: string; userId: string };
+
+async function setSwitch({ token, userId }: Account, on: boolean) {
+  const optIns = apiAs(token).from('suggestion_opt_ins');
+  const { error } = on
+    ? await optIns.insert({ user_id: userId })
+    : await optIns.delete().eq('user_id', userId);
+  if (error) throw error;
+}
+
+async function newCollection({ token }: Account, name: string) {
+  const { data, error } = await apiAs(token)
+    .from('categories')
+    .insert({ name })
+    .select('id')
+    .single<{ id: string }>();
+  if (error) throw error;
+  return data.id;
+}
+
+/** What stands between `token` and sending a photo: as the app is told beforehand, and as the function is. */
+async function blockerFor(token: string, categoryId: string) {
+  const { data, error } = await apiAs(token).rpc('suggestion_blocker', {
+    cat_id: categoryId,
+  });
+  if (error) throw error;
+  const taken = await takeSuggestion(token, categoryId);
+  expect({ status: taken.status, details: taken.error?.details }).toEqual(
+    data === null
+      ? { status: 204, details: undefined }
+      : { status: 403, details: data as string },
+  );
+  return data as string | null;
+}
 
 /** Every count `token` can read, whoever it belongs to. */
 async function readableCounts(token: string) {
@@ -35,13 +71,179 @@ async function readableCounts(token: string) {
   return data;
 }
 
+/** A collection of each account's own, its switch on. */
+async function collectionsWithSwitchesOn(...accounts: Account[]) {
+  const ids: string[] = [];
+  for (const account of accounts) {
+    await setSwitch(account, true);
+    ids.push(await newCollection(account, 'suggestions'));
+  }
+  return ids;
+}
+
+test.describe('a photo from a shared collection', () => {
+  test('may be sent only while the sender and the owner both have suggestions on', async () => {
+    const { owner, other: editor } = await newCollectors();
+
+    try {
+      const categoryId = await newCollection(owner, 'both-on');
+      await share({
+        token: owner.token,
+        categoryId,
+        invitedEmail: editor.email,
+        role: 'editor',
+      });
+      expect(await blockerFor(owner.token, categoryId)).toBe('off');
+      expect(await blockerFor(editor.token, categoryId)).toBe('off');
+
+      await setSwitch(editor, true);
+      expect(await blockerFor(editor.token, categoryId)).toBe('owner_off');
+      expect(await blockerFor(owner.token, categoryId)).toBe('off');
+      expect(await readableCounts(editor.token)).toEqual([]);
+
+      await setSwitch(owner, true);
+      expect(await blockerFor(editor.token, categoryId)).toBeNull();
+      expect(await blockerFor(owner.token, categoryId)).toBeNull();
+
+      await setSwitch(editor, false);
+      expect(await blockerFor(editor.token, categoryId)).toBe('off');
+      expect(await blockerFor(owner.token, categoryId)).toBeNull();
+
+      await setSwitch(editor, true);
+      await setSwitch(owner, false);
+      expect(await blockerFor(editor.token, categoryId)).toBe('owner_off');
+      expect(await readableCounts(editor.token)).toEqual([
+        { user_id: editor.userId, used: 1 },
+      ]);
+    } finally {
+      await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('is refused to a viewer, a stranger and a revoked editor, none of whom learns the owner’s switch', async () => {
+    const { owner, other } = await newCollectors();
+
+    try {
+      const categoryId = await newCollection(owner, 'no-access');
+      await setSwitch(other, true);
+      const grant = {
+        token: owner.token,
+        categoryId,
+        invitedEmail: other.email,
+      };
+
+      for (const ownerOn of [false, true]) {
+        if (ownerOn) await setSwitch(owner, true);
+        expect(await blockerFor(other.token, categoryId)).toBe('no_access');
+
+        const viewerId = await share({ ...grant, role: 'viewer' });
+        expect(await blockerFor(other.token, categoryId)).toBe('no_access');
+        await unshare(owner.token, viewerId);
+
+        const expiredId = await share({
+          ...grant,
+          role: 'editor',
+          window: expiredWindow(),
+        });
+        expect(await blockerFor(other.token, categoryId)).toBe('no_access');
+        await unshare(owner.token, expiredId);
+
+        const editorId = await share({ ...grant, role: 'editor' });
+        expect(await blockerFor(other.token, categoryId)).toBe(
+          ownerOn ? null : 'owner_off',
+        );
+        await unshare(owner.token, editorId);
+        expect(await blockerFor(other.token, categoryId)).toBe('no_access');
+      }
+
+      const { error } = await apiAs(owner.token)
+        .from('categories')
+        .delete()
+        .eq('id', categoryId);
+      expect(error).toBeNull();
+      expect(await blockerFor(owner.token, categoryId)).toBe('no_access');
+    } finally {
+      await removeAccounts([owner, other]);
+    }
+  });
+
+  test('is refused to a visitor who is not signed in', async () => {
+    const { error } = await anonApi().rpc('suggestion_blocker', {
+      cat_id: randomUUID(),
+    });
+
+    expect(error).toMatchObject({
+      code: '42501',
+      message: 'permission denied for function suggestion_blocker',
+    });
+  });
+});
+
+test.describe('the switch for suggestions', () => {
+  test('is read, turned on and turned off by its own account alone', async () => {
+    const { owner, other } = await newCollectors();
+    const optIns = (token: string) => apiAs(token).from('suggestion_opt_ins');
+    const readable = async (token: string) => {
+      const { data, error } = await optIns(token).select('user_id');
+      if (error) throw error;
+      return data;
+    };
+
+    try {
+      const forged = await optIns(other.token).insert({
+        user_id: owner.userId,
+      });
+      expect(forged.error).toMatchObject({
+        code: '42501',
+        message:
+          'new row violates row-level security policy for table "suggestion_opt_ins"',
+      });
+      expect(await readable(owner.token)).toEqual([]);
+
+      await setSwitch(owner, true);
+      expect(await readable(owner.token)).toEqual([{ user_id: owner.userId }]);
+      expect(await readable(other.token)).toEqual([]);
+
+      const removed = await optIns(other.token)
+        .delete()
+        .eq('user_id', owner.userId)
+        .select('user_id');
+      expect(removed).toMatchObject({ data: [], error: null });
+      const taken = await optIns(other.token)
+        .update({ user_id: other.userId })
+        .eq('user_id', owner.userId);
+      expect(taken.error).toMatchObject({
+        code: '42501',
+        message: 'permission denied for table suggestion_opt_ins',
+      });
+      expect(await readable(owner.token)).toEqual([{ user_id: owner.userId }]);
+
+      const visitor = await anonApi()
+        .from('suggestion_opt_ins')
+        .select('user_id');
+      expect(visitor.error).toMatchObject({
+        code: '42501',
+        message: 'permission denied for table suggestion_opt_ins',
+      });
+    } finally {
+      await removeAccounts([owner, other]);
+    }
+  });
+});
+
 test.describe('take_suggestion', () => {
   // The project's 600 stays with pgTAP (110): using it up here would refuse every test beside this one.
   test('counts for the caller alone, answers 429 past its hundred, and counts no refused call', async () => {
     const { owner, other } = await newCollectors();
 
     try {
-      expect((await takeSuggestion(owner.token)).error).toBeNull();
+      const [ownerCategory, otherCategory] = await collectionsWithSwitchesOn(
+        owner,
+        other,
+      );
+      expect(
+        (await takeSuggestion(owner.token, ownerCategory)).error,
+      ).toBeNull();
       expect(await readableCounts(owner.token)).toEqual([
         { user_id: owner.userId, used: 1 },
       ]);
@@ -50,12 +252,12 @@ test.describe('take_suggestion', () => {
       // Side by side, so none may be lost.
       const rest = await Promise.all(
         Array.from({ length: ACCOUNT_LIMIT - 1 }, () =>
-          takeSuggestion(owner.token),
+          takeSuggestion(owner.token, ownerCategory),
         ),
       );
       expect(rest.filter(({ error }) => error)).toEqual([]);
 
-      const refused = await takeSuggestion(owner.token);
+      const refused = await takeSuggestion(owner.token, ownerCategory);
       expect(refused.status).toBe(429);
       expect(refused.error).toMatchObject({
         code: 'PT429',
@@ -66,7 +268,9 @@ test.describe('take_suggestion', () => {
         { user_id: owner.userId, used: ACCOUNT_LIMIT },
       ]);
 
-      expect((await takeSuggestion(other.token)).error).toBeNull();
+      expect(
+        (await takeSuggestion(other.token, otherCategory)).error,
+      ).toBeNull();
       expect(await readableCounts(other.token)).toEqual([
         { user_id: other.userId, used: 1 },
       ]);
@@ -79,7 +283,10 @@ test.describe('take_suggestion', () => {
     const { owner, other } = await newCollectors();
 
     try {
-      expect((await takeSuggestion(owner.token)).error).toBeNull();
+      const [ownerCategory] = await collectionsWithSwitchesOn(owner);
+      expect(
+        (await takeSuggestion(owner.token, ownerCategory)).error,
+      ).toBeNull();
 
       for (const { token, userId } of [owner, other]) {
         const usage = () => apiAs(token).from('suggestion_usage');
@@ -111,7 +318,9 @@ test.describe('take_suggestion', () => {
   });
 
   test('a visitor who is not signed in may neither ask nor read a count', async () => {
-    const asked = await anonApi().rpc('take_suggestion');
+    const asked = await anonApi().rpc('take_suggestion', {
+      cat_id: randomUUID(),
+    });
     expect(asked.error).toMatchObject({
       code: '42501',
       message: 'permission denied for function take_suggestion',
@@ -138,9 +347,12 @@ test.describe('suggestions_left', () => {
     const { owner, other } = await newCollectors();
 
     try {
+      const [ownerCategory] = await collectionsWithSwitchesOn(owner);
       expect((await left(owner.token)).account_left).toBe(ACCOUNT_LIMIT);
 
-      expect((await takeSuggestion(owner.token)).error).toBeNull();
+      expect(
+        (await takeSuggestion(owner.token, ownerCategory)).error,
+      ).toBeNull();
 
       const [owners, others] = [
         await left(owner.token),

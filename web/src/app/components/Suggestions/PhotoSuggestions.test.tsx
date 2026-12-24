@@ -1,142 +1,43 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   askForSuggestion,
-  type Suggestion,
   type SuggestionOutcome,
 } from '../../data/suggestions';
-import {
-  readSuggestionsLeft,
-  type SuggestionsLeft,
-} from '../../data/suggestionsLeft';
-import { I18nProvider } from '../../i18n/I18nProvider';
+import { readSuggestionsLeft } from '../../data/suggestionsLeft';
 import { stubCoarsePointer } from '../../lib/useCameraCapture.test-support';
-import { claimUserData } from '../../userData';
-import { LOOKUP_STORAGE_KEY } from '../Lookup/useLookupPreference';
-import { PhotoSuggestions } from './PhotoSuggestions';
+import {
+  photo,
+  suggestion,
+  WILHELM,
+  EMPTY,
+  renderForm,
+  turnOnSuggestions,
+  turnOnLookup,
+  reads,
+  readsSuggestion,
+  leaves,
+  suggestButton,
+  fields,
+  status,
+  chipTexts,
+  press,
+  startAfresh,
+} from './PhotoSuggestions.test-support';
 import { suggestFromSimilar } from './suggestFromSimilar';
-import type { FormFields } from './suggestionChips';
-import { suggestionStorageKey } from './useSuggestionPreference';
 
 vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
+vi.mock('../../data/suggestionOptIn');
 vi.mock('../../data/suggestionsLeft', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../data/suggestionsLeft')>()),
   readSuggestionsLeft: vi.fn(),
 }));
 vi.mock('./suggestFromSimilar', () => ({ suggestFromSimilar: vi.fn() }));
 
-const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
-
-const suggestion = (parts: Partial<Suggestion>): Suggestion => ({
-  title: null,
-  other_titles: [],
-  place: null,
-  tags: [],
-  text: null,
-  ...parts,
-});
-const WILHELM = suggestion({
-  title: 'Wilhelm II 1913',
-  place: 'Berlin',
-  tags: ['silver', 'Empire'],
-  text: '5 MARK',
-});
-
-const EMPTY: FormFields = { title: '', place: '', tags: [], description: '' };
-
-/** Stands in for the form: it holds the fields and the photo, as ItemForm and its dialog do. */
-function Form({
-  initialPhotos,
-  initialFields,
-  disabled,
-}: {
-  initialPhotos: File[];
-  initialFields: FormFields;
-  disabled: boolean;
-}) {
-  const [photos, setPhotos] = useState(initialPhotos);
-  const [fields, setFields] = useState(initialFields);
-  return (
-    <>
-      <PhotoSuggestions
-        categoryId="coins"
-        newEntry={{
-          categoryName: 'Coins',
-          photos,
-          onPhotosChange: setPhotos,
-        }}
-        knownTags={['Silver']}
-        form={fields}
-        onFill={(filled) => setFields((current) => ({ ...current, ...filled }))}
-        disabled={disabled}
-      />
-      <button
-        onClick={() =>
-          setFields({
-            title: 'Wilhelm II 1914',
-            place: 'Potsdam',
-            tags: [],
-            description: '3 MARK',
-          })
-        }
-      >
-        Correct by hand
-      </button>
-      <output data-testid="fields">{JSON.stringify(fields)}</output>
-      <output data-testid="photos">{photos.length}</output>
-    </>
-  );
-}
-
-function renderForm({
-  photos = [photo],
-  fields = EMPTY,
-  disabled = false,
-}: { photos?: File[]; fields?: FormFields; disabled?: boolean } = {}) {
-  return render(
-    <I18nProvider>
-      <Form initialPhotos={photos} initialFields={fields} disabled={disabled} />
-    </I18nProvider>,
-  );
-}
-
-const turnOnSuggestions = () =>
-  localStorage.setItem(suggestionStorageKey('uid-1'), 'on');
-const turnOnLookup = () => localStorage.setItem(LOOKUP_STORAGE_KEY, 'on');
-
-const reads = (outcome: SuggestionOutcome) =>
-  vi.mocked(askForSuggestion).mockResolvedValue(outcome);
-const readsSuggestion = (parts: Suggestion) =>
-  reads({ kind: 'answered', suggestion: parts });
-
-const leaves = (left: SuggestionsLeft) =>
-  vi.mocked(readSuggestionsLeft).mockResolvedValue({ data: left, error: null });
-const suggestButton = () => screen.getByRole('button', { name: 'Suggest' });
-
-const fields = () =>
-  JSON.parse(screen.getByTestId('fields').textContent) as FormFields;
-const status = () => screen.getByTestId('suggestions-status');
-const chipTexts = () =>
-  screen
-    .queryAllByTestId(/^suggestion-(title|place|tag|text)$/)
-    .map((chip) => chip.textContent);
-const press = (name: string | RegExp) =>
-  userEvent.click(screen.getByRole('button', { name }));
-
-beforeEach(() => {
-  localStorage.clear();
-  sessionStorage.clear();
-  localStorage.setItem('lang', 'en');
-  claimUserData('uid-1');
-  vi.mocked(askForSuggestion).mockReset();
-  vi.mocked(suggestFromSimilar).mockReset();
-  vi.mocked(readSuggestionsLeft).mockReset();
-  leaves({ account: 87, everyone: 412 });
-});
+beforeEach(startAfresh);
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -150,7 +51,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('takes a photo for the entry, then offers Suggest, and sends nothing by itself', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     renderForm({ photos: [] });
     expect(screen.queryByTestId('suggestions-suggest')).toBeNull();
     expect(screen.queryByTestId('suggestions-take-photo')).toBeNull();
@@ -170,7 +71,7 @@ describe('PhotoSuggestions', () => {
 
   it('offers the camera as well on a touch screen', async () => {
     stubCoarsePointer(true);
-    turnOnSuggestions();
+    await turnOnSuggestions();
     renderForm({ photos: [] });
 
     const camera = screen.getByTestId('suggestions-take-photo');
@@ -181,7 +82,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('drops the photo again', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     renderForm();
 
     await press('Remove photo');
@@ -190,15 +91,15 @@ describe('PhotoSuggestions', () => {
     expect(screen.getByTestId('suggestions-choose-photo')).toBeEnabled();
   });
 
-  it('keeps the photo as it is while the entry is saved', () => {
-    turnOnSuggestions();
+  it('keeps the photo as it is while the entry is saved', async () => {
+    await turnOnSuggestions();
     renderForm({ disabled: true });
 
     expect(screen.getByRole('button', { name: 'Remove photo' })).toBeDisabled();
   });
 
-  it('says before Suggest is pressed what is sent and to whom', () => {
-    turnOnSuggestions();
+  it('says before Suggest is pressed what is sent and to whom', async () => {
+    await turnOnSuggestions();
     turnOnLookup();
     renderForm();
 
@@ -224,7 +125,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('announces that it works, ignores a second press, and offers what came', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     const answer = Promise.withResolvers<SuggestionOutcome>();
     vi.mocked(askForSuggestion).mockReturnValue(answer.promise);
     renderForm();
@@ -262,7 +163,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('fills the form chip by chip, keeping the focus in the panel', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm({
       fields: {
@@ -295,7 +196,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('uses them all at once', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm();
     await press('Suggest');
@@ -313,7 +214,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('offers several names as one choice, best first, and the others to swap to', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion({
       ...WILHELM,
       other_titles: ['Imperial eagle', 'Coin 5 Mark'],
@@ -350,7 +251,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('takes the best of several names with all the rest', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion({ ...WILHELM, other_titles: ['Imperial eagle'] });
     renderForm();
     await press('Suggest');
@@ -363,7 +264,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('does not offer again what was taken and then corrected, until asked again', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm();
     await press('Suggest');
@@ -386,7 +287,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('says when nothing was recognised', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     readsSuggestion(suggestion({ tags: ['coin'] }));
     renderForm();
 
@@ -400,7 +301,7 @@ describe('PhotoSuggestions', () => {
     ['no_answer', /There was no answer/],
     ['unreadable_photo', /could not be read/],
   ] as const)('says why there is no suggestion: %s', async (failure, text) => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     reads({ kind: 'failed', failure });
     renderForm();
 
@@ -411,7 +312,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('shows what similar entries share although the model was not available, similar ones first', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     turnOnLookup();
     vi.mocked(suggestFromSimilar).mockResolvedValue(
       suggestion({ place: 'Hamburg' }),
@@ -427,7 +328,7 @@ describe('PhotoSuggestions', () => {
 
   it('shows what the model read although comparing failed', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    turnOnSuggestions();
+    await turnOnSuggestions();
     turnOnLookup();
     vi.mocked(suggestFromSimilar).mockRejectedValue(new Error('no model'));
     readsSuggestion(WILHELM);
@@ -442,7 +343,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('abandons the request when the photo is removed', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     vi.mocked(askForSuggestion).mockReturnValue(new Promise(() => {}));
     renderForm();
     await press('Suggest');
@@ -454,7 +355,7 @@ describe('PhotoSuggestions', () => {
   });
 
   it('abandons the request when the form closes', async () => {
-    turnOnSuggestions();
+    await turnOnSuggestions();
     vi.mocked(askForSuggestion).mockReturnValue(new Promise(() => {}));
     const { unmount } = renderForm();
     await press('Suggest');
@@ -465,7 +366,7 @@ describe('PhotoSuggestions', () => {
     expect(signal.aborted).toBe(true);
   });
 
-  describe('today’s quota', () => {
+  describe('today’s quota', async () => {
     it('is shown before a photo is chosen, and not asked for while suggestions are off', async () => {
       turnOnLookup();
       const { unmount } = renderForm({ photos: [] });
@@ -473,7 +374,7 @@ describe('PhotoSuggestions', () => {
       expect(readSuggestionsLeft).not.toHaveBeenCalled();
       unmount();
 
-      turnOnSuggestions();
+      await turnOnSuggestions();
       renderForm({ photos: [] });
 
       expect(
@@ -482,7 +383,7 @@ describe('PhotoSuggestions', () => {
     });
 
     it('counts again when another photo is chosen, after each answer, and describes Suggest', async () => {
-      turnOnSuggestions();
+      await turnOnSuggestions();
       readsSuggestion(WILHELM);
       renderForm({ photos: [] });
       leaves({ account: 86, everyone: 412 });
@@ -515,7 +416,7 @@ describe('PhotoSuggestions', () => {
     });
 
     it('stops Suggest before any press once it is used up, says so, and keeps the button’s focus', async () => {
-      turnOnSuggestions();
+      await turnOnSuggestions();
       leaves({ account: 0, everyone: 412 });
       renderForm();
 
@@ -533,7 +434,7 @@ describe('PhotoSuggestions', () => {
     });
 
     it('promises no suggestion for a photo while nothing is left', async () => {
-      turnOnSuggestions();
+      await turnOnSuggestions();
       leaves({ account: 0, everyone: 412 });
       renderForm({ photos: [] });
 
@@ -545,7 +446,7 @@ describe('PhotoSuggestions', () => {
     });
 
     it('leaves the lookup working once it is used up, and says nothing is sent', async () => {
-      turnOnSuggestions();
+      await turnOnSuggestions();
       turnOnLookup();
       leaves({ account: 87, everyone: 0 });
       vi.mocked(suggestFromSimilar).mockResolvedValue(
@@ -567,7 +468,7 @@ describe('PhotoSuggestions', () => {
     });
 
     it('says it once when the function refuses first', async () => {
-      turnOnSuggestions();
+      await turnOnSuggestions();
       reads({ kind: 'spent', owner: 'everyone' });
       renderForm();
 
@@ -587,7 +488,7 @@ describe('PhotoSuggestions', () => {
         data: null,
         error: new Error('offline'),
       });
-      turnOnSuggestions();
+      await turnOnSuggestions();
       readsSuggestion(WILHELM);
       renderForm();
 

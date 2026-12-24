@@ -3,7 +3,6 @@ import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useConfirm } from './components/Confirm/ConfirmProvider';
-import { forgetSuggestionPreference } from './components/Suggestions/useSuggestionPreference';
 import { useToast } from './components/Toast/ToastProvider';
 import { deleteOwnAccount } from './data/account';
 import { useI18n } from './i18n/useI18n';
@@ -33,7 +32,6 @@ export function useDeleteAccount(userId: string) {
       return;
     }
     forgetUserData();
-    forgetSuggestionPreference(userId);
     toast.success(t('account.delete_success'));
     router.replace('/login');
   }, [confirm, router, t, toast, userId]);

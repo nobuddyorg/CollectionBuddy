@@ -1,8 +1,64 @@
--- Photo suggestions: how many each account asked for today, one call to take the next, and the tags a collection already uses.
+-- Photo suggestions: who turned them on, how many each account asked for today, one call to take the next, and the tags a collection already uses.
 begin;
 
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
+
+-- A row means the account has turned suggestions on; turning them off removes it, and so does deleting the account.
+create table public.suggestion_opt_ins (
+  user_id uuid primary key default auth.uid() references auth.users (id) on delete cascade,
+  opted_in_at timestamptz not null default now()
+);
+
+alter table public.suggestion_opt_ins enable row level security;
+
+create policy "select own suggestion opt-in"
+on public.suggestion_opt_ins
+for select
+to authenticated
+using (user_id = (select auth.uid()));
+
+create policy "insert own suggestion opt-in"
+on public.suggestion_opt_ins
+for insert
+to authenticated
+with check (user_id = (select auth.uid()));
+
+create policy "delete own suggestion opt-in"
+on public.suggestion_opt_ins
+for delete
+to authenticated
+using (user_id = (select auth.uid()));
+
+revoke all on table public.suggestion_opt_ins from anon, authenticated;
+grant select, insert, delete on table public.suggestion_opt_ins to authenticated;
+
+-- Why no photograph may be sent from this collection, or null: the caller and the collection's owner must both have suggestions on. SECURITY DEFINER for the owner's row, told only to whoever may write entries there.
+create function public.suggestion_blocker(cat_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when not public.has_category_write_access(cat_id) then 'no_access'
+    when not exists (
+      select 1
+      from public.suggestion_opt_ins own
+      where own.user_id = (select auth.uid())
+    ) then 'off'
+    when not exists (
+      select 1
+      from public.categories c
+      join public.suggestion_opt_ins owners on owners.user_id = c.user_id
+      where c.id = cat_id
+    ) then 'owner_off'
+  end
+$$;
+
+revoke execute on function public.suggestion_blocker(uuid) from public, anon;
+grant execute on function public.suggestion_blocker(uuid) to authenticated;
 
 -- One row per account, overwritten each day and deleted with the account; neither photograph nor answer is stored anywhere.
 create table public.suggestion_usage (
@@ -23,8 +79,8 @@ using (user_id = (select auth.uid()));
 revoke all on table public.suggestion_usage from anon, authenticated;
 grant select on table public.suggestion_usage to authenticated;
 
--- Counts one suggestion for the caller, or refuses with 429 past 100 a day for the account or 600 for everyone, below what the model's free plan answers in a day (UTC, as there).
-create function public.take_suggestion()
+-- Counts one suggestion for the caller, or refuses: with 403 where suggestion_blocker() names a reason, with 429 past 100 a day for the account or 600 for everyone, below what the model's free plan answers in a day (UTC, as there).
+create function public.take_suggestion(cat_id uuid)
 returns void
 language plpgsql
 volatile
@@ -33,11 +89,18 @@ set search_path = ''
 as $$
 declare
   today constant date := (now() at time zone 'utc')::date;
+  blocker text;
   taken bigint;
 begin
   if (select auth.uid()) is null then
     raise exception 'sign in to ask for a suggestion'
       using errcode = 'PT401';
+  end if;
+
+  blocker := public.suggestion_blocker(cat_id);
+  if blocker is not null then
+    raise exception 'no photograph may be sent from this collection'
+      using errcode = 'PT403', detail = blocker;
   end if;
 
   -- One at a time, or calls side by side would each miss the others' count.
@@ -67,8 +130,8 @@ begin
 end
 $$;
 
-revoke execute on function public.take_suggestion() from public, anon;
-grant execute on function public.take_suggestion() to authenticated;
+revoke execute on function public.take_suggestion(uuid) from public, anon;
+grant execute on function public.take_suggestion(uuid) to authenticated;
 
 -- What is left today, for the app to say so before a photograph is sent: SECURITY DEFINER for everyone's total, never shown above the caller's own rest, or a caller could work out what the others used. take_suggestion() stays the check.
 create function public.suggestions_left()

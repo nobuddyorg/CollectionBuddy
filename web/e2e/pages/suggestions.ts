@@ -24,6 +24,8 @@ interface Suggestions {
       /** Each name on offer, best first. */
       titles: Locator;
     };
+    /** That no photo may be sent from this collection, and why. */
+    blocked: Locator;
     /** Why a source gave no suggestions. */
     failures: Locator;
     fileInput: Locator;
@@ -54,6 +56,7 @@ export function initSuggestions(page: Page): Suggestions {
       text: root.getByTestId('suggestion-text'),
       titles: root.getByTestId('suggestion-title'),
     },
+    blocked: root.getByTestId('suggestions-blocked'),
     failures: root.getByTestId('suggestions-failure'),
     fileInput: root.getByTestId('suggestions-choose-photo'),
     names: root.getByTestId('suggestion-names'),

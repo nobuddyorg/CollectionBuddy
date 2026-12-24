@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  readSuggestionOptIn,
+  readSuggestionPermission,
+} from '../../data/suggestionOptIn';
 import { askForSuggestion } from '../../data/suggestions';
 import { listCategoryTags } from '../../data/tags';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { claimUserData } from '../../userData';
-import { suggestionStorageKey } from '../Suggestions/useSuggestionPreference';
+import { loadSwitch } from '../Suggestions/suggestionSwitch';
 import ItemForm from './index';
 import { EMPTY_ITEM_FORM_VALUES } from './types';
 import type { ItemFormValues } from './types';
 
 vi.mock('../../data/tags', () => ({ listCategoryTags: vi.fn() }));
+vi.mock('../../data/suggestionOptIn');
 vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
 vi.mock('../../data/suggestionsLeft', () => ({
   SUGGESTIONS_PER_DAY: { account: 100, everyone: 600 },
@@ -205,12 +210,17 @@ describe('ItemForm tag suggestions', () => {
 });
 
 describe('ItemForm suggestions from a photo', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     claimUserData('uid-1');
-    localStorage.setItem(suggestionStorageKey('uid-1'), 'on');
-  });
-  afterEach(() => {
-    localStorage.removeItem(suggestionStorageKey('uid-1'));
+    vi.mocked(readSuggestionOptIn).mockResolvedValue({
+      data: true,
+      error: null,
+    });
+    vi.mocked(readSuggestionPermission).mockResolvedValue({
+      data: 'allowed',
+      error: null,
+    });
+    await loadSwitch();
   });
 
   it('offers none in the form that edits an entry', () => {

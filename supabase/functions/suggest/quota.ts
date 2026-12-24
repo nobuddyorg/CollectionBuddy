@@ -1,4 +1,4 @@
-import { Refusal, refusalOfFailedCall } from './refusal.ts';
+import { Refusal, type RefusalCode, refusalOfFailedCall } from './refusal.ts';
 
 export type Caller = { authorization: string; apikey: string };
 
@@ -14,16 +14,24 @@ export function readCaller(headers: Headers): Caller {
   return { authorization, apikey: headers.get('apikey') ?? '' };
 }
 
-async function limitReached(response: Response): Promise<Refusal> {
-  const body = (await response.json()) as { details?: unknown };
-  return new Refusal(
-    body.details === 'account' ? 'account_limit' : 'project_limit',
-  );
+const REFUSAL_BY_DETAIL = new Map<unknown, RefusalCode>([
+  ['off', 'switched_off'],
+  ['owner_off', 'owner_off'],
+  ['no_access', 'no_access'],
+  ['account', 'account_limit'],
+  ['project', 'project_limit'],
+]);
+
+/** The refusal take_suggestion() names in its detail. */
+async function refusalOf(response: Response): Promise<Refusal> {
+  const { details } = (await response.json()) as { details?: unknown };
+  return new Refusal(REFUSAL_BY_DETAIL.get(details) ?? 'no_answer');
 }
 
-/** Takes one suggestion from the caller's day as the caller, or refuses; only a success lets the model be asked. */
+/** Takes one suggestion for a collection as the caller, or refuses; only a success lets the model be asked. */
 export async function countSuggestion(
   caller: Caller,
+  category: string,
   {
     fetch,
     supabaseUrl,
@@ -34,7 +42,7 @@ export async function countSuggestion(
     response = await fetch(`${supabaseUrl}/rest/v1/rpc/take_suggestion`, {
       method: 'POST',
       headers: { ...caller, 'Content-Type': 'application/json' },
-      body: '{}',
+      body: JSON.stringify({ cat_id: category }),
       signal: AbortSignal.timeout(COUNT_TIMEOUT_MS),
     });
   } catch (error) {
@@ -42,6 +50,7 @@ export async function countSuggestion(
   }
   if (response.ok) return;
   if (response.status === 401) throw new Refusal('signed_out');
-  if (response.status === 429) throw await limitReached(response);
+  if (response.status === 403 || response.status === 429)
+    throw await refusalOf(response);
   throw new Refusal('no_answer');
 }

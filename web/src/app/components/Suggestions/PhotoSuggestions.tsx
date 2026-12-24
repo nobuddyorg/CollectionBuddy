@@ -10,6 +10,7 @@ import { PhotoStep } from './PhotoStep';
 import { FormQuotaNote } from './QuotaNote';
 import type { PhotoSuggestionsProps } from './types';
 import { useSteadyField } from './useSteadyField';
+import { isBlocked, useSuggestionPermission } from './useSuggestionPermission';
 import { useSuggestionPreference } from './useSuggestionPreference';
 import { useSuggestionQuota } from './useSuggestionQuota';
 
@@ -24,15 +25,23 @@ function Panel({
   read: boolean;
 }) {
   const { t } = useI18n();
-  const { newEntry, disabled } = props;
+  const { categoryId, newEntry, disabled } = props;
   const photo = newEntry.photos.at(0);
   const panel = useRef<HTMLFieldSetElement>(null);
-  const control = useSuggestionQuota(read);
-  // The lookup goes on when the model's day is over.
-  const uses = { similar, read: read && control.quota.kind !== 'spent' };
+  const quota = useSuggestionQuota(read);
+  const permission = useSuggestionPermission(categoryId, read);
+  // The lookup goes on when the model may not be asked.
+  const stopped =
+    isBlocked(permission.permission) || quota.quota.kind === 'spent';
+  const uses = { similar, read: read && !stopped };
   const noteId = useId();
   const note = read && (
-    <FormQuotaNote id={noteId} quota={control.quota} similar={similar} />
+    <FormQuotaNote
+      id={noteId}
+      permission={permission.permission}
+      quota={quota.quota}
+      similar={similar}
+    />
   );
   useSteadyField(panel);
   useKeptFocus(photo ? 'photo' : 'choosing', panel);
@@ -50,7 +59,7 @@ function Panel({
           {...props}
           photo={photo}
           uses={uses}
-          quota={control}
+          checks={{ quota, permission }}
           noteId={read ? noteId : undefined}
           note={note}
         />
@@ -65,7 +74,9 @@ function Panel({
             onPick={(picked) => {
               newEntry.onPhotosChange([picked]);
               // A request the last photo's removal abandoned may have counted.
-              if (read) void control.refresh();
+              if (read) void quota.refresh();
+              // The owner may have changed their mind since the form opened.
+              if (read) void permission.check();
             }}
           />
           {note}

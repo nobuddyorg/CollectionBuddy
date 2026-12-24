@@ -181,8 +181,11 @@ describe('the names of mergeSuggestions', () => {
     ['Medaillen', 'Medaille  –  Rheinfall', 'Rheinfall'],
     ['Coins', 'Coin - Roman eagle, 1913', 'Roman eagle, 1913'],
     ['Alte Münzen', 'Alte Münze Berlin', 'Berlin'],
-    // Not capitalised: what follows need not be a name.
-    ['Medaillen', 'Medaille mit Adler', 'mit Adler'],
+    ['Medaillen', 'Medaille 1913 mit Adler', '1913 mit Adler'],
+    ['Coins', 'Coin of Rome', 'Coin of Rome'],
+    ['Medaillen', ' Medaille – mit Adler', 'Medaille – mit Adler'],
+    ['Medaillen', 'Medaille über Ärmel', 'Medaille über Ärmel'],
+    ['Medaillen', 'Medaille Übersee', 'Übersee'],
   ])('in “%s” turn “%s” into “%s”', (collection, name, shown) => {
     expect(titlesIn(collection, { title: name })).toEqual([shown]);
     expect(
@@ -196,6 +199,7 @@ describe('the names of mergeSuggestions', () => {
     ['has the kind further on', 'Rheinfall Medaille'],
     ['is nothing but the kind', 'Medaille'],
     ['is another kind', 'Münze Rheinfall'],
+    ['would leave a fragment', 'Medaille mit Adler'],
   ])('keep a title that %s', (_, title) => {
     expect(titlesIn('Medaillen', { title })).toEqual([title]);
   });

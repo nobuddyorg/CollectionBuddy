@@ -46,6 +46,7 @@ select is(
     'images.user_id c t',
     'item_categories.user_id c t',
     'items.user_id c t',
+    'suggestion_opt_ins.user_id c t',
     'suggestion_usage.user_id c t'
   ],
   'every owner column references auth.users(id), cascades on delete, and is validated'
@@ -139,8 +140,8 @@ select throws_ok(
   null,
   'the deleted user''s leftover token writes nothing'
 );
-select throws_ok('select public.take_suggestion()', '23503', null,
-  'and takes no photo suggestion');
+select throws_ok('insert into public.suggestion_opt_ins default values', '23503', null,
+  'and turns no photo suggestions on');
 reset role;
 
 select * from finish();

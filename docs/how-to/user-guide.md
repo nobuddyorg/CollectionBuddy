@@ -19,8 +19,9 @@ removes them all.
 your email in the header). If the sign-out request fails — you are offline,
 say — the session is cleared locally anyway, so you are never stuck signed in
 on a device without network. Signing out also makes the browser forget the
-collection you last had open; your theme, language and photo background stay,
-and so does whether you get suggestions from photos.
+collection you last had open; your theme, language and photo background stay.
+Whether you get suggestions from photos belongs to your account, so it is the
+same wherever you sign in.
 
 ## Delete your account
 
@@ -91,10 +92,10 @@ can be granted access, and it is read-only until you say otherwise.
   the pen icon opens the same choice) and confirm. They can then add, change
   and delete items and photos in that category — marked **Editor** in the
   list. They still cannot rename it, delete it, or share it; those stay with
-  you, as does taking edit access away again. If they get
-  [suggestions from a photo](#get-suggestions-from-a-photo) there, the
-  category's name and up to 100 of its tags go to Cloudflare with their photo,
-  whether or not you have turned suggestions on yourself.
+  you, as does taking edit access away again. They can get
+  [suggestions from a photo](#get-suggestions-from-a-photo) there only while you
+  have **Suggestions from photos** on as well; the category's name and up to 100
+  of its tags then go to Cloudflare with their photo.
 - **Expiry**: access ends at the end of the chosen day. Blank means no expiry.
 - **Revoke**: trash icon beside the email in the shared-with list, confirm.
   Access ends at once. **Undo** in the confirmation shares it again with the
@@ -176,7 +177,8 @@ few seconds.
   together in one box, the best one first. Press the one you want; the others
   stay there in case you change your mind. **Use all** takes the first one, or
   leaves the one you chose. A title never starts with what the whole collection
-  is: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall".
+  is: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall". Only where
+  the rest would not be a name, as in "Medaille mit Adler", it stays whole.
 - **The photo uploads with the item** when you save. **Remove photo** lets you
   choose another.
 - **What is sent, and when.** Only when you press **Suggest**, a reduced copy of
@@ -193,9 +195,15 @@ few seconds.
   sent, and it tells you when it goes on: at midnight UTC, shown in your own
   time. The collection's tags are still offered while you type.
 
-The setting is off until you tick it, and counts for your account on this
-device only: to stop using it, untick it on each device where you ticked it. It
-stays on when you sign out.
+The setting is off until you tick it. It belongs to your account, so ticking or
+unticking it once is enough for every device you sign in on. If the menu says
+that the setting is not loaded, it counts as off until **Try again** works.
+
+**In a shared category** a photo is sent only if you and the owner both have the
+setting on. If the owner has not, the form says so and **Suggest** sends
+nothing; you can still give the item its photo and fill in the rest yourself.
+The other way round, while you have it on, people you let edit a category of
+yours can send photos from there, together with the category's name and tags.
 
 With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
 also compares the photo with this collection, on your device, and offers the

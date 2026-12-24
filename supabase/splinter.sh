@@ -14,7 +14,8 @@ authenticated_security_definer_function_executable_public_search_category_entrie
 authenticated_security_definer_function_executable_public_filter_category_entries_cat_id uuid, page_from integer, page_to integer, like_pattern text, at_place text, with_tag text
 authenticated_security_definer_function_executable_public_photo_upload_has_room_
 authenticated_security_definer_function_executable_public_delete_own_account_
-authenticated_security_definer_function_executable_public_take_suggestion_
+authenticated_security_definer_function_executable_public_take_suggestion_cat_id uuid
+authenticated_security_definer_function_executable_public_suggestion_blocker_cat_id uuid
 authenticated_security_definer_function_executable_public_suggestions_left_
 authenticated_security_definer_function_executable_public_list_category_tags_cat_id uuid
 EOF
@@ -24,6 +25,7 @@ EOF
 # photo_upload_has_room: SECURITY DEFINER on purpose, the upload policy's count of the whole bucket; it answers only yes or no.
 # delete_own_account: SECURITY DEFINER on purpose, the one way to remove the caller's own auth.users row; it acts on auth.uid() alone.
 # take_suggestion: SECURITY DEFINER on purpose, the one way to write a count no account may set itself; it counts for auth.uid() alone.
+# suggestion_blocker: SECURITY DEFINER on purpose, the one way to learn that a collection's owner has suggestions off; it tells only whoever may write entries there.
 # suggestions_left: SECURITY DEFINER on purpose, it answers with what is left for the caller, and for everyone once that is less, never with another account's count.
 # list_category_tags: SECURITY DEFINER on purpose, as filter_category_entries, whose access check it repeats, so no policy runs per entry.
 

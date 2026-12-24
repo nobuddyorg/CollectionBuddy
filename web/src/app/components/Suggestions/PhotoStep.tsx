@@ -16,9 +16,9 @@ import {
   type FormFields,
 } from './suggestionChips';
 import type { PhotoSuggestionsProps } from './types';
-import type { QuotaControl } from './useSuggestionQuota';
 import {
   useSuggestions,
+  type Checks,
   type SourceState,
   type SuggestionRequest,
 } from './useSuggestions';
@@ -30,7 +30,7 @@ const suggestionsOf = (source: SourceState) =>
 export function PhotoStep({
   photo,
   uses,
-  quota,
+  checks,
   noteId,
   note,
   categoryId,
@@ -40,15 +40,15 @@ export function PhotoStep({
   onFill,
 }: Omit<PhotoSuggestionsProps, 'disabled'> & {
   photo: File;
-  /** What Suggest does right now: not the model once today's quota is spent. */
+  /** What Suggest does right now: not the model while it may not be asked. */
   uses: SuggestionRequest['uses'];
-  quota: QuotaControl;
+  checks: Checks;
   noteId: string | undefined;
   /** What is left today, beside the button it is about. */
   note: ReactNode;
 }) {
   const { t, language } = useI18n();
-  const { sources, suggest } = useSuggestions(quota);
+  const { sources, suggest } = useSuggestions(checks);
   // What the form took from the current answers, so correcting it there does not offer it again.
   const [taken, setTaken] = useState<FormFields>(EMPTY_ITEM_FORM_VALUES);
   const working = anyWorking(sources);
@@ -60,8 +60,8 @@ export function PhotoStep({
   });
   const chips = chipsLeft(chipsLeft(offered, form), taken);
   const left = countToTake(chips);
-  // The note then says what Suggest still does.
-  const spent = noteId !== undefined && quota.quota.kind === 'spent';
+  // The note is there and the model is not asked: it then says what Suggest still does.
+  const stopped = noteId !== undefined && !uses.read;
   const blocked = working || !(uses.similar || uses.read);
   const step = useRef<HTMLDivElement>(null);
   // A used chip disappears, and the focus it had with it.
@@ -112,7 +112,7 @@ export function PhotoStep({
         </button>
       </div>
       {note}
-      {(uses.read || (uses.similar && !spent)) && (
+      {(uses.read || (uses.similar && !stopped)) && (
         <p className="text-xs text-muted-foreground">
           {uses.read ? t('suggestions.sends') : t('suggestions.compares')}
         </p>

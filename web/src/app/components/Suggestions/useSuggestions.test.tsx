@@ -7,10 +7,9 @@ import {
   type Suggestion,
   type SuggestionOutcome,
 } from '../../data/suggestions';
-import { claimUserData } from '../../userData';
 import { suggestFromSimilar } from './suggestFromSimilar';
 import type { SuggestionQuota } from './suggestionQuota';
-import { suggestionStorageKey } from './useSuggestionPreference';
+import type { PermissionState } from './useSuggestionPermission';
 import { useSuggestions, type SuggestionRequest } from './useSuggestions';
 
 vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
@@ -59,6 +58,13 @@ const quota = {
   markSpent: vi.fn(),
 };
 
+const permission = {
+  permission: 'allowed' as const,
+  check: vi.fn<() => Promise<PermissionState>>(),
+  markRefused: vi.fn(),
+};
+const render = () => renderHook(() => useSuggestions({ quota, permission }));
+
 let similar: PromiseWithResolvers<Suggestion>[];
 let read: PromiseWithResolvers<SuggestionOutcome>[];
 
@@ -68,6 +74,8 @@ beforeEach(() => {
   read = [];
   quota.refresh.mockReset().mockResolvedValue(LEFT);
   quota.markSpent.mockReset();
+  permission.check.mockReset().mockResolvedValue('allowed');
+  permission.markRefused.mockReset();
   vi.mocked(suggestFromSimilar)
     .mockReset()
     .mockImplementation(() => {
@@ -90,7 +98,7 @@ afterEach(() => {
 
 describe('useSuggestions', () => {
   it('asks nothing by itself', () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
 
     expect(result.current.sources).toEqual({ similar: IDLE, read: IDLE });
     expect(askForSuggestion).not.toHaveBeenCalled();
@@ -98,7 +106,7 @@ describe('useSuggestions', () => {
   });
 
   it('asks both at once and shows each answer as it comes', async () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
     const asked = request();
 
     await start(result, asked);
@@ -126,17 +134,18 @@ describe('useSuggestions', () => {
   });
 
   it('sends no photo while only the lookup is on', async () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
 
     await start(result, request({ read: false }));
 
     expect(result.current.sources).toEqual({ similar: WORKING, read: IDLE });
     expect(askForSuggestion).not.toHaveBeenCalled();
     expect(quota.refresh).not.toHaveBeenCalled();
+    expect(permission.check).not.toHaveBeenCalled();
   });
 
   it('compares nothing while the lookup is off', async () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
 
     await start(result, request({ similar: false }));
 
@@ -146,7 +155,7 @@ describe('useSuggestions', () => {
 
   it('keeps what one source found when the other fails', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
     const broken = new Error('no model');
 
     await start(result);
@@ -165,7 +174,7 @@ describe('useSuggestions', () => {
 
   it('reads an unexpected failure to ask as no answer', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
     const broken = new Error('no storage');
 
     await start(result, request({ similar: false }));
@@ -182,7 +191,7 @@ describe('useSuggestions', () => {
   });
 
   it('drops the last answers and abandons what still runs when asked again', async () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
     await start(result);
     await act(async () => read[0].resolve(answered('Empire')));
     const [, firstSignal] = vi.mocked(suggestFromSimilar).mock.calls[0];
@@ -199,7 +208,7 @@ describe('useSuggestions', () => {
 
   it('abandons both sources when left, and logs nothing of it', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { result, unmount } = renderHook(() => useSuggestions(quota));
+    const { result, unmount } = render();
     await start(result);
     const [, readSignal] = vi.mocked(askForSuggestion).mock.calls[0];
     const [, similarSignal] = vi.mocked(suggestFromSimilar).mock.calls[0];
@@ -216,55 +225,43 @@ describe('useSuggestions', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  describe('when suggestions are turned off in another tab', () => {
-    const setting = suggestionStorageKey('uid-1');
-    const turnOff = () =>
-      act(async () => {
-        localStorage.removeItem(setting);
-        window.dispatchEvent(new Event('storage'));
-      });
+  it.each(['off', 'owner_off', 'no_access'] as const)(
+    'sends no photo when it turns out to be refused (%s), and goes on comparing',
+    async (blocker) => {
+      permission.check.mockResolvedValue(blocker);
+      const { result } = render();
 
-    beforeEach(() => {
-      claimUserData('uid-1');
-      localStorage.setItem(setting, 'on');
-    });
-
-    afterEach(() => {
-      localStorage.clear();
-    });
-
-    it('withdraws the photo on its way, and goes on comparing', async () => {
-      const count = Promise.withResolvers<SuggestionQuota>();
-      quota.refresh.mockReturnValueOnce(count.promise);
-      const { result } = renderHook(() => useSuggestions(quota));
       await start(result);
 
-      await turnOff();
-      await act(async () => count.resolve(LEFT));
+      expect(askForSuggestion).not.toHaveBeenCalled();
+      expect(result.current.sources).toEqual({ similar: WORKING, read: IDLE });
+    },
+  );
 
-      const [, readSignal] = vi.mocked(askForSuggestion).mock.calls[0];
-      expect(readSignal.aborted).toBe(true);
-      const [, similarSignal] = vi.mocked(suggestFromSimilar).mock.calls[0];
-      expect(similarSignal.aborted).toBe(false);
-      await act(async () => {
-        read[0].reject(readSignal.reason);
-        similar[0].resolve(suggestion('Silver'));
-      });
-      expect(result.current.sources).toEqual({
-        similar: answered('Silver'),
-        read: IDLE,
-      });
+  it('sends no photo while it cannot be asked whether it may', async () => {
+    permission.check.mockResolvedValue('unknown');
+    const { result } = render();
+
+    await start(result, request({ similar: false }));
+
+    expect(askForSuggestion).not.toHaveBeenCalled();
+    expect(result.current.sources.read).toEqual({
+      kind: 'failed',
+      failure: 'no_answer',
     });
+  });
 
-    it('keeps an answer that has arrived', async () => {
-      const { result } = renderHook(() => useSuggestions(quota));
-      await start(result, request({ similar: false }));
-      await act(async () => read[0].resolve(answered('Empire')));
+  it('leaves a refusal for the collection to the message about it', async () => {
+    const { result } = render();
+    await start(result, request({ similar: false }));
 
-      await turnOff();
+    await act(async () =>
+      read[0].resolve({ kind: 'blocked', blocker: 'owner_off' }),
+    );
 
-      expect(result.current.sources.read).toEqual(answered('Empire'));
-    });
+    expect(permission.markRefused).toHaveBeenCalledExactlyOnceWith('owner_off');
+    expect(quota.refresh).toHaveBeenCalledOnce();
+    expect(result.current.sources.read).toEqual(IDLE);
   });
 
   it('sends no photo when the day turns out to be used up, and goes on comparing', async () => {
@@ -273,7 +270,7 @@ describe('useSuggestions', () => {
       owner: 'everyone',
       startsAgain: 0,
     });
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
 
     await start(result);
 
@@ -282,7 +279,7 @@ describe('useSuggestions', () => {
   });
 
   it('counts afresh before each request and after its answer', async () => {
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
 
     await start(result);
     expect(quota.refresh).toHaveBeenCalledTimes(1);
@@ -300,7 +297,7 @@ describe('useSuggestions', () => {
   it('leaves a refusal for the day to the quota’s own message', async () => {
     const askedAt = Date.parse('2026-12-24T12:00:00Z');
     const clock = vi.spyOn(Date, 'now').mockReturnValue(askedAt);
-    const { result } = renderHook(() => useSuggestions(quota));
+    const { result } = render();
     await start(result, request({ similar: false }));
     clock.mockReturnValue(askedAt + 1);
 

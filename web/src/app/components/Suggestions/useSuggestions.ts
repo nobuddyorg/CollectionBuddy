@@ -9,7 +9,7 @@ import {
   type SuggestionQuestion,
 } from '../../data/suggestions';
 import { suggestFromSimilar } from './suggestFromSimilar';
-import { useSuggestionPreference } from './useSuggestionPreference';
+import { isBlocked, type PermissionControl } from './useSuggestionPermission';
 import type { QuotaControl } from './useSuggestionQuota';
 
 export type SourceFailure = SuggestionFailure | 'not_compared';
@@ -29,7 +29,6 @@ const IDLE: SuggestionSources = {
 };
 
 export type SuggestionRequest = SuggestionQuestion & {
-  categoryId: string;
   /** Which sources the person has turned on. */
   uses: Record<keyof SuggestionSources, boolean>;
 };
@@ -49,18 +48,31 @@ async function compareSimilar(
   }
 }
 
-/** Sends the photo only while something is left today, asked afresh: the last answer may be older than the day's last suggestion. */
+/** What has to agree before a photo is sent. */
+export type Checks = { quota: QuotaControl; permission: PermissionControl };
+
+/** Sends the photo only while it may be and something is left today, both asked afresh: the last answers may be older than an owner's change of mind or the day's last suggestion. */
 async function readPhoto(
   request: SuggestionRequest,
   signal: AbortSignal,
-  { refresh, markSpent }: QuotaControl,
+  { quota: { refresh, markSpent }, permission: { check, markRefused } }: Checks,
 ): Promise<SourceState> {
   try {
-    if ((await refresh()).kind === 'spent') return { kind: 'idle' };
+    const [permission, left] = await Promise.all([check(), refresh()]);
+    if (left.kind === 'spent' || isBlocked(permission)) {
+      return { kind: 'idle' };
+    }
+    if (permission === 'unknown') {
+      return { kind: 'failed', failure: 'no_answer' };
+    }
     const askedAt = Date.now();
     const outcome = await askForSuggestion(request, signal);
     if (outcome.kind === 'spent') {
       markSpent(outcome.owner, askedAt);
+      return { kind: 'idle' };
+    }
+    if (outcome.kind === 'blocked') {
+      markRefused(outcome.blocker);
       return { kind: 'idle' };
     }
     void refresh();
@@ -71,17 +83,21 @@ async function readPhoto(
   }
 }
 
-/** Asks each source that is on at once and shows each answer as it comes; asking again or leaving abandons what still runs, and turning suggestions off a photo not sent yet. */
-export function useSuggestions(quota: QuotaControl) {
+/** Asks each source that is on at once and shows each answer as it comes; asking again or leaving abandons what still runs. */
+export function useSuggestions(checks: Checks) {
   const [sources, setSources] = useState<SuggestionSources>(IDLE);
-  const { enabled: maySend } = useSuggestionPreference();
   const running = useRef({
     similar: new AbortController(),
     read: new AbortController(),
   });
 
-  useEffect(() => () => running.current.similar.abort(), []);
-  useEffect(() => () => running.current.read.abort(), [maySend]);
+  useEffect(
+    () => () => {
+      running.current.similar.abort();
+      running.current.read.abort();
+    },
+    [],
+  );
 
   const suggest = (request: SuggestionRequest) => {
     const ask = (
@@ -101,7 +117,7 @@ export function useSuggestions(quota: QuotaControl) {
     };
     setSources({
       similar: ask('similar', (signal) => compareSimilar(request, signal)),
-      read: ask('read', (signal) => readPhoto(request, signal, quota)),
+      read: ask('read', (signal) => readPhoto(request, signal, checks)),
     });
   };
 

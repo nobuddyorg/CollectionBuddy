@@ -35,6 +35,9 @@ const PLURAL_ENDINGS = ['', 'n', 'en', 'e', 'er', 's', 'es'];
 // What may stand between the kind and the name: "Medaille Rheinfall", "Medaille: Rheinfall", "Medaille – Rheinfall".
 const GAP = /[:,]?\s+(?:[–—-]\s+)?/g;
 
+// "mit Adler" is what a description leaves behind, not a name.
+const STARTS_LOWER_CASE = /^\p{Lowercase}/u;
+
 const fold = (text: string) => text.trim().toLowerCase();
 
 const isAmong = (value: string, values: string[]) =>
@@ -57,13 +60,15 @@ function distinct(values: (string | null)[]): string[] {
   return kept;
 }
 
-/** The name without the collection's kind in front, unless it is nothing else: every entry there is one. */
+/** The name without the collection's kind in front, since every entry there is one; whole where that would leave nothing or only a fragment. */
 function withoutKind(name: string, collection: string): string {
   const trimmed = name.trim();
   const gap = [...trimmed.matchAll(GAP)].find(({ index }) =>
     sameKind(trimmed.slice(0, index), collection),
   );
-  return gap ? trimmed.slice(gap.index + gap[0].length) : trimmed;
+  if (!gap) return trimmed;
+  const rest = trimmed.slice(gap.index + gap[0].length);
+  return STARTS_LOWER_CASE.test(rest) ? trimmed : rest;
 }
 
 /** Each suggestion's title and then its further names, without those that say no more than the collection or a tag does. */

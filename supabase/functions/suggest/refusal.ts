@@ -2,6 +2,9 @@
 export const REFUSAL_STATUS = {
   bad_request: 400,
   signed_out: 401,
+  switched_off: 403,
+  owner_off: 403,
+  no_access: 403,
   photo_too_large: 413,
   unsupported_photo: 415,
   account_limit: 429,

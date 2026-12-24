@@ -12,6 +12,7 @@ const ANON_KEY = process.env.E2E_SUPABASE_ANON_KEY!;
 function askForSuggestion(headers: Record<string, string>) {
   const body = new FormData();
   body.append('photo', new Blob([readFileSync(PHOTO)], { type: 'image/png' }));
+  body.append('category', randomUUID());
   body.append('collection', 'Münzen');
   body.append('tags', '["Silber"]');
   body.append('language', 'de');

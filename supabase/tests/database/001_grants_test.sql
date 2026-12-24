@@ -88,6 +88,18 @@ select is(
   'suggestion_usage carries a policy for exactly the verb it grants'
 );
 
+-- On is a row and off is none, so it is never updated (0048).
+select table_privs_are('public', 'suggestion_opt_ins', 'authenticated',
+  array['SELECT', 'INSERT', 'DELETE'],
+  'authenticated holds exactly SELECT, INSERT and DELETE on suggestion_opt_ins');
+select is(
+  (select array_agg(distinct cmd order by cmd)
+   from pg_catalog.pg_policies
+   where schemaname = 'public' and tablename = 'suggestion_opt_ins'),
+  array['DELETE', 'INSERT', 'SELECT'],
+  'suggestion_opt_ins carries policies for exactly the three verbs it grants'
+);
+
 -- Grants and policies agree both ways: a grant with no policy is a silent no-op, a policy with no grant unreachable.
 select is(
   (select array_agg(distinct cmd order by cmd)
@@ -138,7 +150,8 @@ from (values
   ('photo_upload_has_room', array[]::text[]),
   ('delete_own_account', array[]::text[]),
   ('own_photo_usage', array[]::text[]),
-  ('take_suggestion', array[]::text[]),
+  ('suggestion_blocker', array['uuid']),
+  ('take_suggestion', array['uuid']),
   ('suggestions_left', array[]::text[]),
   ('list_category_tags', array['uuid']),
   ('normalize_text', array['text']),

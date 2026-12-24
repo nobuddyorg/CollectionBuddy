@@ -9,6 +9,7 @@ const ENVIRONMENT = {
   CLOUDFLARE_AI_TOKEN: 'model-token',
 };
 
+export const CATEGORY = '0f8fad5b-d9cb-469f-a165-70867728950e';
 export const SESSION = 'Bearer header.payload.signature';
 export const FUNCTION_URL = 'https://project.example/functions/v1/suggest';
 export const COUNT_URL = 'https://project.example/rest/v1/rpc/take_suggestion';
@@ -91,6 +92,7 @@ export function suggestionRequest(
   const form = new FormData();
   const all: Fields = {
     photo: new Blob([WEBP]),
+    category: CATEGORY,
     collection: 'Münzen',
     tags: '["Silber"]',
     language: 'de',

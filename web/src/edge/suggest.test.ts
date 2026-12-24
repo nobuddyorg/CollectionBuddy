@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
   answerWith,
+  CATEGORY,
   COUNT_URL,
   FUNCTION_URL,
   MODEL_URL,
@@ -98,7 +99,7 @@ describe('a suggestion', () => {
     });
   });
 
-  test('counts as the caller and hands Cloudflare none of the caller’s headers', async () => {
+  test('counts as the caller for the collection, and hands Cloudflare neither its id nor the caller’s headers', async () => {
     const { handle, fetch } = suggestFunction();
 
     await handle(suggestionRequest());
@@ -107,8 +108,9 @@ describe('a suggestion', () => {
     expect(count).toMatchObject({
       method: 'POST',
       headers: { authorization: SESSION, apikey: 'key-1' },
-      body: '{}',
+      body: JSON.stringify({ cat_id: CATEGORY }),
     });
+    expect(model.body).not.toContain(CATEGORY);
     expect(model.headers).toEqual({
       Authorization: 'Bearer model-token',
       'Content-Type': 'application/json',
@@ -222,6 +224,11 @@ describe('a request that cannot be answered', () => {
   test.each([
     ['no photograph', { photo: undefined }],
     ['a photograph that is only text', { photo: 'RIFF' }],
+    ['no category', { category: undefined }],
+    ['a category that is a file', { category: new Blob([CATEGORY]) }],
+    ['a category that is no uuid', { category: 'Münzen' }],
+    ['a category with more before it', { category: `x${CATEGORY}` }],
+    ['a category with more after it', { category: `${CATEGORY}0` }],
     ['no collection', { collection: undefined }],
     ['a blank collection', { collection: '  ' }],
     ['a collection too long', { collection: 'x'.repeat(201) }],
@@ -363,6 +370,11 @@ describe('a request that cannot be answered', () => {
 describe('a refused count', () => {
   test.each([
     [401, 'signed_out', refusal(401, { code: 'PT401' })],
+    [403, 'switched_off', refusal(403, { details: 'off' })],
+    [403, 'owner_off', refusal(403, { details: 'owner_off' })],
+    [403, 'no_access', refusal(403, { details: 'no_access' })],
+    // PostgREST's own, for a function the caller may not execute.
+    [502, 'no_answer', refusal(403, { code: '42501', details: null })],
     [429, 'account_limit', refusal(429, { details: 'account' })],
     [429, 'project_limit', refusal(429, { details: 'project' })],
     [502, 'no_answer', refusal(500, { message: 'database down' })],
