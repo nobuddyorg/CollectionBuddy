@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0045).
+// Generated from the migrations in supabase/migrations/ (0001-0047).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -338,6 +338,13 @@ export type Database = {
           orphan_count: number;
           paths: Json;
           total_bytes: number;
+        }[];
+      };
+      own_photo_usage: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          photo_count: number;
+          used_bytes: number;
         }[];
       };
       photo_upload_has_room: {

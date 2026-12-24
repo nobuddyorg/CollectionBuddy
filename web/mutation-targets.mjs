@@ -25,6 +25,7 @@ export const MUTATE_TARGETS = [
   'src/app/lib/focusMainContent.ts',
   'src/app/lib/env.ts',
   'src/app/lib/passkeyCeremony.ts',
+  'src/app/lib/mebibytes.ts',
   'src/app/components/CategorySelect/useExportCategory.tsx',
   'src/app/components/ItemList/imageEntries.ts',
   'src/app/components/BackgroundRemoval/photoBatch.ts',

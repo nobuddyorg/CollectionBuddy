@@ -212,6 +212,7 @@ supabase test db
 | `090_owned_rows_follow_the_auth_user_test.sql` | Deleting the Auth user as the dashboard does: every owner key cascades and is validated, what goes and what another account keeps, what the sweep may then take, and a leftover token's refused write      |
 | `095_item_cover_test.sql`                      | An entry's cover: the owner may choose it, a viewer or a stranger may not, it must be one of the entry's own photographs, and search puts it first                                                         |
 | `100_unindexed_photographs_test.sql`           | What **Index now** is offered: photographs without a fingerprint that the caller may write to, 1,000 a page, with no write check on one already indexed; a grantee's email read once for all its grants    |
+| `105_own_photo_usage_test.sql`                 | The account menu's photo storage: the owner's photographs and an editor's on its entries, thumbnails included, and nothing towards the editor                                                              |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,

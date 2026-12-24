@@ -386,6 +386,12 @@
     "skip": "Foto überspringen",
     "preview_alt": "Das Foto, das unscharf wirkt"
   },
+  "photo_storage": {
+    "heading": "Fotospeicher",
+    "usage": "{count} Fotos · {used} von {limit} MiB",
+    "usage_one": "{count} Foto · {used} von {limit} MiB",
+    "load_error": "Der belegte Speicher konnte nicht geladen werden."
+  },
   "passkeys": {
     "heading": "Passkey",
     "hint": "Speichere einmal einen Passkey auf diesem Gerät; danach meldest du dich ohne Google an. Dein Gerät oder Passwortmanager bewahrt ihn auf, und du bestätigst jede Anmeldung mit Fingerabdruck, Gesicht oder Displaysperre, die das Gerät nie verlassen.",

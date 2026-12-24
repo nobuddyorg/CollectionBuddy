@@ -86,6 +86,10 @@ select ok(
   not (select prosecdef from pg_catalog.pg_proc where oid = 'public.readable_photograph_ids()'::regprocedure),
   'readable_photograph_ids runs as its caller, so the images policy decides what it returns'
 );
+select ok(
+  not (select prosecdef from pg_catalog.pg_proc where oid = 'public.own_photo_usage()'::regprocedure),
+  'own_photo_usage runs as its caller, so it counts only photographs the caller reads'
+);
 
 -- Called inside policy predicates; as definers they would escape the category_shares RLS that scopes what they see.
 select ok(

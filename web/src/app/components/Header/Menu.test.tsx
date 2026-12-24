@@ -11,6 +11,13 @@ vi.mock('../../data/passkeys', () => ({
   registerPasskey: vi.fn(),
   deletePasskey: vi.fn(),
 }));
+vi.mock('../../data/photoUsage', () => ({
+  PHOTO_BYTES_PER_OWNER: 512 * 1024 * 1024,
+  readPhotoUsage: vi.fn().mockResolvedValue({
+    data: { photoCount: 3, usedBytes: 1024 * 1024 },
+    error: null,
+  }),
+}));
 
 // jsdom keeps localStorage across a file's tests; reset so each starts from the detected language.
 beforeEach(() => {
@@ -38,6 +45,12 @@ describe('Menu', () => {
 
     expect(screen.getByTestId('user-menu')).toBeVisible();
     expect(screen.queryByTestId('passkey-setting')).toBeNull();
+  });
+
+  it('shows the photo storage used', async () => {
+    await openMenu();
+
+    expect(await screen.findByText('3 photos · 1 of 512 MiB')).toBeVisible();
   });
 
   it('offers background removal, off by default', async () => {

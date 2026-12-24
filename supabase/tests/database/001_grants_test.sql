@@ -125,6 +125,7 @@ from (values
   ('storage_item_id', array['text']),
   ('photo_upload_has_room', array[]::text[]),
   ('delete_own_account', array[]::text[]),
+  ('own_photo_usage', array[]::text[]),
   ('normalize_text', array['text']),
   ('join_tags', array['text[]']),
   ('longest_tag_length', array['text[]'])

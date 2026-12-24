@@ -10,6 +10,13 @@ vi.mock('../../data/passkeys', () => ({
   registerPasskey: vi.fn(),
   deletePasskey: vi.fn(),
 }));
+vi.mock('../../data/photoUsage', () => ({
+  PHOTO_BYTES_PER_OWNER: 512 * 1024 * 1024,
+  readPhotoUsage: vi.fn().mockResolvedValue({
+    data: { photoCount: 3, usedBytes: 1024 * 1024 },
+    error: null,
+  }),
+}));
 
 describe('Header', () => {
   // Same mark as the login page: an ink rule under "Collection", the accent on "Buddy".
