@@ -11,7 +11,7 @@ test.describe.configure({ timeout: 120_000 });
 
 test.describe('on a device with a mouse', () => {
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.photoCategory);
+    await on(page).categories.do.open(SEED.cameraCategory);
   });
 
   test('only the file picker is offered, since no camera would open', async ({
@@ -37,7 +37,7 @@ test.describe('on a touch device', () => {
   test.use({ hasTouch: true });
 
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.photoCategory);
+    await on(page).categories.do.open(SEED.cameraCategory);
   });
 
   test('an empty entry offers Take photo and Choose from files', async ({
