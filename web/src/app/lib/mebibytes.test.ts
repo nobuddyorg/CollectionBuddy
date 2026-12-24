@@ -7,12 +7,12 @@ const MIB = 1024 * 1024;
 describe('mebibytes', () => {
   it.each([
     [0, 0],
-    [0.34 * MIB, 0.3],
-    [0.35 * MIB, 0.4],
-    [9.94 * MIB, 9.9],
-    [10 * MIB, 10],
-    [10.4 * MIB, 10],
-    [120.5 * MIB, 121],
+    [1, 0.1],
+    [40_000, 0.1],
+    [1.5 * MIB, 1.5],
+    [1.5 * MIB + 1, 1.6],
+    [128 * MIB, 128],
+    [511.5 * MIB, 511.5],
     [512 * MIB, 512],
   ])('reads %d bytes as %d MiB', (bytes, expected) => {
     expect(mebibytes(bytes)).toBe(expected);

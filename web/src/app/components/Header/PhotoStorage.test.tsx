@@ -42,7 +42,7 @@ describe('PhotoStorage', () => {
   });
 
   it('speaks of one photo in the singular', async () => {
-    renderWith({ photoCount: 1, usedBytes: 0.3 * MIB });
+    renderWith({ photoCount: 1, usedBytes: 300_000 });
 
     expect(await screen.findByText('1 photo · 0.3 of 512 MiB')).toBeVisible();
   });

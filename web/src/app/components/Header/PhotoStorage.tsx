@@ -15,9 +15,9 @@ type Usage =
   | { status: 'failed' }
   | { status: 'ready'; usage: PhotoUsage };
 
-// Each engine's own bar and fill; Firefox fills an indeterminate bar whole, which would read as full.
+// Each engine's own bar and fill. Firefox fills an indeterminate bar whole, which would read as full; forced colours drop backgrounds, so they get a border and a system colour.
 const BAR =
-  'block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary indeterminate:[&::-moz-progress-bar]:bg-transparent';
+  'block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary forced-colors:border forced-colors:[&::-webkit-progress-value]:bg-[Highlight] forced-colors:[&::-moz-progress-bar]:bg-[Highlight] indeterminate:[&::-moz-progress-bar]:bg-transparent';
 
 /** How much of the account's photo storage is used, read afresh each time the menu opens. */
 export function PhotoStorage() {

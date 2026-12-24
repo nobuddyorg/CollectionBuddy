@@ -1,7 +1,6 @@
 const BYTES_PER_MEBIBYTE = 1024 ** 2;
 
-/** Bytes as MiB for reading: whole from 10 up, to one decimal below. */
+/** Bytes as MiB to one decimal, rounded up so that something stored never reads as 0. */
 export function mebibytes(bytes: number): number {
-  const exact = bytes / BYTES_PER_MEBIBYTE;
-  return exact < 10 ? Math.round(exact * 10) / 10 : Math.round(exact);
+  return Math.ceil((bytes * 10) / BYTES_PER_MEBIBYTE) / 10;
 }
