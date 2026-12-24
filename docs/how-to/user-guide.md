@@ -151,7 +151,7 @@ cancel the delete and keep the item.
 | Title | Required. |
 | Description | Optional. |
 | Place | Optional. Suggestions appear from the third character, from the [Photon](https://photon.komoot.io/) geocoder. Pick a suggestion to pin the item exactly there. Free text is kept too: saving looks it up once on Photon and keeps the position it finds, so the map can pin it. If Photon does not know the place or does not answer, the item is saved all the same, without a position. |
-| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below the field, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
+| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below or above the field, whichever has room, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
 
 On save, whitespace is trimmed, blank fields become empty, and tags are
 deduplicated and sorted. The description keeps its line breaks; in the other
@@ -176,9 +176,9 @@ few seconds.
   it, such as the stork or the coat of arms on the same medal, the titles stand
   together in one box, the best one first. Press the one you want; the others
   stay there in case you change your mind. **Use all** takes the first one, or
-  leaves the one you chose. A title never starts with what the whole collection
-  is: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall". Only where
-  the rest would not be a name, as in "Medaille mit Adler", it stays whole.
+  leaves the one you chose. A title does not repeat the category's own name in
+  front: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall". Only
+  where the rest would not be a name, as in "Medaille mit Adler", it stays whole.
 - **The photo uploads with the item** when you save. **Remove photo** lets you
   choose another.
 - **What is sent, and when.** Only when you press **Suggest**, a reduced copy of

@@ -1,12 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 
-function scrollerOf(element: Element): Element | null {
-  let ancestor = element.parentElement;
-  while (ancestor && getComputedStyle(ancestor).overflowY !== 'auto') {
-    ancestor = ancestor.parentElement;
-  }
-  return ancestor;
-}
+import { scrollerOf } from '../../lib/scrollerOf';
 
 const comesAfter = (element: Element, other: Element | null) =>
   other !== null &&
@@ -17,7 +11,8 @@ const comesAfter = (element: Element, other: Element | null) =>
 export function useSteadyField(above: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = above.current!;
-    let height = element.offsetHeight;
+    // The observer reports once on starting, so an element that appears late counts as grown by its whole height.
+    let height = 0;
     const observer = new ResizeObserver(() => {
       const grown = element.offsetHeight - height;
       height = element.offsetHeight;

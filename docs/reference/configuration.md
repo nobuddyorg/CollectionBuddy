@@ -53,7 +53,7 @@ Without the first two the function answers 503 `not_configured`, and the app say
 | Suggestions for everyone per UTC day | 600 | the same two |
 | Cloudflare's free allowance per UTC day | 10,000 neurons, about 1,000 photos | Cloudflare's plan |
 | Photo sent | 1,000 px on the longer side; 1 MiB | `data/suggestions.ts`; `photo.ts` in the function |
-| Collection name, tags sent | 200 characters; 100 tags of up to 100 characters | `request.ts` in the function |
+| Collection name, tags sent | 200 characters; 100 tags of up to 100 characters, of these the most used ones that fit into 2 KiB as JSON | `request.ts` in the function |
 | Answer | 30 s for the model, 45 s for the app; 5 tags, 3 titles | `model.ts`, `data/suggestions.ts`; `prompt.ts` |
 | Reading or saving the switch, asking whether a photo may be sent | 10 s, then nothing is sent | `data/suggestionOptIn.ts` |
 | Reading what is left today | 5 s, then **Suggest** goes on without it | `data/suggestionsLeft.ts` |
@@ -163,8 +163,9 @@ project and nothing else, never a classic token
   replace a function's code can read the keys Supabase puts in its
   environment
   ([why it is a token of its own](../explanation/design-decisions.md#why-the-management-api-tokens-are-scoped-per-job)).
-- **Expiry: 90 days**, the longest preset (a custom date may reach a year).
-  Rotate it a week before it expires: [Rotate a
+- **Expiry: 90 days** for `SUPABASE_ACCESS_TOKEN`, the longest preset; a year
+  for the functions token, which needs **Custom** and its last date. Rotate
+  each a week before it expires: [Rotate a
   credential](../how-to/developer-guide.md#rotate-a-credential). An expired
   token fails its job with a 401; nothing retries.
 - **Scoped tokens are in public alpha.** If the token form offers no

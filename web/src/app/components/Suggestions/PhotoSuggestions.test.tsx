@@ -286,14 +286,16 @@ describe('PhotoSuggestions', () => {
     expect(chipTexts()).toHaveLength(5);
   });
 
-  it('says when nothing was recognised', async () => {
+  it('says when there is nothing to suggest', async () => {
     await turnOnSuggestions();
     readsSuggestion(suggestion({ tags: ['coin'] }));
     renderForm();
 
     await press('Suggest');
 
-    expect(status()).toHaveTextContent('Nothing was recognised');
+    expect(status()).toHaveTextContent(
+      'There are no suggestions for this photo.',
+    );
   });
 
   it.each([
@@ -309,6 +311,28 @@ describe('PhotoSuggestions', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(status()).toBeEmptyDOMElement();
+  });
+
+  it('says that it downloads the model, and how far it is, while Suggest waits for that', async () => {
+    turnOnLookup();
+    vi.mocked(suggestFromSimilar).mockReturnValue(new Promise(() => {}));
+    renderForm();
+    await press('Suggest');
+    expect(status()).toHaveTextContent('Looking at the photo');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    const [, { onProgress }] = vi.mocked(suggestFromSimilar).mock.calls[0];
+
+    act(() => onProgress({ loaded: 6, total: 24 }));
+
+    expect(status()).toHaveTextContent('Downloading the model once');
+    const bar = screen.getByRole('progressbar', { name: 'Model download' });
+    expect(bar).toHaveAttribute('value', '6');
+    expect(bar).toHaveAttribute('max', '24');
+
+    act(() => onProgress({ loaded: 24, total: 24 }));
+
+    expect(status()).toHaveTextContent('Looking at the photo');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
   it('shows what similar entries share although the model was not available, similar ones first', async () => {

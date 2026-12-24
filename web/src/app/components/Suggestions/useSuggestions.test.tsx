@@ -40,7 +40,7 @@ const answered = (tag: string): SuggestionOutcome => ({
 });
 
 const IDLE = { kind: 'idle' };
-const WORKING = { kind: 'working' };
+const WORKING = { kind: 'working', download: 'none' };
 
 type Hook = { current: ReturnType<typeof useSuggestions> };
 const start = (result: Hook, asked = request()) =>
@@ -117,7 +117,10 @@ describe('useSuggestions', () => {
     );
     expect(suggestFromSimilar).toHaveBeenCalledExactlyOnceWith(
       { photo, categoryId: 'coins' },
-      expect.any(AbortSignal),
+      {
+        signal: expect.any(AbortSignal) as AbortSignal,
+        onProgress: expect.any(Function) as () => void,
+      },
     );
 
     await act(async () => read[0].resolve(answered('Empire')));
@@ -129,6 +132,20 @@ describe('useSuggestions', () => {
     await act(async () => similar[0].resolve(suggestion('Silver')));
     expect(result.current.sources).toEqual({
       similar: answered('Silver'),
+      read: answered('Empire'),
+    });
+  });
+
+  it('tells how far the lookup’s model has come, whatever the other source does', async () => {
+    const { result } = render();
+    await start(result);
+    const [, { onProgress }] = vi.mocked(suggestFromSimilar).mock.calls[0];
+    await act(async () => read[0].resolve(answered('Empire')));
+
+    act(() => onProgress({ loaded: 6, total: 24 }));
+
+    expect(result.current.sources).toEqual({
+      similar: { kind: 'working', download: { loaded: 6, total: 24 } },
       read: answered('Empire'),
     });
   });
@@ -194,10 +211,11 @@ describe('useSuggestions', () => {
     const { result } = render();
     await start(result);
     await act(async () => read[0].resolve(answered('Empire')));
-    const [, firstSignal] = vi.mocked(suggestFromSimilar).mock.calls[0];
+    const [, first] = vi.mocked(suggestFromSimilar).mock.calls[0];
 
     await start(result);
-    expect(firstSignal.aborted).toBe(true);
+    expect(first.signal.aborted).toBe(true);
+    act(() => first.onProgress({ loaded: 6, total: 24 }));
     expect(result.current.sources).toEqual({ similar: WORKING, read: WORKING });
 
     await act(async () => similar[0].resolve(suggestion('late')));
@@ -211,7 +229,8 @@ describe('useSuggestions', () => {
     const { result, unmount } = render();
     await start(result);
     const [, readSignal] = vi.mocked(askForSuggestion).mock.calls[0];
-    const [, similarSignal] = vi.mocked(suggestFromSimilar).mock.calls[0];
+    const [, { signal: similarSignal }] =
+      vi.mocked(suggestFromSimilar).mock.calls[0];
     expect(readSignal.aborted).toBe(false);
 
     unmount();

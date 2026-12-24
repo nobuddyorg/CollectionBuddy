@@ -12,17 +12,13 @@ import { LookupPicker } from './LookupPicker';
 import { LookupResults, type OpenEntry } from './LookupResults';
 import type { LookupResult } from './lookupResult';
 import type { LookupAnswer } from './lookupRuntime';
+import { DownloadBar, runningDownload } from './ModelDownload';
 import { unindexedLeft, useBackfill, type Backfill } from './useBackfill';
 import { useKeptFocus } from './useKeptFocus';
 import { useLookup, type LookupState } from './useLookup';
 
-/** A download under way, or `null`: none, or already complete. */
-const runningDownload = (state: LookupState) =>
-  state.kind === 'working' &&
-  state.download !== 'none' &&
-  state.download.loaded < state.download.total
-    ? state.download
-    : null;
+const downloadOf = (state: LookupState) =>
+  state.kind === 'working' ? runningDownload(state.download) : null;
 
 function resultText(t: Translate, kind: LookupResult['kind']) {
   if (kind === 'strong') return t('lookup.result_strong');
@@ -36,9 +32,7 @@ function LookupStatus({ state }: { state: LookupState }) {
   if (state.kind === 'working') {
     return (
       <p role="status" data-testid="lookup-working" className="text-sm">
-        {runningDownload(state)
-          ? t('lookup.downloading')
-          : t('lookup.comparing')}
+        {downloadOf(state) ? t('lookup.downloading') : t('lookup.comparing')}
       </p>
     );
   }
@@ -122,7 +116,7 @@ function LookupBody({
   const backfill = useBackfill();
   const body = useRef<HTMLDivElement>(null);
   useKeptFocus(state.kind, body);
-  const download = runningDownload(state);
+  const download = downloadOf(state);
 
   return (
     <div
@@ -144,14 +138,7 @@ function LookupBody({
         </div>
       )}
       <LookupStatus state={state} />
-      {download && (
-        <progress
-          className="w-full accent-primary"
-          aria-label={t('background_removal.download_label')}
-          max={download.total}
-          value={download.loaded}
-        />
-      )}
+      {download && <DownloadBar download={download} />}
       {state.kind === 'failed' && (
         <p
           role="alert"

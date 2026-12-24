@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { useRef } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { useKeptFocus } from './useKeptFocus';
 
@@ -34,6 +34,17 @@ describe('useKeptFocus', () => {
     rerender(<Steps step="choose" />);
 
     expect(screen.getByTestId('panel')).toHaveFocus();
+  });
+
+  // Scrolled there, a phone's form would jump away from the button just pressed.
+  it('does not scroll to it', () => {
+    const { rerender } = render(<Steps step="choose" />);
+    button('choose').focus();
+    const focus = vi.spyOn(screen.getByTestId('panel'), 'focus');
+
+    rerender(<Steps step="work" />);
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
   });
 
   it('leaves focus where the person has put it meanwhile', () => {

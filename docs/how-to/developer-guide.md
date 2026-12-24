@@ -896,10 +896,12 @@ a file. The change that added the function must be merged.
 
 1. In the Supabase dashboard open your account → **Access Tokens** →
    [**Generate new token**](https://supabase.com/dashboard/account/tokens).
-2. Name it `CollectionBuddy functions`, choose an expiry of one year, the
-   longest there is, and only this one project.
+2. Name it `CollectionBuddy functions`. Under **Expires in** choose **Custom**
+   and pick the date one year from today, the last the calendar allows; 7 days
+   is preselected. Choose only this one project.
 3. Under permissions set **Edge Functions** to **Read and write** and leave
-   everything else off. Generate it and copy it; it starts with `sbp_`.
+   everything else off. Choose **Review access**, then **Create token**, and
+   copy it; it starts with `sbp_`.
 
 **4. GitHub: the token for the deploy.**
 
@@ -926,7 +928,8 @@ letter by letter and wait a few minutes. More:
 **To switch it all off:**
 
 1. Delete the secret `CLOUDFLARE_AI_TOKEN` in Supabase (**Edge Functions** →
-   **Secrets**) and the token in Cloudflare.
+   **Secrets**), and the token in Cloudflare (**My Profile** → **API
+   Tokens**).
 2. Delete the secret `SUPABASE_FUNCTIONS_TOKEN` on GitHub (**Settings** →
    **Environments** → **production**), then revoke that token in Supabase under
    **Access Tokens**. Left in place, it expires after a year, and from then on
@@ -949,17 +952,22 @@ fails such a PR; ignore the CLI's advice to run `supabase db pull`, which
 writes a migration from production's schema.
 
 - **The bundle is broken, the schema is fine:** revert the app code and keep
-  the migration and the types generated from it. The previous bundle works on
-  the new schema ([Expand, then contract](#expand-then-contract)), so the
-  revert deploys with nothing pending. Drop `-m 1` for a squash merge:
+  the migration, its tests and the types generated from it. The previous bundle
+  works on the new schema ([Expand, then contract](#expand-then-contract)), so
+  the revert deploys with nothing pending. Drop `-m 1` for a squash merge:
 
   ```bash
   git revert --no-commit -m 1 <merge commit>
-  git checkout <merge commit> -- supabase/migrations web/src/app/data/database.types.ts
+  git checkout <merge commit> -- supabase/migrations supabase/tests supabase/splinter.sh web/src/app/data/database.types.ts
   git commit
   ```
 
-  The same deploy puts the previous `suggest` function back.
+  The restored files all describe the schema that stays; with the old tests or
+  the old `splinter.sh`, CI fails over what the migration added and nothing is
+  deployed. The same deploy puts the previous `suggest` function back, if there
+  was one. Its first version stays deployed, unused by the old bundle; to switch
+  it off, delete `CLOUDFLARE_AI_TOKEN` in Supabase
+  ([To switch it all off](#turn-on-photo-suggestions)).
 
 - **The schema is wrong:** add a compensating migration, numbered next, that
   undoes or corrects the bad one — drop what it added, re-create a policy with

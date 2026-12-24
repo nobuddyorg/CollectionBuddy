@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import { useBeforeUnloadGuard } from '../../lib/useBeforeUnloadGuard';
 import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
 import { useSyncedRef } from '../../lib/useSyncedRef';
 
@@ -21,8 +22,11 @@ export function useCreateForm(
   const photos = opening?.photos ?? NO_PHOTOS;
   const close = useCallback(() => setOpening(null), []);
   const discard = useCallback(() => setDirty(false), []);
+  const hasUnsavedWork = isDirty || photos.length > 0;
+  // The form looks like a page on a phone, where Back would drop everything unasked; Safari on iOS never asks.
+  useBeforeUnloadGuard(opening !== null && hasUnsavedWork);
   const guardedClose = useGuardedModalClose({
-    isDirty: isDirty || photos.length > 0,
+    isDirty: hasUnsavedWork,
     onClose: close,
     onDiscard: discard,
   });

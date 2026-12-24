@@ -259,6 +259,70 @@ test.describe('suggestions from a photo', () => {
     });
   }
 
+  test('leave the field in use where it is on a phone when they turn out to be on only then', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    const { title } = app.form.locators.inputs;
+    await page.setViewportSize({ width: 360, height: 450 });
+    await turnOnSuggestions(app, page);
+    const known = Promise.withResolvers<void>();
+    await page.route('**/rest/v1/suggestion_opt_ins*', async (route) => {
+      await known.promise;
+      await route.fallback();
+    });
+    await page.reload();
+    await app.catalogue.do.openEntryForm();
+    await title.click();
+    const top = async () => (await title.boundingBox())!.y;
+    const before = await top();
+
+    known.resolve();
+    await expect(app.suggestions()).toBeAttached();
+
+    // All but the gap below the panel is made up for; without that the field moves by the panel's height.
+    await expect.poll(async () => (await top()) - before).toBeLessThan(16);
+  });
+
+  test('stay under the finger on a small phone while one after the other is taken', async ({
+    on,
+    page,
+  }, testInfo) => {
+    const app = on(page);
+    const { suggestions } = app;
+    const { suggest } = suggestions.locators.buttons;
+    await page.setViewportSize({ width: 360, height: 640 });
+    await answerSuggest(page, {
+      json: {
+        title: 'Kaiser Wilhelm II. 1913',
+        other_titles: ['Reichsadler', 'Preußen 1913'],
+        place: 'Berlin',
+        tags: ['Silber', 'Kaiserreich', 'Preußen'],
+        text: '5 MARK / 1913',
+      },
+    });
+    await turnOnSuggestions(app, page);
+    await app.catalogue.do.openEntryForm();
+    await suggestions.do.choosePhoto(
+      await itemPhoto(page, testInfo.outputPath('coin.png')),
+    );
+    await suggestions.do.suggest();
+    await expect(suggestions.locators.chips.tags).toHaveCount(3);
+    const top = async () => (await suggest.boundingBox())!.y;
+    const unscrolled = await top();
+    await suggestions.locators.chips.text.scrollIntoViewIfNeeded();
+    await expect.poll(top).toBeLessThan(unscrolled);
+    const scrolled = await top();
+
+    await suggestions.do.useTag('Silber');
+    await expect(suggestions.locators.chips.tags).toHaveCount(2);
+    await suggestions.do.useTag('Kaiserreich');
+    await expect(suggestions.locators.chips.tags).toHaveCount(1);
+
+    expect(await top()).toBeCloseTo(scrolled, 0);
+  });
+
   test('are gone for another account on the same device', async ({
     on,
     page,

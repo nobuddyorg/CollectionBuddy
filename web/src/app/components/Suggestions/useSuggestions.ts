@@ -8,6 +8,7 @@ import {
   type SuggestionFailure,
   type SuggestionQuestion,
 } from '../../data/suggestions';
+import type { ModelDownload } from '../Lookup/ModelDownload';
 import { suggestFromSimilar } from './suggestFromSimilar';
 import { isBlocked, type PermissionControl } from './useSuggestionPermission';
 import type { QuotaControl } from './useSuggestionQuota';
@@ -16,7 +17,7 @@ export type SourceFailure = SuggestionFailure | 'not_compared';
 
 export type SourceState =
   | { kind: 'idle' }
-  | { kind: 'working' }
+  | { kind: 'working'; download: ModelDownload }
   | { kind: 'answered'; suggestion: Suggestion }
   | { kind: 'failed'; failure: SourceFailure };
 
@@ -36,9 +37,13 @@ export type SuggestionRequest = SuggestionQuestion & {
 async function compareSimilar(
   { photo, categoryId }: SuggestionRequest,
   signal: AbortSignal,
+  onProgress: (download: ModelDownload) => void,
 ): Promise<SourceState> {
   try {
-    const suggestion = await suggestFromSimilar({ photo, categoryId }, signal);
+    const suggestion = await suggestFromSimilar(
+      { photo, categoryId },
+      { signal, onProgress },
+    );
     return { kind: 'answered', suggestion };
   } catch (error: unknown) {
     if (!signal.aborted) {
@@ -113,10 +118,16 @@ export function useSuggestions(checks: Checks) {
         const outcome = controller.signal.aborted ? IDLE[source] : state;
         setSources((current) => ({ ...current, [source]: outcome }));
       });
-      return { kind: 'working' };
+      return { kind: 'working', download: 'none' };
     };
     setSources({
-      similar: ask('similar', (signal) => compareSimilar(request, signal)),
+      similar: ask('similar', (signal) =>
+        compareSimilar(request, signal, (download) => {
+          if (signal.aborted) return;
+          const similar: SourceState = { kind: 'working', download };
+          setSources((current) => ({ ...current, similar }));
+        }),
+      ),
       read: ask('read', (signal) => readPhoto(request, signal, checks)),
     });
   };

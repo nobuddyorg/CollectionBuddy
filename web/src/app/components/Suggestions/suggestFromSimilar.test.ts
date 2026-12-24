@@ -15,7 +15,7 @@ vi.mock('../Lookup/modelPreload', () => ({ markLookupModelReady }));
 vi.mock('../../data/tags', () => ({ listEntryTags: vi.fn() }));
 
 const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
-const signal = new AbortController().signal;
+const options = { signal: new AbortController().signal, onProgress: vi.fn() };
 
 const entry = (
   id: string,
@@ -37,7 +37,7 @@ const finds = (result: LookupResult) =>
   lookUp.mockResolvedValue({ result, photoUrls: {} });
 
 const suggest = () =>
-  suggestFromSimilar({ photo, categoryId: 'coins' }, signal);
+  suggestFromSimilar({ photo, categoryId: 'coins' }, options);
 
 const NOTHING = {
   title: null,
@@ -74,7 +74,7 @@ describe('suggestFromSimilar', () => {
       place: 'Berlin',
       tags: ['empire', 'silver'],
     });
-    expect(lookUp).toHaveBeenCalledExactlyOnceWith(photo, { signal });
+    expect(lookUp).toHaveBeenCalledExactlyOnceWith(photo, options);
     expect(listEntryTags).toHaveBeenCalledExactlyOnceWith(['one', 'two']);
     expect(markLookupModelReady).toHaveBeenCalledOnce();
   });

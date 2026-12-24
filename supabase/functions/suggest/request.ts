@@ -16,6 +16,8 @@ const MAX_COLLECTION_LENGTH = 200;
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const MAX_TAGS = 100;
 const MAX_TAG_LENGTH = 100;
+// Cloudflare counts tokens, at most one a byte: with this, an account's 150 requests stay under the day's free allowance.
+const MAX_QUOTED_TAGS_BYTES = 2048;
 // The photograph, and room for the longest name, a hundred of the longest tags and the form's own lines.
 const MAX_BODY_BYTES = MAX_PHOTO_BYTES + 256 * 1024;
 
@@ -78,13 +80,24 @@ function parseJson(text: string): unknown {
 const isTag = (value: unknown): value is string =>
   typeof value === 'string' && lengthOf(value) <= MAX_TAG_LENGTH;
 
+const quotedBytes = (tags: string[]) =>
+  new TextEncoder().encode(JSON.stringify(tags)).length;
+
+/** The most used of `tags`, as many as fit the prompt; the rest is left out rather than refused, so long tags cost nobody their suggestions. */
+function mostUsedThatFit(tags: string[]): string[] {
+  const firstTooMany = tags.findIndex(
+    (_, index) => quotedBytes(tags.slice(0, index + 1)) > MAX_QUOTED_TAGS_BYTES,
+  );
+  return firstTooMany === -1 ? tags : tags.slice(0, firstTooMany);
+}
+
 function readTags(form: FormData): string[] {
   const field = form.get('tags');
   if (typeof field !== 'string') throw new Refusal('bad_request');
   const tags = parseJson(field);
   if (!Array.isArray(tags) || tags.length > MAX_TAGS || !tags.every(isTag))
     throw new Refusal('bad_request');
-  return tags;
+  return mostUsedThatFit(tags);
 }
 
 function readLanguage(form: FormData): Language {

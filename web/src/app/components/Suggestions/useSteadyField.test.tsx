@@ -24,6 +24,22 @@ function Form() {
   );
 }
 
+function Panel() {
+  const panel = useRef<HTMLDivElement>(null);
+  useSteadyField(panel);
+  return <div ref={panel} />;
+}
+
+const Late = ({ shown }: { shown: boolean }) => (
+  <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+    {shown && <Panel />}
+    <input aria-label="title" />
+  </div>
+);
+
+/** As a browser does once it starts to watch an element. */
+const reportFirstSize = () => act(() => resized());
+
 function renderForm() {
   const rendered = render(
     <div data-testid="scroller" style={{ overflowY: 'auto' }}>
@@ -34,6 +50,7 @@ function renderForm() {
   );
   const scrollBy = vi.fn();
   screen.getByTestId('scroller').scrollBy = scrollBy;
+  reportFirstSize();
   return { ...rendered, scrollBy };
 }
 
@@ -101,6 +118,18 @@ describe('useSteadyField', () => {
       expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 1);
     },
   );
+
+  it('scrolls along by its whole height when it appears above the field in use', () => {
+    const { rerender } = render(<Late shown={false} />);
+    const scrollBy = vi.fn();
+    screen.getByTestId('scroller').scrollBy = scrollBy;
+    focus('title');
+
+    rerender(<Late shown />);
+    reportFirstSize();
+
+    expect(scrollBy).toHaveBeenCalledExactlyOnceWith(0, 100);
+  });
 
   it('does nothing while no control has the focus', () => {
     const { scrollBy } = renderForm();

@@ -2,6 +2,7 @@
 
 import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
+import { DownloadBar, runningDownload } from '../Lookup/ModelDownload';
 import type {
   SourceFailure,
   SourceState,
@@ -45,7 +46,14 @@ export function SuggestionStatus({
   );
   const answered = both.some(({ kind }) => kind === 'answered');
 
+  // The lookup's own model, on its first use on this device.
+  const download =
+    sources.similar.kind === 'working'
+      ? runningDownload(sources.similar.download)
+      : null;
+
   const statusText = () => {
+    if (download) return t('lookup.downloading');
     if (anyWorking(sources)) return t('suggestions.working');
     if (left > 0) return tCount('suggestions.ready', { count: left });
     if (offered > 0) return t('suggestions.all_used');
@@ -63,6 +71,7 @@ export function SuggestionStatus({
       >
         {statusText()}
       </p>
+      {download && <DownloadBar download={download} />}
       {failures.map((failure) => (
         <p
           key={failure}

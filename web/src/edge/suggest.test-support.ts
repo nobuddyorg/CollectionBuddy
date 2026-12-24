@@ -77,6 +77,8 @@ export function suggestFunction({
         messages: { role: string; content: unknown }[];
         response_format: unknown;
         chat_template_kwargs: unknown;
+        temperature: unknown;
+        max_completion_tokens: unknown;
       };
     },
   };

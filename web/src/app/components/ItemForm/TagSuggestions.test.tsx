@@ -247,6 +247,46 @@ describe('TagSuggestions', () => {
     }
   });
 
+  it.each([
+    ['above the field, whole', { top: 150, bottom: 570 }, 'bottom-full', 302],
+    ['below it, cut to what fits', { top: 400, bottom: 570 }, 'top-full', 62],
+    ['below it, cut to the window', { top: 400, bottom: 900 }, 'top-full', 242],
+  ])(
+    'stays inside the scrolling dialog around it: %s',
+    async (_, dialog, side, room) => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(
+        300,
+      );
+      vi.spyOn(
+        HTMLElement.prototype,
+        'getBoundingClientRect',
+      ).mockImplementation(function (this: HTMLElement) {
+        return this.dataset.testid === 'scroller'
+          ? new DOMRect(0, dialog.top, 300, dialog.bottom - dialog.top)
+          : new DOMRect(0, 460, 300, 40);
+      });
+      vi.stubGlobal('innerHeight', 750);
+      try {
+        const user = userEvent.setup();
+        render(
+          <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+            <I18nProvider>
+              <Harness initial={[]} known={KNOWN} />
+            </I18nProvider>
+          </div>,
+        );
+        await user.type(screen.getByRole('combobox'), 'sil');
+
+        const menu = screen.getByRole('listbox').parentElement;
+        expect(menu).toHaveClass(side);
+        expect(menu).toHaveStyle({ maxHeight: `${room}px` });
+      } finally {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      }
+    },
+  );
+
   // "Use all" on the photo's suggestions can fill the last places while text waits in the field.
   it('adds nothing past the limit, even typed before it was reached', async () => {
     const user = userEvent.setup();

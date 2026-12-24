@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { DownloadProgress } from '../../lib/fingerprint';
 import { loadLookupRuntime } from './load';
 import type { LookupAnswer } from './lookupRuntime';
+import type { ModelDownload } from './ModelDownload';
 import { markLookupModelReady } from './modelPreload';
 
 export type LookupState =
   | { kind: 'choosing' }
-  | { kind: 'working'; photo: File; download: DownloadProgress | 'none' }
+  | { kind: 'working'; photo: File; download: ModelDownload }
   | { kind: 'answered'; photo: File; answer: LookupAnswer }
   | { kind: 'failed'; photo: File };
 

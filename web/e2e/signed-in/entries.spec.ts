@@ -114,6 +114,39 @@ test.describe('adding and removing entries', () => {
     }
   });
 
+  test('shows every tag on offer inside the window, and a click on Add beside them saves', async ({
+    on,
+    page,
+  }) => {
+    const { catalogue, form } = on(page);
+    const title = uniqueName('Kreuzer');
+    const tags = Array.from({ length: 5 }, (_, n) => `Medaille ${n}`);
+    await page.route('**/rest/v1/rpc/list_category_tags', (route) =>
+      route.fulfill({
+        json: tags.map((tag) => ({ tag, uses: 1 })),
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    try {
+      await catalogue.do.openEntryForm();
+      await form.do.fill({ title });
+
+      await form.do.typeTag('med');
+
+      await expect(form.locators.tagOptions).toHaveText(tags);
+      for (const option of await form.locators.tagOptions.all()) {
+        await expect(option).toBeInViewport({ ratio: 0.99 });
+      }
+      // Scrolled further down for the list's sake, the window would shift back under the press once the list closes.
+      await form.locators.inputs.tags.hover();
+      await page.mouse.wheel(0, 200);
+      await form.do.submit();
+      await expect(catalogue.card(title)()).toBeVisible();
+    } finally {
+      await removeEntriesTitled(title);
+    }
+  });
+
   test('offers the tags the collection already has while typing one', async ({
     on,
     page,
