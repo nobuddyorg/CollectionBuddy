@@ -191,5 +191,15 @@ test.describe('importing into a full photo quota', () => {
     // Full size and thumbnail of the photographs already in flight, none after.
     expect(uploads.length).toBeLessThanOrEqual(IN_FLIGHT * 2);
     expect(uploads.length).toBeLessThan(PHOTOS * 2);
+
+    // The menu counts as the refusal does: the photographs seeded and filled in, one byte short of the quota.
+    await app.account.do.open();
+    await expect(app.account.locators.photoStorage.usage).toHaveText(
+      /^1\d\d photos · 512 of 512 MiB$/,
+    );
+    await expect(app.account.locators.photoStorage.bar).toHaveJSProperty(
+      'value',
+      OWNER_QUOTA_BYTES - 1,
+    );
   });
 });

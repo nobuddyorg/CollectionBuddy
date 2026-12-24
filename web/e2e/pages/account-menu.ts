@@ -51,6 +51,7 @@ interface AccountMenu {
       setting: Locator;
     };
     languages: { de: Locator; en: Locator };
+    photoStorage: { bar: Locator; usage: Locator };
     photoBackdrops: { theme: Locator; black: Locator; white: Locator };
     privacyLink: Locator;
     themes: { system: Locator; light: Locator; dark: Locator };
@@ -92,6 +93,10 @@ export function initAccountMenu(page: Page): AccountMenu {
     languages: {
       de: page.getByTestId('lang-de'),
       en: page.getByTestId('lang-en'),
+    },
+    photoStorage: {
+      bar: page.getByTestId('photo-storage-bar'),
+      usage: page.getByTestId('photo-storage-usage'),
     },
     photoBackdrops: {
       theme: page.getByTestId('photo-backdrop-theme'),

@@ -11,6 +11,7 @@ import { labelClasses } from '../ui/labelClasses';
 import { BackgroundRemovalSetting } from '../BackgroundRemoval/BackgroundRemovalSetting';
 import { LookupSetting } from '../Lookup/LookupSetting';
 import { PasskeySetting } from './PasskeySetting';
+import { PhotoStorage } from './PhotoStorage';
 
 const MENU_ITEM =
   'w-full text-left px-3 min-h-11 flex items-center rounded-sm text-sm transition-colors';
@@ -94,6 +95,8 @@ export default function Menu({
           <Icon icon={IconType.Close} className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
+
+      <PhotoStorage />
 
       {/* Two columns where a dropdown has the width, so a laptop window shows it all without scrolling. */}
       <div className="sm:grid sm:grid-cols-2">

@@ -386,6 +386,12 @@
     "skip": "Skip this photo",
     "preview_alt": "The photo that looks blurry"
   },
+  "photo_storage": {
+    "heading": "Photo storage",
+    "usage": "{count} photos · {used} of {limit} MiB",
+    "usage_one": "{count} photo · {used} of {limit} MiB",
+    "load_error": "The storage used could not be loaded."
+  },
   "passkeys": {
     "heading": "Passkey",
     "hint": "Save a passkey on this device once, then sign in without Google. Your device or password manager keeps it, and you confirm each sign-in with your fingerprint, face or screen lock, which never leave the device.",

@@ -352,7 +352,15 @@ select pg_temp.plan_uses_index_only(
   'idx_images_user_sizes',
   'reachable: the photo quota sum is an index-only scan on idx_images_user_sizes'
 );
+-- The menu's same sum as the caller: the images policy also reads item_id, so an index scan rather than index-only.
+select p.prosrc as photo_usage_sql
+from pg_catalog.pg_proc p
+where p.oid = 'public.own_photo_usage()'::regprocedure \gset
 select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
+select pg_temp.plan_uses_index(
+  :'photo_usage_sql', 'idx_images_user_sizes',
+  'reachable: the menu''s photo storage comes from idx_images_user_sizes under RLS'
+);
 select pg_temp.plan_uses_index(
   :'page_items_sql', 'idx_images_item_created_at',
   'reachable: the page''s photographs come in order from idx_images_item_created_at under RLS'
@@ -529,6 +537,13 @@ select pg_temp.plan_uses_index(
 select pg_temp.plan_has_no_seq_scan_on(
   replace(:'candidates_sql', 'granted', 'array[]::uuid[]'), 'images',
   'preferred: the lookup''s candidates scan no other collector''s photographs'
+);
+select pg_temp.plan_uses_index(
+  :'photo_usage_sql', 'idx_images_user_sizes',
+  'preferred: the menu''s photo storage is read through idx_images_user_sizes'
+);
+select pg_temp.plan_has_no_seq_scan_on(
+  :'photo_usage_sql', 'images', 'preferred: the menu''s photo storage scans no other collector''s photographs'
 );
 
 -- A SQL function's body gets a generic plan in Postgres 17, costed on an average category rather than the one named (0018); a trigger's, on its connection's first calls (0031, 0032).

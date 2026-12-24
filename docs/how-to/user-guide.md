@@ -33,6 +33,14 @@ account starts a new, empty account.
 If someone let you edit their collection, the entries you created there go
 with your account. Photos you added to _their_ entries are theirs and stay.
 
+## See how much photo storage you use
+
+The user menu shows it at the top: how many photos you have and how much of your
+512 MiB they take, thumbnails included. Every photo on your own entries counts,
+whoever added it and also where you created the entry in a category shared with
+you; photos on other people's entries do not. At 512 MiB or 10,000 photos, new
+ones are refused until you delete some.
+
 ## Help
 
 **Help** in the user menu opens a short guide to each feature, in the
