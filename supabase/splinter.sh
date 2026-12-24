@@ -24,7 +24,7 @@ EOF
 # photo_upload_has_room: SECURITY DEFINER on purpose, the upload policy's count of the whole bucket; it answers only yes or no.
 # delete_own_account: SECURITY DEFINER on purpose, the one way to remove the caller's own auth.users row; it acts on auth.uid() alone.
 # take_suggestion: SECURITY DEFINER on purpose, the one way to write a count no account may set itself; it counts for auth.uid() alone.
-# suggestions_left: SECURITY DEFINER on purpose, it answers with what is left for the caller and for everyone, never with another account's count.
+# suggestions_left: SECURITY DEFINER on purpose, it answers with what is left for the caller, and for everyone once that is less, never with another account's count.
 # list_category_tags: SECURITY DEFINER on purpose, as filter_category_entries, whose access check it repeats, so no policy runs per entry.
 
 lints=$(mktemp)

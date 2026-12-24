@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
@@ -28,6 +28,8 @@ export function TagsInput({
   const [listOpen, setListOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const listId = useId();
+  // Typed again, these keep the new spelling, or a tag's case could never be corrected.
+  const removedTags = useRef<string[]>([]);
   // Flashes the chip already covering a repeated tag, or the field clearing looks like nothing happened.
   const [flashedTag, setFlashedTag] = useState<string | null>(null);
 
@@ -65,11 +67,16 @@ export function TagsInput({
 
   const addTyped = () => {
     const typed = tagInput.trim();
-    if (typed) addTag(storedSpelling(typed, knownTags));
+    if (!typed) return;
+    const kept = knownTags.filter((tag) => !removedTags.current.includes(tag));
+    addTag(storedSpelling(typed, kept));
   };
 
   const removeTag = useCallback(
-    (value: string) => setTags(tags.filter((tag) => tag !== value)),
+    (value: string) => {
+      removedTags.current.push(value);
+      setTags(tags.filter((tag) => tag !== value));
+    },
     [tags, setTags],
   );
 

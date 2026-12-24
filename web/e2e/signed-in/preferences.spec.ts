@@ -86,7 +86,7 @@ test.describe('the account menu', () => {
     await expect(account.locators.buttons.deleteAccount).toBeInViewport();
   });
 
-  test('shows every setting and action in a laptop window, both photo features on, without scrolling', async ({
+  test('shows every setting and action in a laptop window, every photo feature on, without scrolling', async ({
     on,
     page,
   }) => {
@@ -95,6 +95,8 @@ test.describe('the account menu', () => {
     await account.do.toggleBackgroundRemoval();
     await account.do.toggleLookup();
     await expect(account.locators.lookup.download).toBeVisible();
+    await account.do.toggleSuggestions();
+    await expect(account.locators.suggestions.quota).not.toBeEmpty();
 
     const menu = await account().boundingBox();
     expect(menu!.y + menu!.height).toBeLessThanOrEqual(720);
@@ -104,20 +106,43 @@ test.describe('the account menu', () => {
   });
 
   // A Galaxy S24 is 360 px wide; an installed app keeps about 700 of its 780 px once the status and navigation bars are drawn.
-  test('fits an installed app on a phone, both photo features on, without scrolling', async ({
-    on,
-    page,
-  }) => {
-    const account = on(page).account;
-    await page.setViewportSize({ width: 360, height: 700 });
-    await account.do.toggleBackgroundRemoval();
-    await account.do.toggleLookup();
-    await expect(account.locators.lookup.download).toBeVisible();
+  for (const { quota, left, shown } of [
+    {
+      quota: 'some suggestions left',
+      left: { account_left: 87, everyone_left: 87 },
+      shown: 'für 87 von 100 Fotos',
+    },
+    {
+      quota: 'everyone’s used up',
+      left: { account_left: 87, everyone_left: 0 },
+      shown: 'Kontingent aufgebraucht',
+    },
+  ]) {
+    test(`fits an installed app on a phone, every photo feature on and ${quota}, without scrolling`, async ({
+      on,
+      page,
+    }) => {
+      const account = on(page).account;
+      await page.route('**/rest/v1/rpc/suggestions_left', (route) =>
+        route.fulfill({
+          json: left,
+          headers: { 'access-control-allow-origin': '*' },
+        }),
+      );
+      await page.setViewportSize({ width: 360, height: 700 });
+      // The longer texts.
+      await account.do.chooseLanguage('de');
+      await account.do.toggleBackgroundRemoval();
+      await account.do.toggleLookup();
+      await expect(account.locators.lookup.download).toBeVisible();
+      await account.do.toggleSuggestions();
+      await expect(account.locators.suggestions.quota).toContainText(shown);
 
-    await expect(account.locators.buttons.deleteAccount).toBeInViewport({
-      ratio: 1,
+      await expect(account.locators.buttons.deleteAccount).toBeInViewport({
+        ratio: 1,
+      });
     });
-  });
+  }
 
   test('links the privacy notice, which leads back to the catalogue', async ({
     on,

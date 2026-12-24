@@ -41,6 +41,8 @@ interface AccountMenu {
       toggle: Locator;
       info: Locator;
       hint: Locator;
+      /** How many are left today, while they are on. */
+      quota: Locator;
     };
     buttons: {
       close: Locator;
@@ -86,6 +88,7 @@ export function initAccountMenu(page: Page): AccountMenu {
       toggle: page.getByTestId('suggestions-toggle'),
       info: page.getByTestId('suggestions-info'),
       hint: page.getByTestId('suggestions-hint'),
+      quota: root.getByTestId('suggestions-quota'),
     },
     buttons: {
       close: page.getByTestId('close-user-menu'),

@@ -25,7 +25,7 @@ export function LookupSetting() {
   const hintId = useId();
   const [hintOpen, setHintOpen] = useState(false);
   return (
-    <div className="px-3 py-1 space-y-1">
+    <div className="px-3 py-0.5">
       <div className="flex items-center gap-2">
         <label className="flex flex-1 items-center gap-2 min-h-9 text-sm cursor-pointer">
           <input

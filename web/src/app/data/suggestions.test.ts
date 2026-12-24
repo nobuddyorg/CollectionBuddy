@@ -94,12 +94,21 @@ describe('askForSuggestion', () => {
   });
 
   it.each([
-    [429, 'account_limit', 'account_limit'],
-    [429, 'project_limit', 'project_limit'],
+    ['account_limit', 'account'],
+    ['project_limit', 'everyone'],
+  ])('reads %s as a spent day, which needs no log', async (error, owner) => {
+    const log = silenceConsole();
+    functionAnswers(refusal(429, { error }));
+
+    expect(await ask()).toEqual({ kind: 'spent', owner });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it.each([
     [413, 'photo_too_large', 'unreadable_photo'],
     [415, 'unsupported_photo', 'unreadable_photo'],
     [503, 'not_configured', 'unavailable'],
-    // The gateway's answer where the function was never deployed.
+    // The local gateway's answer for a function it does not serve; the hosted one's never reaches the page.
     [404, 'NOT_FOUND', 'unavailable'],
   ])(
     'reads %i %s as %s, which needs no log',
@@ -130,15 +139,40 @@ describe('askForSuggestion', () => {
     );
   });
 
-  it('reads a network failure as no answer', async () => {
+  // Where the function is not deployed, the hosted 404 fails the browser's CORS check, and `fetch` rejects as below.
+  it.each([
+    [
+      'unavailable',
+      'a connection that fails',
+      new TypeError('Failed to fetch'),
+    ],
+    [
+      'no_answer',
+      'the time limit',
+      new DOMException('This operation was aborted', 'AbortError'),
+    ],
+  ])('reads as %s: %s', async (failure, _, error) => {
     const log = silenceConsole();
-    functionAnswers(() => Promise.reject(new TypeError('offline')));
+    functionAnswers(() => Promise.reject(error));
 
-    expect(await ask()).toEqual({ kind: 'failed', failure: 'no_answer' });
+    expect(await ask()).toEqual({ kind: 'failed', failure });
     expect(log).toHaveBeenCalledExactlyOnceWith(
       'The photo suggestion got no answer',
       expect.objectContaining({ name: 'FunctionsFetchError' }),
     );
+  });
+
+  it('reads an answer that breaks off as no answer', async () => {
+    const log = silenceConsole();
+    functionAnswers(
+      () =>
+        new Response('{"title":', {
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    );
+
+    expect(await ask()).toEqual({ kind: 'failed', failure: 'no_answer' });
+    expect(log).toHaveBeenCalledOnce();
   });
 
   it('gives up after 45 seconds', async () => {

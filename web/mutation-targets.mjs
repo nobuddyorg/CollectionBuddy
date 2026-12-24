@@ -163,9 +163,13 @@ export const MUTATE_TARGETS = [
   'src/app/components/Suggestions/sharedByNearest.ts',
   'src/app/components/Suggestions/suggestFromSimilar.ts',
   'src/app/components/Suggestions/suggestionChips.ts',
+  'src/app/components/Suggestions/suggestionQuota.ts',
+  'src/app/components/Suggestions/useSteadyField.ts',
   'src/app/components/Suggestions/useSuggestionPreference.ts',
+  'src/app/components/Suggestions/useSuggestionQuota.ts',
   'src/app/components/Suggestions/useSuggestions.ts',
   'src/app/data/suggestions.ts',
+  'src/app/data/suggestionsLeft.ts',
   'src/app/data/tags.ts',
   'src/app/useEntryFocus.ts',
 ];

@@ -9,6 +9,8 @@ import {
   type SuggestionQuestion,
 } from '../../data/suggestions';
 import { suggestFromSimilar } from './suggestFromSimilar';
+import { useSuggestionPreference } from './useSuggestionPreference';
+import type { QuotaControl } from './useSuggestionQuota';
 
 export type SourceFailure = SuggestionFailure | 'not_compared';
 
@@ -47,43 +49,59 @@ async function compareSimilar(
   }
 }
 
+/** Sends the photo only while something is left today, asked afresh: the last answer may be older than the day's last suggestion. */
 async function readPhoto(
   request: SuggestionRequest,
   signal: AbortSignal,
+  { refresh, markSpent }: QuotaControl,
 ): Promise<SourceState> {
   try {
-    return await askForSuggestion(request, signal);
+    if ((await refresh()).kind === 'spent') return { kind: 'idle' };
+    const askedAt = Date.now();
+    const outcome = await askForSuggestion(request, signal);
+    if (outcome.kind === 'spent') {
+      markSpent(outcome.owner, askedAt);
+      return { kind: 'idle' };
+    }
+    void refresh();
+    return outcome;
   } catch (error: unknown) {
     if (!signal.aborted) console.error('Asking for a suggestion failed', error);
     return { kind: 'failed', failure: 'no_answer' };
   }
 }
 
-/** Asks each source that is on at once and shows each answer as it comes; asking again or leaving abandons what still runs. */
-export function useSuggestions() {
+/** Asks each source that is on at once and shows each answer as it comes; asking again or leaving abandons what still runs, and turning suggestions off a photo not sent yet. */
+export function useSuggestions(quota: QuotaControl) {
   const [sources, setSources] = useState<SuggestionSources>(IDLE);
-  const running = useRef<AbortController>(new AbortController());
+  const { enabled: maySend } = useSuggestionPreference();
+  const running = useRef({
+    similar: new AbortController(),
+    read: new AbortController(),
+  });
 
-  useEffect(() => () => running.current.abort(), []);
+  useEffect(() => () => running.current.similar.abort(), []);
+  useEffect(() => () => running.current.read.abort(), [maySend]);
 
   const suggest = (request: SuggestionRequest) => {
-    running.current.abort();
-    running.current = new AbortController();
-    const { signal } = running.current;
     const ask = (
       source: keyof SuggestionSources,
-      answer: typeof readPhoto,
+      answer: (signal: AbortSignal) => Promise<SourceState>,
     ): SourceState => {
-      if (!request.uses[source]) return { kind: 'idle' };
-      void answer(request, signal).then((state) => {
-        if (signal.aborted) return;
-        setSources((current) => ({ ...current, [source]: state }));
+      running.current[source].abort();
+      const controller = new AbortController();
+      running.current[source] = controller;
+      if (!request.uses[source]) return IDLE[source];
+      void answer(controller.signal).then((state) => {
+        if (running.current[source] !== controller) return;
+        const outcome = controller.signal.aborted ? IDLE[source] : state;
+        setSources((current) => ({ ...current, [source]: outcome }));
       });
       return { kind: 'working' };
     };
     setSources({
-      similar: ask('similar', compareSimilar),
-      read: ask('read', readPhoto),
+      similar: ask('similar', (signal) => compareSimilar(request, signal)),
+      read: ask('read', (signal) => readPhoto(request, signal, quota)),
     });
   };
 

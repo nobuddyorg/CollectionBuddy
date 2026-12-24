@@ -73,6 +73,8 @@ export function suggestFunction({
       if (!call) throw new Error('the model was never asked');
       return JSON.parse(call[1].body as string) as {
         messages: { role: string; content: unknown }[];
+        response_format: unknown;
+        chat_template_kwargs: unknown;
       };
     },
   };

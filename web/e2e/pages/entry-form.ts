@@ -10,6 +10,8 @@ interface EntryForm {
     pickPlace(query: string): Promise<void>;
     removeLastTag(): Promise<void>;
     removeTag(tag: string): Promise<void>;
+    /** Scrolls the form in its dialog, as a finger would. */
+    scrollBy(pixels: number): Promise<void>;
     submit(): Promise<void>;
     /** Types into the tag field without adding anything, so the collection's matching tags open. */
     typeTag(text: string): Promise<void>;
@@ -92,6 +94,10 @@ export function initEntryForm(page: Page): EntryForm {
     },
     removeTag: async (name: string) => {
       await tag(name).getByTestId('remove-tag').click();
+    },
+    scrollBy: async (pixels: number) => {
+      await root.hover();
+      await page.mouse.wheel(0, pixels);
     },
     submit: async () => {
       await locators.buttons.submit.click();

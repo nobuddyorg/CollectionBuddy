@@ -125,6 +125,51 @@ test.describe('take_suggestion', () => {
   });
 });
 
+test.describe('suggestions_left', () => {
+  const left = async (token: string) => {
+    const { data, error } = await apiAs(token)
+      .rpc('suggestions_left')
+      .single<{ account_left: number; everyone_left: number }>();
+    if (error) throw error;
+    return data;
+  };
+
+  test('counts down for the caller alone, and never tells another account more than its own rest', async () => {
+    const { owner, other } = await newCollectors();
+
+    try {
+      expect((await left(owner.token)).account_left).toBe(ACCOUNT_LIMIT);
+
+      expect((await takeSuggestion(owner.token)).error).toBeNull();
+
+      const [owners, others] = [
+        await left(owner.token),
+        await left(other.token),
+      ];
+      expect(owners.account_left).toBe(ACCOUNT_LIMIT - 1);
+      expect(others.account_left).toBe(ACCOUNT_LIMIT);
+      // At most, not exactly: tests beside this one take suggestions too.
+      expect(owners.everyone_left).toBeLessThanOrEqual(owners.account_left);
+      expect(others.everyone_left).toBeLessThanOrEqual(others.account_left);
+      expect(Object.keys(others).sort()).toEqual([
+        'account_left',
+        'everyone_left',
+      ]);
+    } finally {
+      await removeAccounts([owner, other]);
+    }
+  });
+
+  test('a visitor who is not signed in cannot ask', async () => {
+    const { error } = await anonApi().rpc('suggestions_left');
+
+    expect(error).toMatchObject({
+      code: '42501',
+      message: 'permission denied for function suggestions_left',
+    });
+  });
+});
+
 test.describe('list_category_tags', () => {
   test('shows one collection’s tags, most used first, to its owner and whoever holds a running grant', async () => {
     const { owner, other } = await newCollectors();

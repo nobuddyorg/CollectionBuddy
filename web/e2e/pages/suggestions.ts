@@ -25,6 +25,10 @@ interface Suggestions {
     /** Why a source gave no suggestions. */
     failures: Locator;
     fileInput: Locator;
+    /** How many suggestions are left today, or that none are. */
+    quota: Locator;
+    /** That none are left today, and when they start again. */
+    spent: Locator;
     status: Locator;
   };
   /** The mark on a tag the collection does not have yet. */
@@ -48,6 +52,8 @@ export function initSuggestions(page: Page): Suggestions {
     },
     failures: root.getByTestId('suggestions-failure'),
     fileInput: root.getByTestId('suggestions-choose-photo'),
+    quota: root.getByTestId('suggestions-quota'),
+    spent: root.getByTestId('suggestions-spent'),
     status: root.getByTestId('suggestions-status'),
   };
   const tagChip = (tag: string) => locators.chips.tags.filter({ hasText: tag });

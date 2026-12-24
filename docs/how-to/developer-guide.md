@@ -821,7 +821,9 @@ Another recipient, or another kind of data sent, changes the privacy notice in
 the same pull request.
 
 The two daily limits are not in the function but in `take_suggestion()` and
-`suggestions_left()`: a new migration replaces both.
+`suggestions_left()`: a new migration replaces both, and `SUGGESTIONS_PER_DAY`
+in `web/src/app/data/suggestionsLeft.ts`, which the texts name, changes with
+them.
 
 ### Change the model
 
@@ -843,9 +845,13 @@ want another request body and may wrap its answer differently.
 
 ### When suggestions stop working
 
-Nothing is logged, so ask what the app shows:
+The function writes no log line, but Supabase dashboard → **Edge Functions** →
+`suggest` → **Logs** lists each call with its status, without its content; the
+[status table](../reference/architecture.md#photo-suggestions) says what each
+one means. By what the app shows:
 
-- **Not available:** the function is not deployed, a secret is missing, or
+- **Not available:** the function is not deployed (no call is listed then), the
+  connection was lost, a secret is missing, or
   Cloudflare refused the token, the account or the model. The last is how a
   retired model shows. Compare the secrets with [the steps
   below](#turn-on-photo-suggestions), then look for the model in Cloudflare's
@@ -853,7 +859,9 @@ Nothing is logged, so ask what the app shows:
 - **The shared daily limit:** 600 were taken, or Cloudflare's allowance is used
   up, by something else on that account perhaps: Cloudflare dashboard →
   _Workers AI_ shows the neurons used today. Both start again at midnight UTC.
-- **No answer:** passing, as a rule. If it lasts, Cloudflare's
+- **No answer:** passing, as a rule. If it lasts, the status tells which: 401
+  is the session, 502 an answer that failed or made no sense, 504 one that took
+  too long. For the last two, Cloudflare's
   [status page](https://www.cloudflarestatus.com/) comes first.
 
 ## Turn on photo suggestions
@@ -913,9 +921,17 @@ If the app says suggestions are not available, check the two names in step 2
 letter by letter and wait a few minutes. More:
 [When suggestions stop working](#when-suggestions-stop-working).
 
-**To switch it all off**, delete the secret `CLOUDFLARE_AI_TOKEN` in Supabase
-and the token in Cloudflare. The app then says suggestions are not available,
-and everything else goes on working.
+**To switch it all off:**
+
+1. Delete the secret `CLOUDFLARE_AI_TOKEN` in Supabase (**Edge Functions** →
+   **Secrets**) and the token in Cloudflare.
+2. Delete the secret `SUPABASE_FUNCTIONS_TOKEN` on GitHub (**Settings** →
+   **Environments** → **production**), then revoke that token in Supabase under
+   **Access Tokens**. Left in place, it expires after 90 days, and from then on
+   no deploy publishes anything.
+
+The app then says suggestions are not available, and everything else goes on
+working.
 
 ## Roll back a bad deploy
 

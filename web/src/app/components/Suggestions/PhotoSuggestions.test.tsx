@@ -9,6 +9,10 @@ import {
   type Suggestion,
   type SuggestionOutcome,
 } from '../../data/suggestions';
+import {
+  readSuggestionsLeft,
+  type SuggestionsLeft,
+} from '../../data/suggestionsLeft';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { stubCoarsePointer } from '../../lib/useCameraCapture.test-support';
 import { claimUserData } from '../../userData';
@@ -19,6 +23,10 @@ import type { FormFields } from './suggestionChips';
 import { suggestionStorageKey } from './useSuggestionPreference';
 
 vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
+vi.mock('../../data/suggestionsLeft', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../data/suggestionsLeft')>()),
+  readSuggestionsLeft: vi.fn(),
+}));
 vi.mock('./suggestFromSimilar', () => ({ suggestFromSimilar: vi.fn() }));
 
 const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
@@ -65,6 +73,18 @@ function Form({
         onFill={(filled) => setFields((current) => ({ ...current, ...filled }))}
         disabled={disabled}
       />
+      <button
+        onClick={() =>
+          setFields({
+            title: 'Wilhelm II 1914',
+            place: 'Potsdam',
+            tags: [],
+            description: '3 MARK',
+          })
+        }
+      >
+        Correct by hand
+      </button>
       <output data-testid="fields">{JSON.stringify(fields)}</output>
       <output data-testid="photos">{photos.length}</output>
     </>
@@ -92,6 +112,10 @@ const reads = (outcome: SuggestionOutcome) =>
 const readsSuggestion = (parts: Suggestion) =>
   reads({ kind: 'answered', suggestion: parts });
 
+const leaves = (left: SuggestionsLeft) =>
+  vi.mocked(readSuggestionsLeft).mockResolvedValue({ data: left, error: null });
+const suggestButton = () => screen.getByRole('button', { name: 'Suggest' });
+
 const fields = () =>
   JSON.parse(screen.getByTestId('fields').textContent) as FormFields;
 const status = () => screen.getByTestId('suggestions-status');
@@ -104,10 +128,13 @@ const press = (name: string | RegExp) =>
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   localStorage.setItem('lang', 'en');
   claimUserData('uid-1');
   vi.mocked(askForSuggestion).mockReset();
   vi.mocked(suggestFromSimilar).mockReset();
+  vi.mocked(readSuggestionsLeft).mockReset();
+  leaves({ account: 87, everyone: 412 });
 });
 
 afterEach(() => {
@@ -284,6 +311,29 @@ describe('PhotoSuggestions', () => {
     expect(status()).toHaveTextContent('Every suggestion is used.');
   });
 
+  it('does not offer again what was taken and then corrected, until asked again', async () => {
+    turnOnSuggestions();
+    readsSuggestion(WILHELM);
+    renderForm();
+    await press('Suggest');
+    await userEvent.click(await screen.findByTestId('suggestions-use-all'));
+
+    await press('Correct by hand');
+
+    expect(fields()).toEqual({
+      title: 'Wilhelm II 1914',
+      place: 'Potsdam',
+      tags: [],
+      description: '3 MARK',
+    });
+    expect(chipTexts()).toEqual([]);
+    expect(status()).toHaveTextContent('Every suggestion is used.');
+
+    await press('Suggest');
+    expect(await screen.findAllByTestId('suggestion-tag')).toHaveLength(2);
+    expect(chipTexts()).toHaveLength(5);
+  });
+
   it('says when nothing was recognised', async () => {
     turnOnSuggestions();
     readsSuggestion(suggestion({ tags: ['coin'] }));
@@ -295,8 +345,6 @@ describe('PhotoSuggestions', () => {
   });
 
   it.each([
-    ['account_limit', /your daily limit/],
-    ['project_limit', /all accounts share/],
     ['unavailable', /not available right now/],
     ['no_answer', /There was no answer/],
     ['unreadable_photo', /could not be read/],
@@ -364,5 +412,138 @@ describe('PhotoSuggestions', () => {
     unmount();
 
     expect(signal.aborted).toBe(true);
+  });
+
+  describe('today’s quota', () => {
+    it('is shown before a photo is chosen, and not asked for while suggestions are off', async () => {
+      turnOnLookup();
+      const { unmount } = renderForm({ photos: [] });
+      expect(screen.queryByTestId('suggestions-quota')).toBeNull();
+      expect(readSuggestionsLeft).not.toHaveBeenCalled();
+      unmount();
+
+      turnOnSuggestions();
+      renderForm({ photos: [] });
+
+      expect(
+        await screen.findByText('Suggestions for 87 of 100 photos left today.'),
+      ).toBeVisible();
+    });
+
+    it('counts again when another photo is chosen, after each answer, and describes Suggest', async () => {
+      turnOnSuggestions();
+      readsSuggestion(WILHELM);
+      renderForm({ photos: [] });
+      leaves({ account: 86, everyone: 412 });
+      await userEvent.upload(
+        screen.getByTestId('suggestions-choose-photo'),
+        photo,
+      );
+      expect(await screen.findByText(/86 of 100/)).toBeVisible();
+
+      leaves({ account: 85, everyone: 412 });
+      await press('Suggest');
+
+      expect(await screen.findByText(/85 of 100/)).toBeVisible();
+      expect(suggestButton()).toHaveAccessibleDescription(
+        'Suggestions for 85 of 100 photos left today.',
+      );
+    });
+
+    it('is not asked for a new photo while only the lookup is on', async () => {
+      turnOnLookup();
+      renderForm({ photos: [] });
+
+      await userEvent.upload(
+        screen.getByTestId('suggestions-choose-photo'),
+        photo,
+      );
+
+      expect(suggestButton()).toHaveAccessibleDescription('');
+      expect(readSuggestionsLeft).not.toHaveBeenCalled();
+    });
+
+    it('stops Suggest before any press once it is used up, says so, and keeps the button’s focus', async () => {
+      turnOnSuggestions();
+      leaves({ account: 0, everyone: 412 });
+      renderForm();
+
+      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
+        /used up.*suggestions for 100 photos.*no photo is analysed.*fill in the entry yourself/,
+      );
+      await press('Suggest');
+
+      expect(suggestButton()).toHaveAttribute('aria-disabled', 'true');
+      expect(suggestButton()).toHaveFocus();
+      expect(suggestButton()).toHaveAccessibleDescription(/no photo is/);
+      expect(askForSuggestion).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Suggest sends/)).toBeNull();
+      expect(status()).toBeEmptyDOMElement();
+    });
+
+    it('promises no suggestion for a photo while nothing is left', async () => {
+      turnOnSuggestions();
+      leaves({ account: 0, everyone: 412 });
+      renderForm({ photos: [] });
+
+      expect(
+        await screen.findByText('Add a photo to the entry right away.'),
+      ).toBeVisible();
+      expect(screen.getByTestId('suggestions-spent')).toBeVisible();
+      expect(screen.queryByText(/get suggestions for it/)).toBeNull();
+    });
+
+    it('leaves the lookup working once it is used up, and says nothing is sent', async () => {
+      turnOnSuggestions();
+      turnOnLookup();
+      leaves({ account: 87, everyone: 0 });
+      vi.mocked(suggestFromSimilar).mockResolvedValue(
+        suggestion({ tags: ['Silver'] }),
+      );
+      renderForm();
+      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
+        'at most 600',
+      );
+      expect(screen.getByTestId('suggestions-spent')).toHaveTextContent(
+        /no photo is .* sent to Cloudflare.*Suggest still compares/,
+      );
+      expect(screen.queryByText(/the photo is not sent/)).toBeNull();
+
+      await press('Suggest');
+
+      expect(await screen.findByTestId('suggestion-tag')).toBeVisible();
+      expect(askForSuggestion).not.toHaveBeenCalled();
+    });
+
+    it('says it once when the function refuses first', async () => {
+      turnOnSuggestions();
+      reads({ kind: 'spent', owner: 'everyone' });
+      renderForm();
+
+      await press('Suggest');
+
+      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
+        'suggestions for all accounts',
+      );
+      expect(screen.queryByRole('alert')).toBeNull();
+      await press('Suggest');
+      expect(askForSuggestion).toHaveBeenCalledOnce();
+    });
+
+    it('leaves suggesting to the server when it cannot be read', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.mocked(readSuggestionsLeft).mockResolvedValue({
+        data: null,
+        error: new Error('offline'),
+      });
+      turnOnSuggestions();
+      readsSuggestion(WILHELM);
+      renderForm();
+
+      await press('Suggest');
+
+      expect(await screen.findByTestId('suggestion-title')).toBeVisible();
+      expect(screen.getByTestId('suggestions-quota')).toHaveTextContent(/^$/);
+    });
   });
 });

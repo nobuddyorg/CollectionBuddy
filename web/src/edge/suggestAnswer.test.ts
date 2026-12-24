@@ -95,6 +95,12 @@ describe('an answer in the shape asked for', () => {
 
     expect(suggestionFrom(answer, 'Münzen').title).toHaveLength(300);
   });
+
+  test('may name five tags', () => {
+    const answer = answerWith({ tags: [...'abcde'].map(sure) });
+
+    expect(suggestionFrom(answer, 'Münzen').tags).toEqual([...'abcde']);
+  });
 });
 
 describe('any other answer', () => {

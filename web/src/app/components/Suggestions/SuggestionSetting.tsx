@@ -4,16 +4,19 @@ import { useId, useState } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
+import { MenuQuotaNote } from './QuotaNote';
 import { useSuggestionPreference } from './useSuggestionPreference';
+import { useSuggestionQuota } from './useSuggestionQuota';
 
 /** The opt-in, off by default: until someone ticks it, no photo is offered to be sent. */
 export function SuggestionSetting() {
   const { t } = useI18n();
   const { enabled, setEnabled } = useSuggestionPreference();
+  const { quota } = useSuggestionQuota(enabled);
   const hintId = useId();
   const [hintOpen, setHintOpen] = useState(false);
   return (
-    <div className="px-3 py-1 space-y-1">
+    <div className="px-3 py-0.5">
       <div className="flex items-center gap-2">
         <label className="flex flex-1 items-center gap-2 min-h-9 text-sm cursor-pointer">
           <input
@@ -46,6 +49,7 @@ export function SuggestionSetting() {
       >
         {t('suggestions.setting_hint')}
       </p>
+      {enabled && <MenuQuotaNote quota={quota} />}
     </div>
   );
 }

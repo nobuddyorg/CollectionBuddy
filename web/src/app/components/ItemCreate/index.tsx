@@ -37,7 +37,8 @@ export default function ItemCreate({
   );
 
   return (
-    <section className="relative p-4 sm:p-5 space-y-3">
+    // No scroll anchoring here: useSteadyField does it, and twice would jump.
+    <section className="relative p-4 sm:p-5 space-y-3 [overflow-anchor:none]">
       {photos.map((photo) => (
         <figure key={photo.name} className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-muted">

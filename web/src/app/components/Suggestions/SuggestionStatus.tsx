@@ -15,10 +15,6 @@ export const anyWorking = ({ similar, read }: SuggestionSources) =>
 
 function failureText(t: Translate, failure: SourceFailure): string {
   switch (failure) {
-    case 'account_limit':
-      return t('suggestions.account_limit');
-    case 'project_limit':
-      return t('suggestions.project_limit');
     case 'unavailable':
       return t('suggestions.unavailable');
     case 'unreadable_photo':

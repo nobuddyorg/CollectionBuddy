@@ -91,7 +91,10 @@ can be granted access, and it is read-only until you say otherwise.
   the pen icon opens the same choice) and confirm. They can then add, change
   and delete items and photos in that category — marked **Editor** in the
   list. They still cannot rename it, delete it, or share it; those stay with
-  you, as does taking edit access away again.
+  you, as does taking edit access away again. If they get
+  [suggestions from a photo](#get-suggestions-from-a-photo) there, the
+  category's name and up to 100 of its tags go to Cloudflare with their photo,
+  whether or not you have turned suggestions on yourself.
 - **Expiry**: access ends at the end of the chosen day. Blank means no expiry.
 - **Revoke**: trash icon beside the email in the shared-with list, confirm.
   Access ends at once. **Undo** in the confirmation shares it again with the
@@ -147,7 +150,7 @@ cancel the delete and keep the item.
 | Title | Required. |
 | Description | Optional. |
 | Place | Optional. Suggestions appear from the third character, from the [Photon](https://photon.komoot.io/) geocoder. Pick a suggestion to pin the item exactly there. Free text is kept too: saving looks it up once on Photon and keeps the position it finds, so the map can pin it. If Photon does not know the place or does not answer, the item is saved all the same, without a position. |
-| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below the field, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. |
+| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below the field, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
 
 On save, whitespace is trimmed, blank fields become empty, and tags are
 deduplicated and sorted. The description keeps its line breaks; in the other
@@ -163,23 +166,29 @@ few seconds.
 
 - **You pick.** Each suggestion is a button that fills its field when you press
   it; **Use all** takes them all, and replaces a title or a place you had
-  typed. A tag marked **new** is one your collection does not have yet. Nothing
+  typed. What you have taken is not offered again when you correct it. A tag
+  marked **new** is one your collection does not have yet. Nothing
   is stored before you save, and you can change every field as usual. Check
   years and names: the model can be wrong.
 - **The photo uploads with the item** when you save. **Remove photo** lets you
   choose another.
 - **What is sent, and when.** Only when you press **Suggest**, a reduced copy of
   the photo, the collection's name and up to 100 of its tags go to Cloudflare,
-  where an AI model reads the photo. Neither CollectionBuddy nor, by its own
-  statement, Cloudflare keeps them. Think twice with letters and postcards
+  where an AI model reads the photo. CollectionBuddy keeps none of it, and
+  Cloudflare, by its own statement, no longer than the answer needs, except
+  where legal obligations require it. Think twice with letters and postcards
   that show other people's names. The [privacy notice](#help) has the details.
-- **How many.** Up to 100 a day for you, and 600 for everyone together. The user
-  menu and the form show how many are left. Once they are used up the form says
-  so before you press anything, photos are no longer sent, and it tells you
-  when it goes on: at midnight UTC, shown in your own time.
+- **How many.** Suggestions for up to 100 photos a day for you, and for 600 for
+  everyone together. Each press of **Suggest** that reaches the model counts as
+  one photo, also when no answer comes. The user menu and the form show how many
+  photos are left, for all accounts together once that is the smaller number.
+  Once they are used up the form says so before you press anything, no photo is
+  sent, and it tells you when it goes on: at midnight UTC, shown in your own
+  time. The collection's tags are still offered while you type.
 
 The setting is off until you tick it, and counts for your account on this
-device only. It stays on when you sign out.
+device only: to stop using it, untick it on each device where you ticked it. It
+stays on when you sign out.
 
 With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
 also compares the photo with this collection, on your device, and offers the

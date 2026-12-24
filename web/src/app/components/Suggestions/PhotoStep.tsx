@@ -1,15 +1,22 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
+import { EMPTY_ITEM_FORM_VALUES } from '../ItemForm/types';
 import { useKeptFocus } from '../Lookup/useKeptFocus';
 import { buttonClasses } from '../ui/buttonClasses';
 import { Spinner } from '../ui/Spinner';
 import { SuggestionChips } from './SuggestionChips';
 import { anyWorking, SuggestionStatus } from './SuggestionStatus';
-import { chipCount, chipsLeft, mergeSuggestions } from './suggestionChips';
+import {
+  chipCount,
+  chipsLeft,
+  mergeSuggestions,
+  type FormFields,
+} from './suggestionChips';
 import type { PhotoSuggestionsProps } from './types';
+import type { QuotaControl } from './useSuggestionQuota';
 import {
   useSuggestions,
   type SourceState,
@@ -23,6 +30,9 @@ const suggestionsOf = (source: SourceState) =>
 export function PhotoStep({
   photo,
   uses,
+  quota,
+  noteId,
+  note,
   categoryId,
   newEntry: { categoryName, onPhotosChange },
   knownTags,
@@ -30,10 +40,17 @@ export function PhotoStep({
   onFill,
 }: Omit<PhotoSuggestionsProps, 'disabled'> & {
   photo: File;
+  /** What Suggest does right now: not the model once today's quota is spent. */
   uses: SuggestionRequest['uses'];
+  quota: QuotaControl;
+  noteId: string | undefined;
+  /** What is left today, beside the button it is about. */
+  note: ReactNode;
 }) {
   const { t, language } = useI18n();
-  const { sources, suggest } = useSuggestions();
+  const { sources, suggest } = useSuggestions(quota);
+  // What the form took from the current answers, so correcting it there does not offer it again.
+  const [taken, setTaken] = useState<FormFields>(EMPTY_ITEM_FORM_VALUES);
   const working = anyWorking(sources);
   const offered = mergeSuggestions({
     similar: suggestionsOf(sources.similar),
@@ -41,14 +58,18 @@ export function PhotoStep({
     collection: categoryName,
     knownTags,
   });
-  const chips = chipsLeft(offered, form);
+  const chips = chipsLeft(chipsLeft(offered, form), taken);
   const left = chipCount(chips);
+  // The note then says what Suggest still does.
+  const spent = noteId !== undefined && quota.quota.kind === 'spent';
+  const blocked = working || !(uses.similar || uses.read);
   const step = useRef<HTMLDivElement>(null);
   // A used chip disappears, and the focus it had with it.
   useKeptFocus(String(left), step);
 
   const askOnce = () => {
-    if (working) return;
+    if (blocked) return;
+    setTaken(EMPTY_ITEM_FORM_VALUES);
     suggest({
       photo,
       categoryId,
@@ -59,6 +80,11 @@ export function PhotoStep({
     });
   };
 
+  const take = (fields: Partial<FormFields>) => {
+    setTaken((before) => ({ ...before, ...fields }));
+    onFill(fields);
+  };
+
   return (
     <div ref={step} tabIndex={-1} className="space-y-3 outline-none">
       <div className="flex flex-wrap gap-2">
@@ -66,7 +92,8 @@ export function PhotoStep({
           type="button"
           data-testid="suggestions-suggest"
           // Not `disabled`, which would drop the focus of whoever just pressed it.
-          aria-disabled={working}
+          aria-disabled={blocked}
+          aria-describedby={noteId}
           onClick={askOnce}
           className={buttonClasses(
             'flex flex-1 items-center justify-center gap-2 aria-disabled:opacity-50',
@@ -84,17 +111,18 @@ export function PhotoStep({
           {t('suggestions.remove_photo')}
         </button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {uses.read ? t('suggestions.sends') : t('suggestions.compares')}
-      </p>
+      {note}
+      {(uses.read || (uses.similar && !spent)) && (
+        <p className="text-xs text-muted-foreground">
+          {uses.read ? t('suggestions.sends') : t('suggestions.compares')}
+        </p>
+      )}
       <SuggestionStatus
         sources={sources}
         offered={chipCount(offered)}
         left={left}
       />
-      {left > 0 && (
-        <SuggestionChips chips={chips} form={form} onFill={onFill} />
-      )}
+      {left > 0 && <SuggestionChips chips={chips} form={form} onFill={take} />}
     </div>
   );
 }

@@ -56,6 +56,42 @@ describe('a suggestion', () => {
     expect(calledUrls()).toEqual([COUNT_URL, MODEL_URL]);
   });
 
+  test('is asked for as JSON of one shape, with the rules apart from the photograph and without reasoning first', async () => {
+    const { handle, fetch, askedOfModel } = suggestFunction();
+
+    await handle(suggestionRequest());
+
+    expect(fetch.mock.calls[1][1].method).toBe('POST');
+    const asked = askedOfModel();
+    expect(asked.messages.map(({ role }) => role)).toEqual(['system', 'user']);
+    expect(asked.chat_template_kwargs).toEqual({ enable_thinking: false });
+    const field = (value: unknown) => ({
+      type: 'object',
+      properties: { value: { type: value }, confidence: { type: 'number' } },
+      required: ['value', 'confidence'],
+      additionalProperties: false,
+    });
+    const optional = field(['string', 'null']);
+    expect(asked.response_format).toEqual({
+      type: 'json_schema',
+      json_schema: {
+        name: 'suggestion',
+        strict: true,
+        schema: {
+          type: 'object',
+          properties: {
+            text: optional,
+            title: optional,
+            tags: { type: 'array', maxItems: 5, items: field('string') },
+            place: optional,
+          },
+          required: ['text', 'title', 'tags', 'place'],
+          additionalProperties: false,
+        },
+      },
+    });
+  });
+
   test('counts as the caller and hands Cloudflare none of the caller’s headers', async () => {
     const { handle, fetch } = suggestFunction();
 

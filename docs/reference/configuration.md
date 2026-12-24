@@ -55,10 +55,11 @@ Without the first two the function answers 503 `not_configured`, and the app say
 | Photo sent | 1,000 px on the longer side; 1 MiB | `data/suggestions.ts`; `photo.ts` in the function |
 | Collection name, tags sent | 200 characters; 100 tags of up to 100 characters | `request.ts` in the function |
 | Answer | 30 s for the model, 45 s for the app; 5 tags | `model.ts`, `data/suggestions.ts`; `prompt.ts` |
+| Reading what is left today | 5 s, then **Suggest** goes on without it | `data/suggestionsLeft.ts` |
 
-The first two are numbers in SQL: a new migration replaces both functions together, or the app would announce another limit than the one enforced. The model is named once, in `model.ts` ([changing it](../how-to/developer-guide.md#change-the-model)).
+The first two are numbers in SQL: a new migration replaces both functions together, or the app would announce another limit than the one enforced. `SUGGESTIONS_PER_DAY` in `data/suggestionsLeft.ts` repeats them for the texts and changes with them. The model is named once, in `model.ts` ([changing it](../how-to/developer-guide.md#change-the-model)).
 
-In the browser, `localStorage['photoSuggestions.<user id>'] = 'on'` is the account's opt-in on that device, absent for off.
+In the browser, `localStorage['photoSuggestions.<user id>'] = 'on'` is the account's opt-in on that device, absent for off. `sessionStorage['suggestionsSpentUntil']` is the midnight UTC, in milliseconds, until which this tab was told that everyone's suggestions are used up.
 
 ## Hosted Auth settings
 

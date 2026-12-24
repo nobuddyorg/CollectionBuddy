@@ -70,7 +70,7 @@ $$;
 revoke execute on function public.take_suggestion() from public, anon;
 grant execute on function public.take_suggestion() to authenticated;
 
--- What is left today, for the app to say so before a photograph is sent: SECURITY DEFINER for everyone's total, which is all it tells of other accounts. take_suggestion() stays the check.
+-- What is left today, for the app to say so before a photograph is sent: SECURITY DEFINER for everyone's total, never shown above the caller's own rest, or a caller could work out what the others used. take_suggestion() stays the check.
 create function public.suggestions_left()
 returns table (account_left integer, everyone_left integer)
 language sql
@@ -79,10 +79,15 @@ security definer
 set search_path = ''
 as $$
   select
-    greatest(100 - coalesce(sum(usage.used) filter (where usage.user_id = (select auth.uid())), 0), 0)::integer as account_left,
-    greatest(600 - coalesce(sum(usage.used), 0), 0)::integer as everyone_left
-  from public.suggestion_usage usage
-  where usage.used_on = (now() at time zone 'utc')::date
+    today.account_left,
+    least(today.account_left, today.everyone_left) as everyone_left
+  from (
+    select
+      greatest(100 - coalesce(sum(usage.used) filter (where usage.user_id = (select auth.uid())), 0), 0)::integer as account_left,
+      greatest(600 - coalesce(sum(usage.used), 0), 0)::integer as everyone_left
+    from public.suggestion_usage usage
+    where usage.used_on = (now() at time zone 'utc')::date
+  ) today
 $$;
 
 revoke execute on function public.suggestions_left() from public, anon;

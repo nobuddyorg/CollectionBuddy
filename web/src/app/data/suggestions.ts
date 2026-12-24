@@ -1,5 +1,6 @@
 import { compressPhoto } from '../lib/imageCompression';
-import { supabase } from '../supabase';
+import { FunctionsFetchError, supabase } from '../supabase';
+import type { QuotaOwner } from './suggestionsLeft';
 
 /** What the `suggest` function reads from a photo; null or empty where it is not sure. */
 export type Suggestion = {
@@ -10,15 +11,12 @@ export type Suggestion = {
 };
 
 export type SuggestionFailure =
-  | 'account_limit'
-  | 'project_limit'
-  | 'unavailable'
-  | 'unreadable_photo'
-  | 'no_answer';
+  'unavailable' | 'unreadable_photo' | 'no_answer';
 
 export type SuggestionOutcome =
   | { kind: 'answered'; suggestion: Suggestion }
-  | { kind: 'failed'; failure: SuggestionFailure };
+  | { kind: 'failed'; failure: SuggestionFailure }
+  | { kind: 'spent'; owner: QuotaOwner };
 
 export type SuggestionQuestion = {
   photo: File;
@@ -33,32 +31,40 @@ const PHOTO_SIZE = 1000;
 const MAX_TAGS_SENT = 100;
 const ANSWER_TIMEOUT_MS = 45_000;
 
-const FAILURE_BY_CODE = new Map<string, SuggestionFailure>([
-  ['account_limit', 'account_limit'],
-  ['project_limit', 'project_limit'],
-  ['photo_too_large', 'unreadable_photo'],
-  ['unsupported_photo', 'unreadable_photo'],
-]);
-
-async function failureOf(
-  response: Response | undefined,
-): Promise<SuggestionFailure> {
-  if (!response) return 'no_answer';
-  // Not deployed, or deployed without its key: to the person the same.
-  if (response.status === 404 || response.status === 503) return 'unavailable';
-  try {
-    const { error } = (await response.json()) as { error: string };
-    return FAILURE_BY_CODE.get(error) ?? 'no_answer';
-  } catch {
-    // Not the function's own JSON: something in front of it answered.
-    return 'no_answer';
-  }
-}
-
 const failed = (failure: SuggestionFailure): SuggestionOutcome => ({
   kind: 'failed',
   failure,
 });
+
+const NO_ANSWER = failed('no_answer');
+
+const REFUSAL_BY_CODE = new Map<string, SuggestionOutcome>([
+  ['account_limit', { kind: 'spent', owner: 'account' }],
+  ['project_limit', { kind: 'spent', owner: 'everyone' }],
+  ['photo_too_large', failed('unreadable_photo')],
+  ['unsupported_photo', failed('unreadable_photo')],
+]);
+
+/** Why no response came: an AbortError is the time limit above, and any other failed connection may be a function not deployed, whose hosted 404 a browser reports only as that. */
+const failureWithoutResponse = (error: unknown) =>
+  error instanceof FunctionsFetchError &&
+  (error.context as Error).name !== 'AbortError'
+    ? failed('unavailable')
+    : NO_ANSWER;
+
+async function refusalOf(response: Response): Promise<SuggestionOutcome> {
+  // Deployed without its key, or not at all where a 404 can be read, as on the local stack: to the person the same.
+  if (response.status === 404 || response.status === 503) {
+    return failed('unavailable');
+  }
+  try {
+    const { error } = (await response.json()) as { error: string };
+    return REFUSAL_BY_CODE.get(error) ?? NO_ANSWER;
+  } catch {
+    // Not the function's own JSON: something in front of it answered.
+    return NO_ANSWER;
+  }
+}
 
 /** Sends a reduced copy of the photo, without its embedded data or file name; throws only once `signal` is aborted. */
 export async function askForSuggestion(
@@ -87,9 +93,11 @@ export async function askForSuggestion(
   if (answer.data !== null) {
     return { kind: 'answered', suggestion: answer.data };
   }
-  const failure = await failureOf(answer.response);
-  if (failure === 'no_answer') {
+  const refusal = answer.response
+    ? await refusalOf(answer.response)
+    : failureWithoutResponse(answer.error);
+  if (!answer.response || refusal === NO_ANSWER) {
     console.error('The photo suggestion got no answer', answer.error);
   }
-  return failed(failure);
+  return refusal;
 }

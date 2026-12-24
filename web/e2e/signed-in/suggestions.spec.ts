@@ -24,11 +24,16 @@ const FUNCTION = '**/functions/v1/suggest';
 /** Answers in the function's place, and counts how often it was asked. */
 async function answerSuggest(
   page: Page,
-  { status = 200, json }: { status?: number; json: unknown },
+  {
+    status = 200,
+    json,
+    when = Promise.resolve(),
+  }: { status?: number; json: unknown; when?: Promise<void> },
 ) {
   const asked: string[] = [];
   await page.route(FUNCTION, async (route) => {
     asked.push(route.request().method());
+    await when;
     await route.fulfill({
       status,
       json,
@@ -36,6 +41,19 @@ async function answerSuggest(
     });
   });
   return asked;
+}
+
+/** What the database says is left today, in place of its own count. */
+async function answerSuggestionsLeft(
+  page: Page,
+  left: { account_left: number; everyone_left: number },
+) {
+  await page.route('**/rest/v1/rpc/suggestions_left', (route) =>
+    route.fulfill({
+      json: left,
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
 }
 
 async function turnOnSuggestions(app: PageTree, page: Page) {
@@ -138,6 +156,11 @@ test.describe('suggestions from a photo', () => {
       await expect(suggestions.locators.status).toHaveText(
         'Every suggestion is used.',
       );
+      // Correcting a letter does not bring the suggestion back.
+      await app.form.do.fill({ description: '3 MARK / 1913' });
+      await expect(suggestions.locators.status).toHaveText(
+        'Every suggestion is used.',
+      );
       await app.form.do.submit();
 
       const card = app.catalogue.card(title);
@@ -146,11 +169,57 @@ test.describe('suggestions from a photo', () => {
       });
       await expect(card.locators.place).toHaveText('Berlin');
       await expect(card.locators.tags).toHaveText(['Kaiserreich', 'Silber']);
-      await expect(card.locators.description).toHaveText('5 MARK / 1913');
+      await expect(card.locators.description).toHaveText('3 MARK / 1913');
     } finally {
       await removeEntriesTitled(title);
     }
   });
+
+  for (const { from, scrolled, height } of [
+    { from: 'the top', scrolled: 0, height: 700 },
+    // As high as the screen above an open keyboard, where the browser would anchor by itself.
+    { from: 'the title', scrolled: 200, height: 450 },
+  ]) {
+    test(`leave the field being typed in where it is on a phone, scrolled to ${from}`, async ({
+      on,
+      page,
+    }, testInfo) => {
+      const app = on(page);
+      const { suggestions } = app;
+      const { title } = app.form.locators.inputs;
+      await page.setViewportSize({ width: 360, height });
+      const answer = Promise.withResolvers<void>();
+      await answerSuggest(page, {
+        when: answer.promise,
+        json: {
+          title: 'Kaiser Wilhelm II. 1913',
+          place: 'Berlin',
+          tags: ['Silber', 'Kaiserreich', 'Preußen'],
+          text: '5 MARK / 1913',
+        },
+      });
+      await turnOnSuggestions(app, page);
+      await app.catalogue.do.openEntryForm();
+      await suggestions.do.choosePhoto(
+        await itemPhoto(page, testInfo.outputPath('coin.png')),
+      );
+      await suggestions.do.suggest();
+      await title.click();
+      await page.keyboard.type('Fünf Mark');
+      const top = async () => (await title.boundingBox())!.y;
+      const unscrolled = await top();
+      await app.form.do.scrollBy(scrolled);
+      await expect.poll(top).toBeCloseTo(unscrolled - scrolled, 0);
+
+      answer.resolve();
+      await expect(suggestions.locators.buttons.useAll).toBeAttached();
+
+      await expect.poll(top).toBeCloseTo(unscrolled - scrolled, 0);
+      await page.keyboard.type(' 1913');
+      await expect(title).toHaveValue('Fünf Mark 1913');
+      await app.form.do.fill({ title: '' });
+    });
+  }
 
   test('stay off for another account on the same device', async ({
     on,
@@ -220,30 +289,105 @@ test.describe('suggestions from a photo', () => {
   });
 });
 
-// Not the quiet console: the browser logs every refused request itself.
-noisyTest(
-  'a spent daily limit is said in the form, which stays usable',
-  async ({ on, page }, testInfo) => {
+test.describe('the daily quota for suggestions', () => {
+  // An hour ahead of UTC in winter and two in summer, so midnight UTC reads 01:00 or 02:00 there.
+  test.use({ timezoneId: 'Europe/Berlin' });
+
+  test('once used up, says so before any press and until when, sends nothing, and leaves the form usable', async ({
+    on,
+    page,
+  }, testInfo) => {
     const app = on(page);
+    const { suggestions } = app;
+    const asked = await answerSuggest(page, { json: {} });
+    await answerSuggestionsLeft(page, { account_left: 0, everyone_left: 0 });
     await app.categories.do.open(SEED.suggestionCategory);
-    await answerSuggest(page, {
-      status: 429,
-      json: { error: 'account_limit' },
-    });
     await turnOnSuggestions(app, page);
+
     await app.catalogue.do.openEntryForm();
-    await app.suggestions.do.choosePhoto(
+    await expect(suggestions.locators.spent).toBeVisible();
+    await suggestions.do.choosePhoto(
       await itemPhoto(page, testInfo.outputPath('coin.png')),
     );
 
-    await app.suggestions.do.suggest();
-
-    await expect(app.suggestions.locators.failures).toHaveText(
-      'You have reached your daily limit for suggestions. You can ask again tomorrow.',
+    await expect(suggestions.locators.spent).toContainText(
+      'You have asked for suggestions for 100 photos today',
     );
+    await expect(suggestions.locators.spent).toContainText(
+      /Until 0[12]:00, no photo is analysed/,
+    );
+    const { suggest } = suggestions.locators.buttons;
+    await expect(suggest).toHaveAttribute('aria-disabled', 'true');
+    await expect(suggest).toHaveAccessibleDescription(/no photo is analysed/);
+    await expectNoSeriousA11yViolations(page, testInfo);
+    // Forced, as Playwright waits for a button that says it is disabled.
+    await suggest.click({ force: true });
+    await suggest.press('Enter');
+    await expect(suggest).toBeFocused();
+
+    await expect(suggestions.locators.status).toBeEmpty();
+    expect(asked).toEqual([]);
     await app.form.do.fill({ title: 'Von Hand' });
     await expect(app.form.locators.buttons.submit).toBeEnabled();
-    await app.suggestions.do.removePhoto();
+    await suggestions.do.removePhoto();
     await expect(app.form.locators.attachedPhoto).toHaveCount(0);
+  });
+
+  test('shows how many are left in the form and the menu, the smaller number of the two', async ({
+    on,
+    page,
+  }) => {
+    const app = on(page);
+    await answerSuggestionsLeft(page, { account_left: 87, everyone_left: 87 });
+    await app.categories.do.open(SEED.suggestionCategory);
+    await turnOnSuggestions(app, page);
+    await app.catalogue.do.openEntryForm();
+    await expect(app.suggestions.locators.quota).toHaveText(
+      'Suggestions for 87 of 100 photos left today.',
+    );
+    await app.form.do.close();
+
+    await answerSuggestionsLeft(page, { account_left: 87, everyone_left: 12 });
+    await app.account.do.open();
+
+    await expect(app.account.locators.suggestions.quota).toHaveText(
+      '12 of 600 photos left today for all accounts together.',
+    );
+  });
+});
+
+// Not the quiet console: the browser logs every refused request itself.
+noisyTest(
+  'a quota the function finds used up is remembered in this tab, and nothing is asked again',
+  async ({ on, page }, testInfo) => {
+    const app = on(page);
+    const { suggestions } = app;
+    const photo = await itemPhoto(page, testInfo.outputPath('coin.png'));
+    const asked = await answerSuggest(page, {
+      status: 429,
+      json: { error: 'project_limit' },
+    });
+    await answerSuggestionsLeft(page, { account_left: 87, everyone_left: 87 });
+    await app.categories.do.open(SEED.suggestionCategory);
+    await turnOnSuggestions(app, page);
+    await app.catalogue.do.openEntryForm();
+    await suggestions.do.choosePhoto(photo);
+
+    await suggestions.do.suggest();
+
+    await expect(suggestions.locators.spent).toContainText(
+      'suggestions for all accounts',
+    );
+    await expect(suggestions.locators.failures).toHaveCount(0);
+    expect(asked).toEqual(['POST']);
+
+    await page.reload();
+    await app.catalogue.do.openEntryForm();
+    await suggestions.do.choosePhoto(photo);
+    await expect(suggestions.locators.spent).toBeVisible();
+    await suggestions.locators.buttons.suggest.click({ force: true });
+
+    await expect(suggestions.locators.status).toBeEmpty();
+    expect(asked).toEqual(['POST']);
   },
 );

@@ -14,6 +14,13 @@ import type { ItemFormValues } from './types';
 
 vi.mock('../../data/tags', () => ({ listCategoryTags: vi.fn() }));
 vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
+vi.mock('../../data/suggestionsLeft', () => ({
+  SUGGESTIONS_PER_DAY: { account: 100, everyone: 600 },
+  readSuggestionsLeft: vi.fn().mockResolvedValue({
+    data: { account: 87, everyone: 412 },
+    error: null,
+  }),
+}));
 
 beforeEach(() => {
   vi.mocked(listCategoryTags).mockResolvedValue({ data: [], error: null });

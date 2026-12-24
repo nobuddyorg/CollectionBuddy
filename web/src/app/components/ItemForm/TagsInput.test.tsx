@@ -247,6 +247,17 @@ describe('TagsInput', () => {
     expect(setTags).toHaveBeenLastCalledWith(['Silver']);
   });
 
+  it('keeps the case a tag just removed is typed in again, so its spelling can be corrected', async () => {
+    const user = userEvent.setup();
+    const { setTags, field } = renderTags(['silver'], ['silver', 'gold']);
+
+    await user.click(screen.getByRole('button', { name: /silver/ }));
+    await user.type(field, 'Silver{Enter}');
+    expect(setTags).toHaveBeenLastCalledWith(['silver', 'Silver']);
+    await user.type(field, 'Gold{Enter}');
+    expect(setTags).toHaveBeenLastCalledWith(['silver', 'gold']);
+  });
+
   it('flashes the chip already there when it is typed in another case', async () => {
     const user = userEvent.setup();
     const { setTags, field } = renderTags(['Silver'], ['Silver']);

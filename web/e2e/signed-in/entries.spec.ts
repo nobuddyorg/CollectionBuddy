@@ -158,7 +158,14 @@ test.describe('adding and removing entries', () => {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.press('Enter');
       await expect(on(page).form.locators.tags).toHaveText([tag]);
-      await on(page).form.do.cancel();
+
+      // Removed and typed again, a tag takes the case it is given.
+      await on(page).form.do.removeLastTag();
+      await on(page).form.do.addTag(tag.toUpperCase());
+      await on(page).form.do.submit();
+      await expect(on(page).catalogue.card(second).locators.tags).toHaveText([
+        tag.toUpperCase(),
+      ]);
     } finally {
       await removeEntriesTitled(first);
       await removeEntriesTitled(second);
