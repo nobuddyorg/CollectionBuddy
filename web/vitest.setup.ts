@@ -23,6 +23,15 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
     }) as MediaQueryList;
 }
 
+// jsdom has no `ResizeObserver`; stubbed to never report a change, a test that cares overrides it.
+if (typeof window !== 'undefined') {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // Node 22+ ships a global `localStorage` that Vitest's jsdom never overrides, leaving window's undefined.
 const dom = (globalThis as unknown as { jsdom?: { window: Window } }).jsdom;
 if (dom) {

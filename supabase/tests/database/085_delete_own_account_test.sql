@@ -41,6 +41,9 @@ insert into public.category_shares (category_id, invited_email, role) values
   (:'kept_id'::uuid, 'leaver@collectionbuddy.test', 'editor'),
   (:'kept_id'::uuid, 'revoked@collectionbuddy.test', 'editor');
 
+insert into public.suggestion_opt_ins default values;
+select public.take_suggestion(:'kept_id'::uuid);
+
 -- The leaver's own collection, photographed, shared with the keeper, who files an entry into it.
 select pg_temp.auth_as(:'leaver_id'::uuid, 'leaver@collectionbuddy.test');
 insert into public.categories (name) values ('Leaving (pgTAP)') returning id as left_id \gset
@@ -51,6 +54,8 @@ select pg_temp.upload(:'own_photo');
 insert into public.images (item_id, path_full) values (:'left_item_id'::uuid, :'own_photo');
 insert into public.category_shares (category_id, invited_email, role)
 values (:'left_id'::uuid, 'keeper@collectionbuddy.test', 'editor');
+insert into public.suggestion_opt_ins default values;
+select public.take_suggestion(:'left_id'::uuid);
 
 -- As editor: an entry of the leaver's in the keeper's collection, and a photograph on the keeper's entry.
 insert into public.items (title) values ('Filed by the leaver') returning id as filed_item_id \gset
@@ -93,7 +98,16 @@ select is((select count(*) from public.category_shares where invited_email = 'le
 select is((select count(*) from public.items where id = :'keeper_filed_id'::uuid), 0::bigint,
   'an entry the keeper filed in the leaver''s collection goes with that collection');
 
+select is((select count(*) from public.suggestion_usage where user_id = :'leaver_id'::uuid), 0::bigint,
+  'and its count of photo suggestions');
+select is((select count(*) from public.suggestion_opt_ins where user_id = :'leaver_id'::uuid), 0::bigint,
+  'and its consent to them');
+
 select ok(pg_temp.account_exists(:'keeper_id'::uuid), 'the keeper''s account stays');
+select is((select count(*) from public.suggestion_usage where user_id = :'keeper_id'::uuid), 1::bigint,
+  'with its own count of photo suggestions');
+select is((select count(*) from public.suggestion_opt_ins where user_id = :'keeper_id'::uuid), 1::bigint,
+  'and its own consent to them');
 select is((select count(*) from public.items where id = :'kept_item_id'::uuid), 1::bigint,
   'with its own entry');
 select is((select count(*) from public.images where path_full = :'added_photo'), 1::bigint,

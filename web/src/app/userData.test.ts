@@ -14,6 +14,11 @@ import {
   hideDeleted,
   readHiddenIds,
 } from './components/ItemList/pendingDeletes';
+import {
+  loadSwitch,
+  readSwitch,
+} from './components/Suggestions/suggestionSwitch';
+import { readSuggestionOptIn } from './data/suggestionOptIn';
 import { claimUserData, forgetUserData } from './userData';
 import {
   RETIRED_GEOCODE_CACHE_KEY,
@@ -21,6 +26,8 @@ import {
   storageOwner,
 } from './userDataKeys';
 import type { listItems } from './data/itemPage';
+
+vi.mock('./data/suggestionOptIn');
 
 function leaveBehind() {
   window.localStorage.setItem(SELECTED_CATEGORY_KEY, 'category-a');
@@ -61,6 +68,21 @@ describe('forgetUserData', () => {
     expect(takePrefetchedFirstPage('category-a', 9)).toBeNull();
     expect(readHiddenIds().size).toBe(0);
     expect(storageOwner()).toBeNull();
+  });
+
+  it('forgets that the account has suggestions on, so the next one starts unknown', async () => {
+    vi.mocked(readSuggestionOptIn).mockResolvedValue({
+      data: true,
+      error: null,
+    });
+    claimUserData('user-a');
+    await loadSwitch();
+    expect(readSwitch()).toBe('on');
+
+    forgetUserData();
+    window.localStorage.setItem(OWNER_KEY, 'user-a');
+
+    expect(readSwitch()).toBe('unknown');
   });
 
   it('still drops the photo links when storage refuses access', () => {

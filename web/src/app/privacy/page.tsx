@@ -121,6 +121,7 @@ export default function PrivacyPage() {
           <li>{t('privacy.purpose_service')}</li>
           <li>{t('privacy.purpose_sharing')}</li>
           <li>{t('privacy.purpose_security')}</li>
+          <li>{t('privacy.purpose_suggestions')}</li>
         </List>
         <p>{t('privacy.purpose_required')}</p>
         <p>{t('privacy.purpose_none')}</p>
@@ -149,6 +150,10 @@ export default function PrivacyPage() {
             text={t('privacy.recipients_osm')}
           />
           <Item
+            label={t('privacy.recipients_cloudflare_label')}
+            text={t('privacy.recipients_cloudflare')}
+          />
+          <Item
             label={t('privacy.recipients_people_label')}
             text={t('privacy.recipients_people')}
           />
@@ -162,6 +167,7 @@ export default function PrivacyPage() {
           <li>{t('privacy.retention_orphans')}</li>
           <li>{t('privacy.retention_account')}</li>
           <li>{t('privacy.retention_passkeys')}</li>
+          <li>{t('privacy.retention_suggestions')}</li>
           <li>{t('privacy.retention_sharing')}</li>
           <li>{t('privacy.retention_logs')}</li>
         </List>

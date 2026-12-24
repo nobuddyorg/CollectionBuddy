@@ -410,6 +410,23 @@ select pg_temp.plan_has_no_seq_scan_on(
 )
 from unnest(array['item_categories', 'items']) as relation;
 
+-- A collection's tags (0048), planned as the owner the function runs as: this collection's links and their entries, never everyone's.
+select
+  regexp_replace(
+    substring(p.prosrc from 'return query(.*);\s*end'),
+    '\mcat_id\M', quote_literal(:'small_category_id') || '::uuid', 'g'
+  ) as tags_sql
+from pg_catalog.pg_proc p
+where p.oid = 'public.list_category_tags(uuid)'::regprocedure \gset
+select set_config('role', :'search_role', true);
+select pg_temp.plan_uses_index(
+  :'tags_sql', index_name, 'preferred: a small collection''s tags are read through ' || index_name
+)
+from unnest(array['idx_item_categories_cat_created', 'items_pkey']) as index_name;
+select pg_temp.plan_never_mentions(
+  :'tags_sql', 'has_category_read_access', 'list_category_tags checks the grant once per call, not per row'
+);
+
 -- A grantee's reads ask for its grants once per statement (0017): no plan calls has_category_read_access() on a row.
 select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
 insert into public.category_shares (category_id, invited_email)
@@ -555,7 +572,7 @@ select is(
      and coalesce(p.proconfig, '{}') @> array['plan_cache_mode=force_custom_plan']),
   array[
     'create_items_in_category', 'delete_item_if_orphan', 'filter_category_entries',
-    'find_similar_photographs', 'list_category_places', 'list_unindexed_photographs',
+    'find_similar_photographs', 'list_category_places', 'list_category_tags', 'list_unindexed_photographs',
     'readable_photograph_ids', 'search_category_entries', 'tg_item_categories_quota', 'tg_items_quota',
     'tg_items_text_quota'
   ],

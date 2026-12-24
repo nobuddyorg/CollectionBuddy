@@ -43,12 +43,14 @@ const LookupDialog = dynamic(loadLookupDialog, { ssr: false });
 
 export default function ItemList({
   categoryId,
+  categoryName,
   canEdit,
   pairLayout,
   initialQuery = '',
   onOpenEntry,
 }: {
   categoryId: string;
+  categoryName: string;
   /** Viewer-role share: write controls hide (UX only; RLS authorizes), "New entry" stays disabled. */
   canEdit: boolean;
   /** The collection's choice for a card of two photographs. */
@@ -103,7 +105,7 @@ export default function ItemList({
   const backgroundRemoval = useBackgroundRemovalUpload(uploadImage);
   const { pickPhotos } = backgroundRemoval;
   const createForm = useCreateForm(({ id, photos }) => {
-    // A lookup's photo, carried into the new entry.
+    // The photo the form was opened with or given, carried into the new entry.
     if (photos.length > 0) pickPhotos(id, photos);
     // New entries sort to page 1: setPage(1) fetches on its own; already there, only a reload does.
     if (page !== 1) setPage(1);
@@ -298,6 +300,7 @@ export default function ItemList({
 
       <EditItemModal
         open={editingItem !== null}
+        categoryId={categoryId}
         item={editingItem}
         isSaving={isSaving}
         onOpenChange={closeEdit}
@@ -317,11 +320,14 @@ export default function ItemList({
         open={createForm.isOpen}
         onOpenChange={createForm.guardedClose}
         title={t('item_create.new_entry')}
+        size="full-on-phone"
       >
         <ItemCreate
           categoryId={categoryId}
+          categoryName={categoryName}
           onCreated={createForm.handleCreated}
           photos={createForm.photos}
+          onPhotosChange={createForm.setPhotos}
           onDirtyChange={createForm.setDirty}
         />
       </CenteredModal>

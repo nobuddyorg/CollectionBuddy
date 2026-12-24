@@ -204,4 +204,30 @@ describe('ItemList photo lookup', () => {
     expect(screen.queryByTestId('item-create-photo')).toBeNull();
     expect(uploadImage).not.toHaveBeenCalled();
   });
+
+  it('takes a photo in the new-entry form, drops it, and adds the one picked last to the entry', async () => {
+    localStorage.setItem(LOOKUP_STORAGE_KEY, 'on');
+    const { uploadImage } = renderWithUpload();
+    const other = new File(['jpeg2'], 'medal.jpg', { type: 'image/jpeg' });
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId('new-entry'));
+
+    await user.upload(
+      await screen.findByTestId('suggestions-choose-photo'),
+      photo,
+    );
+    expect(screen.getByTestId('item-create-photo')).toBeVisible();
+    await user.click(screen.getByTestId('suggestions-remove-photo'));
+    expect(screen.queryByTestId('item-create-photo')).toBeNull();
+    await user.upload(screen.getByTestId('suggestions-choose-photo'), other);
+    await user.type(screen.getByTestId('item-title'), 'Medal');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => expect(uploadImage).toHaveBeenCalledOnce());
+    expect(uploadImage).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ file: other }),
+    );
+    expect(screen.queryByTestId('item-title')).toBeNull();
+  });
 });

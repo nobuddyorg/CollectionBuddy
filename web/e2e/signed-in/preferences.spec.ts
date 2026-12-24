@@ -1,12 +1,14 @@
 import { expect, test } from './test';
 
 import { themeAttribute } from '../helpers';
+import { keepSwitchInPage } from './suggestionStubs';
 
 // The only place either is changed; the signed-out specs seed that storage.
 test.use({ locale: 'en-GB' });
 
 test.describe('the account menu', () => {
   test.beforeEach(async ({ on, page }) => {
+    await keepSwitchInPage(page);
     await on(page).categories.do.load();
     await on(page).account.do.open();
   });
@@ -86,7 +88,7 @@ test.describe('the account menu', () => {
     await expect(account.locators.buttons.deleteAccount).toBeInViewport();
   });
 
-  test('shows every setting and action in a laptop window, both photo features on, without scrolling', async ({
+  test('shows every setting and action in a laptop window, every photo feature on, without scrolling', async ({
     on,
     page,
   }) => {
@@ -95,6 +97,8 @@ test.describe('the account menu', () => {
     await account.do.toggleBackgroundRemoval();
     await account.do.toggleLookup();
     await expect(account.locators.lookup.download).toBeVisible();
+    await account.do.toggleSuggestions();
+    await expect(account.locators.suggestions.quota).not.toBeEmpty();
 
     const menu = await account().boundingBox();
     expect(menu!.y + menu!.height).toBeLessThanOrEqual(720);
@@ -104,37 +108,60 @@ test.describe('the account menu', () => {
   });
 
   // A Galaxy S24 is 360 px wide; Chrome leaves a page about 640 of its 780 px, an installed app about 700.
-  test('fits a phone’s browser, both photo features on and two passkeys saved, without scrolling', async ({
-    on,
-    page,
-  }) => {
-    const account = on(page).account;
-    await page.route('**/auth/v1/passkeys*', (route) =>
-      route.fulfill({
-        json: ['Google Password Manager', 'iCloud-Schlüsselbund'].map(
-          (friendly_name) => ({
-            id: friendly_name,
-            friendly_name,
-            created_at: '2026-12-01T10:00:00Z',
-          }),
-        ),
+  for (const { quota, left, shown } of [
+    {
+      quota: 'some suggestions left',
+      left: { account_left: 87, everyone_left: 87 },
+      shown: 'für 87 von 150 Fotos',
+    },
+    {
+      quota: 'everyone’s used up',
+      left: { account_left: 87, everyone_left: 0 },
+      shown: 'Kontingent aufgebraucht',
+    },
+  ]) {
+    test(`fits a phone’s browser, every photo feature on, two passkeys saved and ${quota}, without scrolling`, async ({
+      on,
+      page,
+    }) => {
+      const account = on(page).account;
+      const answer = (json: unknown) => ({
+        json,
         headers: { 'access-control-allow-origin': '*' },
-      }),
-    );
-    await page.keyboard.press('Escape');
-    await page.setViewportSize({ width: 360, height: 640 });
-    await account.do.open();
-    // The longer texts.
-    await account.do.chooseLanguage('de');
-    await account.do.toggleBackgroundRemoval();
-    await account.do.toggleLookup();
-    await expect(account.locators.lookup.download).toBeVisible();
-    await expect(account.locators.passkeys.saved).toHaveCount(2);
+      });
+      await page.route('**/rest/v1/rpc/suggestions_left', (route) =>
+        route.fulfill(answer(left)),
+      );
+      await page.route('**/auth/v1/passkeys*', (route) =>
+        route.fulfill(
+          answer(
+            ['Google Password Manager', 'iCloud-Schlüsselbund'].map(
+              (friendly_name) => ({
+                id: friendly_name,
+                friendly_name,
+                created_at: '2026-12-01T10:00:00Z',
+              }),
+            ),
+          ),
+        ),
+      );
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 360, height: 640 });
+      await account.do.open();
+      // The longer texts.
+      await account.do.chooseLanguage('de');
+      await account.do.toggleBackgroundRemoval();
+      await account.do.toggleLookup();
+      await expect(account.locators.lookup.download).toBeVisible();
+      await account.do.toggleSuggestions();
+      await expect(account.locators.suggestions.quota).toContainText(shown);
+      await expect(account.locators.passkeys.saved).toHaveCount(2);
 
-    await expect(account.locators.buttons.deleteAccount).toBeInViewport({
-      ratio: 1,
+      await expect(account.locators.buttons.deleteAccount).toBeInViewport({
+        ratio: 1,
+      });
     });
-  });
+  }
 
   test('links the privacy notice, which leads back to the catalogue', async ({
     on,

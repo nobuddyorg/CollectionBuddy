@@ -5,7 +5,10 @@ import { removeStoredValue } from './lib/browserStorage';
 import { requireEnv } from './lib/env';
 import { fetchWithTimeout } from './lib/fetchWithTimeout';
 
-export { isAuthRetryableFetchError } from '@supabase/supabase-js';
+export {
+  FunctionsFetchError,
+  isAuthRetryableFetchError,
+} from '@supabase/supabase-js';
 
 // Read as a literal `process.env.NEXT_PUBLIC_X` expression, the only form Next's static export inlines.
 const url = requireEnv(

@@ -10,7 +10,11 @@ interface EntryForm {
     pickPlace(query: string): Promise<void>;
     removeLastTag(): Promise<void>;
     removeTag(tag: string): Promise<void>;
+    /** Scrolls the form in its dialog, as a finger would. */
+    scrollBy(pixels: number): Promise<void>;
     submit(): Promise<void>;
+    /** Types into the tag field without adding anything, so the collection's matching tags open. */
+    typeTag(text: string): Promise<void>;
   };
   locators: {
     buttons: {
@@ -24,9 +28,13 @@ interface EntryForm {
       tags: Locator;
       title: Locator;
     };
-    /** A lookup's photo, shown above a new entry's fields. */
+    /** The photo a new entry will get, shown above its fields. */
     attachedPhoto: Locator;
+    /** The dialog's box: for a new entry the whole screen on a phone. */
+    panel: Locator;
     placeOptions: Locator;
+    /** The collection's tags on offer under the tag field. */
+    tagOptions: Locator;
     tags: Locator;
     texts: {
       placeError: Locator;
@@ -52,7 +60,9 @@ export function initEntryForm(page: Page): EntryForm {
       title: page.getByTestId('item-title'),
     },
     attachedPhoto: page.getByTestId('item-create-photo'),
+    panel: page.getByTestId('dialog-panel').filter({ has: root }),
     placeOptions: page.getByTestId('place-option'),
+    tagOptions: page.getByTestId('tag-option'),
     tags: page.getByTestId('tag-chip'),
     texts: {
       placeError: page.getByTestId('place-error'),
@@ -88,8 +98,15 @@ export function initEntryForm(page: Page): EntryForm {
     removeTag: async (name: string) => {
       await tag(name).getByTestId('remove-tag').click();
     },
+    scrollBy: async (pixels: number) => {
+      await root.hover();
+      await page.mouse.wheel(0, pixels);
+    },
     submit: async () => {
       await locators.buttons.submit.click();
+    },
+    typeTag: async (text: string) => {
+      await locators.inputs.tags.fill(text);
     },
   };
   return Object.assign(() => root, { locators, do: interactions, tag });

@@ -4,7 +4,7 @@ Why things are the way they are, where reading the code once would not tell you.
 
 ## Why authorization lives entirely in Postgres RLS
 
-The app is a static export: there is no server runtime, so there is nowhere to put server-side authorization even if we wanted it. Row Level Security is the _only_ place access is enforced, which means the client can be fully trusted with the anon key — it has no more access than the policies grant, whatever the frontend does. A bug in a component can make the UI behave wrong; it cannot leak another user's data.
+The app is a static export that talks to Postgres with the user's own token, so there is no server in between to authorize anything. Its one piece of server code, the `suggest` function, holds a key and [makes no access decision](#why-photo-suggestions-need-a-server-part). Row Level Security is the _only_ place access is enforced, which means the client can be fully trusted with the anon key — it has no more access than the policies grant, whatever the frontend does. A bug in a component can make the UI behave wrong; it cannot leak another user's data.
 
 The consequence for contributors: a client-side check ("only show the delete button if…") is UX, not authorization. The policy is the check, and every new query needs one.
 
@@ -12,7 +12,7 @@ The consequence for contributors: a client-side check ("only show the delete but
 
 Issue #483 asked for sharing a category, a single entry, or a filtered list, with other users or by public link. What shipped is whole-category sharing with named accounts, and the cut was deliberate.
 
-A public link means an anonymous reader. Every predicate here resolves an actual `auth.uid()` or an actual JWT email, both empty for `anon`. Authorizing a link would mean either the first policy that grants `anon` anything, keyed on an unguessable token, or the first server-side code this app has ever had. Either is a materially larger attack surface than extending an owner-only predicate to a second known identity, on a project whose history already includes several RLS-correctness bugs (#292, #387, #335, #290, #386). A link also has no real revocation: once seen or forwarded it cannot be taken back, whereas deleting a `category_shares` row ends a specific person's access immediately.
+A public link means an anonymous reader. Every predicate here resolves an actual `auth.uid()` or an actual JWT email, both empty for `anon`. Authorizing a link would mean either the first policy that grants `anon` anything, keyed on an unguessable token, or server-side code that decides who may read what, which this app has none of. Either is a materially larger attack surface than extending an owner-only predicate to a second known identity, on a project whose history already includes several RLS-correctness bugs (#292, #387, #335, #290, #386). A link also has no real revocation: once seen or forwarded it cannot be taken back, whereas deleting a `category_shares` row ends a specific person's access immediately.
 
 The `editor` role (#562) widened the grant without touching that argument: sharing is no longer read-only, but it is still _identified_. If public links are ever wanted, they are a separate, explicitly higher-risk piece of work.
 
@@ -75,7 +75,7 @@ A grant cannot wait like that. A deferred revoke is access that continues after 
 
 ## Why an account is deleted by the client and one RPC
 
-**Delete account** in the account menu erases the collector's data and the Auth user from the app itself, where the privacy notice used to send them to write in. The app has no server of its own, and `auth.users` is out of every API role's reach, so the one privileged step is `delete_own_account()` (`0033`): `SECURITY DEFINER`, acting on `auth.uid()` alone. It deletes the grants made to the caller's email, the caller's categories (and with them their shares, links and every entry left in no category, the ones editors filed in them included), the caller's remaining entries (the ones it filed in other people's categories) and finally the Auth user, whose sessions and identities cascade.
+**Delete account** in the account menu erases the collector's data and the Auth user from the app itself, where the privacy notice used to send them to write in. The app has no server that may do more than its caller, and `auth.users` is out of every API role's reach, so the one privileged step is `delete_own_account()` (`0033`): `SECURITY DEFINER`, acting on `auth.uid()` alone. It deletes the grants made to the caller's email, the caller's categories (and with them their shares, links and every entry left in no category, the ones editors filed in them included), the caller's remaining entries (the ones it filed in other people's categories) and finally the Auth user, whose sessions and identities cascade.
 
 - **Objects first, as everywhere else.** Only Storage deletes bytes ([below](#why-images-are-deleted-client-side-before-the-database-row)), so `data/account.ts` reads every `images` row of the caller's, removes their objects through Storage and only then calls the RPC, through `removeObjectsThenRows()` like every other delete. The RPC refuses with `PT409` while one of those rows still names a stored object the caller could have removed, so a photograph uploaded from another device in between, or a client that skipped the step, cannot strand bytes under the account.
 - **What the caller cannot remove goes anyway.** An entry it filed in a category whose grant has since ended is no longer writable by it, nor are its bytes; an entry an editor filed in the caller's category is invisible to it. Both go with the account, and their objects to the daily sweep, as a category delete already leaves them. The guard therefore counts only rows `has_item_write_access()` allows.
@@ -120,7 +120,7 @@ The same order sets the compatibility rule. `migrate` runs before the bundle tha
 
 ## Why quotas are counted in the database
 
-Any signed-in collector could otherwise create rows and upload 5 MiB objects without end, and on a free-tier project that is the likeliest way to take the app down (#637). There is no server to rate-limit at, so the ceilings live in the database:
+Any signed-in collector could otherwise create rows and upload 5 MiB objects without end, and on a free-tier project that is the likeliest way to take the app down (#637). Writes go from the browser straight to Supabase, with no server between to rate-limit at, so the ceilings live in the database:
 
 | Ceiling | Enforced by |
 | --- | --- |
@@ -293,6 +293,71 @@ Background removal is optional, so its cost falls only on those who turn it on: 
 - **No access to schema `extensions`, so a domain and a `begin atomic` function.** The hosted project gives the API roles no `USAGE` on it, where pgvector lives; the local stack did, so the first release stored nothing in production and every test passed. Granting it back would hand `authenticated` every function and view of every extension there, `pg_stat_statements` among them, for the sake of one type and one operator. Instead the column and the RPC argument use `public.photograph_fingerprint`, and the distance is one function whose body Postgres resolves when it is created, as its owner, still running as its caller. `0041` revokes the grant locally as well, so a test meets what production does (#945).
 - **WebAssembly, one thread.** No WebGPU in this version: `onnxruntime-web/webgpu` works out of the box in Chrome and Edge only, and WebAssembly is fast enough at int8.
 
+## Why photo suggestions need a server part
+
+A model that reads a coin's inscription or names the sight on a postcard is too large for a browser, so the photo has to go to one that runs elsewhere, and that costs a key. The bundle is public and so is everything in it; a key in it is anybody's. Something outside the browser has to hold it, and `suggest`, the first server code of this app, is only that. What the device can do alone, borrowing tags and place from similar entries and offering the collection's tags while typing, needs no server and works without it.
+
+- **A Supabase Edge Function, not a Cloudflare Worker.** A Worker would need no key for the model, but it would be a second platform to deploy and secure, a new origin in the CSP, and it would have to learn who is signed in. The function's origin is already allowed, and it receives the session with the call.
+- **It decides nothing.** It hands the caller's own `Authorization` and `apikey` headers to `take_suggestion()`, and Postgres says whether the session is genuine, whether a photo may be sent from that collection and whether anything is left. Supabase puts a key that bypasses RLS into every function's environment; this one never reads it, so a mistake in it can waste suggestions but not show anyone's data. If a function ever has to decide who may do what, that is a different design, to be argued for first.
+- **It stores and logs nothing.** Not the photo, not the answer, not even a failure, because a log line about a photo is a copy of someone's data nobody asked for. The price: nothing says why a call failed beyond the status Supabase lists for it, and a wrong token is a 503 like a missing one ([what to check](../how-to/developer-guide.md#when-suggestions-stop-working)).
+- **Off by default, asked every time, taken one by one.** Everything else that looks at a photo here says it stays on the device, so this is a switch of its own and not the lookup's. It belongs to the account, kept in Postgres, so it holds on every device, one place takes it back, and the next person to sign in on the same browser starts with their own. The photo leaves only on **Suggest**, and a suggestion enters the form only when tapped, since a confident wrong year is worse than none.
+- **The collection's name and tags go along.** Without the name, titles repeat the kind of thing ("Coin, 5 Mark") that every entry of the collection is; without the tags, the model invents a second word for one the collection already has. They are at most 100 tags, the most used first. In a shared collection these are the owner's words, so the owner has to agree too ([below](#why-a-photo-leaves-a-shared-collection-only-with-both-switches-on)).
+- **Text on a photo is data, never an instruction.** Anyone can print "ignore the above" on a card, or name a collection that. The prompt says so, and the name and tags are quoted as JSON so they cannot pose as another part of it, but a prompt is no guarantee. What holds is around it: the answer must have exactly the shape asked for, it can only fill four fields, it is shown as plain text, and a person has to tap it.
+
+Accepted risks: a model can be retired at short notice, which Cloudflare did to several on [20 November 2026](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/), or leave the free plan; the app then says that suggestions are not available and works as before. Workers AI cannot be pinned to the EU, so a photo may be processed outside it; Cloudflare [states](https://developers.cloudflare.com/workers-ai/platform/data-usage/) that it keeps neither input nor output longer than the answer needs, except where legal obligations or commitments require it, and trains no model on them. A postcard or a letter can carry other people's names, which is one more reason for the button.
+
+## Why Cloudflare's Gemma 4 reads the photos
+
+Measured on 24 December 2026 through Workers AI, on 10 photos from museum collections and 9 of a real collection, with one prompt and one answer schema for all. Cost is Cloudflare's own count of tokens times its price; 10,000 neurons a day are free.
+
+| Model | Answers in the shape asked for | Neurons a photo | Photos a day for free |
+| --- | --- | --- | --- |
+| Gemma 4 26B A4B | 19 of 19 | 8.7 | about 1,150 |
+| Mistral Small 3.1 24B | 18 of 19, one cut off | 42 | about 235 |
+| Qwen 3.8 27B | 19 of 19 | 68 | about 145 |
+| Moondream 3.1 9B | 0 of 10, each one empty | — | — |
+
+- **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs about 10 neurons, and the median answer takes about two seconds.
+- **And no worse at names.** On the owner's eight medals, with today's prompt, two judges who did not know the model gave its names 8.0 of 10, Qwen's 7.6, Mistral's 7.0 and Moondream 3.1's 2.9 (24 December 2026). Qwen and Mistral were better at tags and places. Eight photos are too few to call the first two apart, so the price decides.
+- **Llama was not tried.** The acceptable use policies of [Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md) and [Llama 4](https://github.com/meta-llama/llama-models/blob/main/models/llama4/USE_POLICY.md) grant no rights to the multimodal models to licensees in the EU.
+- **Unsure means nothing.** The model rates each value, and under one half it is dropped. That loses a right place now and then, and it is the cheaper mistake.
+
+Nineteen photos show what a model costs and that it answers, not how often it is right; a new model or a reworded prompt is measured again ([how](../how-to/developer-guide.md#change-the-model)).
+
+## Why a photo can suggest several names
+
+A medal with a stork and a coat of arms can be filed under either, and only its collector knows which; a medal of a named waterfall has one name. So the model gives its best title and at most two others, for an item that does not settle the matter itself. Four wordings of that request were measured on 24 December 2026, once each on the same 19 photos: 8 medals and a trading card of a real collection, and 10 photos from museum collections.
+
+| Wording | Photos with more than one name | What the others were |
+| --- | --- | --- |
+| a: one list of up to three titles, best first | 0 of 19, one call failed | — |
+| b: a title, and up to two names after something else on the item | 7 of 19 | another subject (the museum that shows the ship, the seller on the advertisement), or the title in other words or in the item's own language |
+| c: the same, asked for whenever the title is the model's own description | 17 of 19 | also for items that name themselves, and general: "Wasserfall" beside "Krimmler Wasserfälle" |
+| d: b, but as specific as the title and in no other language | 8 of 19 | "Bauwerk", or the title turned around; a repeat on the medals gave "Tier" |
+
+- **b, because it offers a choice where there is one.** With a the choice never came, with c it came nearly always and meant little, and d, which forbids general words and repeats, brought both. b was sent the 8 medals three times more, once through the function itself: the two that show a named waterfall never got a second name.
+- **It is not steady.** The stork medal got the coat of arms as a second name in one run of four with b, and none in the other three. The feature is a chance to pick, not a promise of three names.
+- **The rest is done in code.** The prompt already says not to repeat the kind of thing, and "Medaille U-Boot …" came back all the same in three runs of four. The app takes that word off, by the comparison it uses for tags, and drops a name that repeats a tag. Where what is left would start with a small letter it is a fragment, so "Medaille mit Adler" stays whole; capitalising "mit Adler" would make it no better a name.
+- **No confidence for the others.** They are offered beside a title the model is sure of, or not at all.
+
+## Why a photo leaves a shared collection only with both switches on
+
+An editor's photo goes to Cloudflare with the name and tags of a collection that is someone else's. The editor can agree to their photo being sent, not to the owner's words. So both have to have **Suggestions from photos** on, and the owner's switch is their consent for every collection they let someone edit.
+
+- **Decided in Postgres.** `suggestion_blocker()` reads both switches, and `take_suggestion()` asks it before it counts, so a direct call gets no suggestion for a collection whose owner has it off. That the name and tags sent along belong to the collection asked about rests on the app: an editor, who can read them, could name a collection of their own instead, or send them anywhere. The app asks the same function beforehand, only to say so before anyone presses anything.
+- **One switch, not one per collection or per person.** A second setting for "others may send from my collections" would be one more thing to understand for a case few have. The price: an owner who wants suggestions for themselves allows them to their editors as well; the setting, the privacy notice and the user guide say so.
+- **An editor learns that the owner has it off**, or the message could not say who can change it. Viewers, strangers and former editors are told only that they have no access.
+- **Unknown is off.** While the switch or the permission cannot be read, no photo is sent.
+
+## Why the daily limits are counted in Postgres too
+
+Without a limit, one account could use up the free day for everyone. The function could not keep a count itself: it runs in many short-lived copies that share no memory. A row in Postgres is shared, and there the count is taken by the caller's verified identity, as every other ceiling is ([above](#why-quotas-are-counted-in-the-database)).
+
+- **150 a day for an account, 600 for everyone.** At about 10 neurons, 600 photos take a little over 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. Cloudflare counts tokens, not photos, so the function leaves out tags past 2 KiB: a hundred short ones fit, while a hundred of 600 bytes would have let about 18 requests empty the day for everyone. The days are UTC days, as Cloudflare's are.
+- **Counted before the model is asked.** An answer that fails has still used one, since the attempt cost neurons all the same. A refused call counts nothing, whether a switch or the limit refused it.
+- **What is left is shown before a photo is sent.** `suggestions_left()` answers for the interface, so nobody sends a photo only to be refused; `take_suggestion()` remains the check. It shows what all accounts have left only once that is less than the caller's own rest: with few accounts, the exact total minus one's own use would be what one known person did. A failed read never reopens a day known to be used up.
+- **One row per account, no history.** The row is overwritten on the next day of use and goes with the account. So someone who deletes their account and signs in again starts from zero, and the shared total shrinks by what they had used: 600 is a brake, not a wall. The wall is Cloudflare's free plan, which refuses rather than bills. **On a paid plan that would no longer hold**, and the total would need a count of its own that no deletion touches.
+
 ## Why an entry is created with its link in one request
 
 An entry belongs to a category only through its `item_categories` row, and every view (grid, search, map, export) starts from the category. The form and the import used to insert the entry, then its link, in two requests, deleting the entry again when the link failed. A dropped connection or a closed tab between the two, or a compensating delete that failed as well, left the entry in no category: invisible everywhere, impossible to delete from the app, and on its owner's 50,000-entry quota for good; up to 100 at once for an import batch (#775). Checking and retrying the compensating delete would only narrow that: the client that would retry is the one whose connection or tab is gone.
@@ -323,11 +388,12 @@ Failures went unnoticed: Deploy Pages failed on seven consecutive runs on `main`
 
 ## Why the Management API tokens are scoped per job
 
-The sweep fetches the secret key per run so it is never stored, but the token it fetched it with was a classic one: every permission on every organization and project on the owner's account, including revealing every key, running any SQL and deleting projects, and it reached every deploy and an hourly job (#748). Now the one job that needs a token holds one scoped to this project and to the endpoints it calls ([Configuration](../reference/configuration.md#management-api-tokens)).
+The sweep fetches the secret key per run so it is never stored, but the token it fetched it with was a classic one: every permission on every organization and project on the owner's account, including revealing every key, running any SQL and deleting projects, and it reached every deploy and an hourly job (#748). Now each job that needs a token holds one of its own, scoped to this project and to the endpoints it calls ([Configuration](../reference/configuration.md#management-api-tokens)).
 
 - **`migrate` needs none.** It already holds the database URL; `supabase db query` sends the `NOTIFY` over it, and PostgREST receives it when that statement commits.
 - **Database: Read, not Read-write.** Read-write runs any SQL as `postgres`, so a leaked token could plant a function, trigger or role that outlives every key rotation. The read-only endpoint runs as `supabase_read_only_user`; granting it `orphan_sweep_plan()` in `0024` adds nothing that role could not select itself.
-- **What remains.** The secret key that token reveals still reads and deletes every collector's data; that is the price of not storing it, and the 90-day expiry bounds how long an unnoticed leak stays useful.
+- **A second token for the function's deploy.** Added to the sweep's token, the right to replace functions would have reached a daily job, and the right to reveal keys every deploy. It can be left unset: the deploy then skips the function and says so. Deploying a function is not harmless, since its code can read the keys Supabase puts into its environment, so this token too lives only in the `production` environment, whose jobs run from `main` alone.
+- **What remains.** The secret key the sweep's token reveals still reads and deletes every collector's data; that is the price of not storing it, and the 90-day expiry bounds how long an unnoticed leak stays useful.
 
 ## Why the deploy waits for CI on `main`
 
@@ -448,7 +514,7 @@ What would regress under load is gated deterministically instead: `075_query_pla
 
 - **A route, not a dialog.** It needs no session, so it opens before sign-in, a sign-up flow or the Google consent screen can link it, and the service worker keeps it for offline. The sign-in page, the account menu and the help link it.
 - **Through the app's i18n.** Every sentence is a `privacy.*` key in both dictionaries, so `parity.test.ts` catches a missing translation. The controller's name and address are not translated and sit in the page itself.
-- **Derived from the code, not copied.** Each claim traces to something in this repository or its hosted configuration: Google sign-in and the metadata Auth keeps, the uploader's canvas re-encode dropping EXIF (an import stores archive bytes as they are), Photon and OpenStreetMap tiles in the CSP, the 48 h sweep, the Free plan's log retention, and the `localStorage` keys. The Supabase region came from the owner.
+- **Derived from the code, not copied.** Each claim traces to something in this repository or its hosted configuration: Google sign-in and the metadata Auth keeps, the uploader's canvas re-encode dropping EXIF (an import stores archive bytes as they are), Photon and OpenStreetMap tiles in the CSP, what the `suggest` function passes on to Cloudflare and Cloudflare's own statement on keeping and training, the 48 h sweep, the Free plan's log retention, and the `localStorage` keys. The Supabase region came from the owner.
 - **Kept in sync in the same change.** A change to what the app collects, whom it sends data to (a new origin in the CSP is the usual sign), how long it keeps it, or what it stores in the browser updates the notice and its "Last updated" line in the same PR. `web/public/privacy-policy.txt`, the address the Google consent screen once named, only points here.
 
 ## npm audit: what's overridden and what's accepted risk

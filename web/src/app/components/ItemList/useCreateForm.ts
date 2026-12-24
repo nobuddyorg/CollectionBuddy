@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 
+import { useBeforeUnloadGuard } from '../../lib/useBeforeUnloadGuard';
 import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
 import { useSyncedRef } from '../../lib/useSyncedRef';
 
@@ -10,7 +11,7 @@ const NO_PHOTOS: File[] = [];
 /** One opening of the new-entry form; its identity tells a create finishing late whose form is open now. */
 type Opening = { photos: File[] };
 
-/** The new-entry form's dialog. `onCreated` gets the entry's id and the photos its form was opened with. */
+/** The new-entry form's dialog. `onCreated` gets the entry's id and the photos its form held. */
 export function useCreateForm(
   onCreated: (entry: { id: string; photos: File[] }) => void,
 ) {
@@ -21,8 +22,11 @@ export function useCreateForm(
   const photos = opening?.photos ?? NO_PHOTOS;
   const close = useCallback(() => setOpening(null), []);
   const discard = useCallback(() => setDirty(false), []);
+  const hasUnsavedWork = isDirty || photos.length > 0;
+  // The form looks like a page on a phone, where Back would drop everything unasked; Safari on iOS never asks.
+  useBeforeUnloadGuard(opening !== null && hasUnsavedWork);
   const guardedClose = useGuardedModalClose({
-    isDirty: isDirty || photos.length > 0,
+    isDirty: hasUnsavedWork,
     onClose: close,
     onDiscard: discard,
   });
@@ -41,6 +45,8 @@ export function useCreateForm(
     photos,
     /** With a lookup's photo to carry into the entry, or none; closing the form drops it. */
     open: (withPhotos = NO_PHOTOS) => setOpening({ photos: withPhotos }),
+    /** Replaces the photos the entry will get; the form keeps still while it saves, so no create finishes with others. */
+    setPhotos: (nextPhotos: File[]) => setOpening({ photos: nextPhotos }),
     guardedClose,
     setDirty,
     handleCreated,

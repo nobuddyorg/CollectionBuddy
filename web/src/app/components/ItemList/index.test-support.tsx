@@ -76,6 +76,7 @@ export function listTree(props: Partial<Parameters<typeof ItemList>[0]> = {}) {
     <ToastConfirmWrapper>
       <ItemList
         categoryId="cat-1"
+        categoryName="Coins"
         canEdit={true}
         onOpenEntry={vi.fn()}
         {...props}

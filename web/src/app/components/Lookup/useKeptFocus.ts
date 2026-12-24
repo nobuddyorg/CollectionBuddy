@@ -12,6 +12,7 @@ export function useKeptFocus(
     // The first step took no control away, and focus on opening is the dialog's to place.
     if (previousStep.current === step) return;
     previousStep.current = step;
-    if (document.activeElement === document.body) container.current!.focus();
+    if (document.activeElement === document.body)
+      container.current!.focus({ preventScroll: true });
   }, [step, container]);
 }

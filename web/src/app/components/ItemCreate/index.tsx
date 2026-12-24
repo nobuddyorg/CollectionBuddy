@@ -15,9 +15,11 @@ const ItemForm = dynamic(loadItemForm, { ssr: false });
 
 export default function ItemCreate({
   categoryId,
+  categoryName,
   onCreated,
   onDirtyChange,
-  photos = [],
+  photos,
+  onPhotosChange,
 }: Props) {
   const { t } = useI18n();
   const [formKey, setFormKey] = useState(0);
@@ -35,7 +37,8 @@ export default function ItemCreate({
   );
 
   return (
-    <section className="relative p-4 sm:p-5 space-y-3">
+    // No scroll anchoring here: useSteadyField does it, and twice would jump.
+    <section className="relative sm:p-5 space-y-3 [overflow-anchor:none]">
       {photos.map((photo) => (
         <figure key={photo.name} className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-muted">
@@ -53,7 +56,9 @@ export default function ItemCreate({
       ))}
       <ItemForm
         key={formKey}
+        categoryId={categoryId}
         initial={EMPTY_ITEM_FORM_VALUES}
+        newEntry={{ categoryName, photos, onPhotosChange }}
         submitting={isCreating}
         submitLabel={t('item_create.add')}
         onSubmit={(values) => void handleCreate(values)}

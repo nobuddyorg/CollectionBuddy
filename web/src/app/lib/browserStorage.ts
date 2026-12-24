@@ -18,3 +18,18 @@ export function removeStoredValue(key: string): void {
     window.localStorage.removeItem(key);
   } catch {}
 }
+
+/** Kept for this tab alone, across a reload. */
+export function readTabValue(key: string): string | null {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function writeTabValue(key: string, value: string): void {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {}
+}

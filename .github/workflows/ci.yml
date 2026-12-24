@@ -78,6 +78,7 @@ jobs:
           filters: |
             web:
               - 'web/**'
+              - 'supabase/functions/**'
               - '.zap/rules.tsv'
               - '.github/workflows/ci.yml'
               - '.github/actions/**'

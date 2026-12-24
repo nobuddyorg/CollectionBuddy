@@ -123,6 +123,7 @@ export default function Page() {
             <ItemList
               key={`${selectedCategoryId}:${focus.visit}`}
               categoryId={selectedCategoryId!}
+              categoryName={selectedCategory?.name ?? ''}
               canEdit={canEditSelected}
               pairLayout={selectedCategory?.pair_layout}
               initialQuery={focus.query}

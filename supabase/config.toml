@@ -35,6 +35,10 @@ port = 54324
 enabled = true
 file_size_limit = "50MiB"
 
+# Photo suggestions; reads supabase/functions/.env. Kept on although it also lets the public key through: take_suggestion() refuses whoever is not signed in.
+[functions.suggest]
+verify_jwt = true
+
 [auth]
 enabled = true
 site_url = "http://localhost:3000"

@@ -5,7 +5,10 @@ import { useI18n } from '../../i18n/useI18n';
 import { PlaceAutocomplete } from './PlaceAutocomplete';
 import { Submit } from './Submit';
 import { TagsInput } from './TagsInput';
+import { useCategoryTags } from './useCategoryTags';
 import type { ItemFormProps } from './types';
+import { PhotoSuggestions } from '../Suggestions/PhotoSuggestions';
+import type { FormFields } from '../Suggestions/suggestionChips';
 import type { Coordinates } from '../../lib/coordinates';
 import { fieldClasses } from '../ui/fieldClasses';
 import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from '../../lib/textLimits';
@@ -17,7 +20,9 @@ export type { ItemFormValues } from './types';
 const LABEL = 'block text-xs font-medium text-muted-foreground';
 
 export default function ItemForm({
+  categoryId,
   initial,
+  newEntry,
   submitting = false,
   submitLabel,
   onSubmit,
@@ -25,6 +30,7 @@ export default function ItemForm({
   onDirtyChange,
 }: ItemFormProps) {
   const { t } = useI18n();
+  const categoryTags = useCategoryTags(categoryId);
 
   // Callers reset by changing `key`; resyncing on `initial` identity would clear typing on any re-render.
   const [title, setTitle] = useState(initial.title);
@@ -90,8 +96,26 @@ export default function ItemForm({
     [],
   );
 
+  const fill = (fields: Partial<FormFields>) => {
+    if (fields.title !== undefined) setTitle(fields.title);
+    if (fields.description !== undefined) setDescription(fields.description);
+    // Without coordinates, so the save looks them up as for a typed place.
+    if (fields.place !== undefined) handlePlaceChange(fields.place, null);
+    if (fields.tags !== undefined) setTags(fields.tags);
+  };
+
   return (
     <form className="space-y-3" onSubmit={handleSubmit} noValidate>
+      {newEntry && (
+        <PhotoSuggestions
+          categoryId={categoryId}
+          newEntry={newEntry}
+          knownTags={categoryTags}
+          form={{ title, description, place, tags }}
+          onFill={fill}
+          disabled={submitting}
+        />
+      )}
       {/* Desktop placement is done by the grid, not DOM order, so the phone column reads in source order. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-3">
         <div className="space-y-1">
@@ -154,7 +178,12 @@ export default function ItemForm({
           <label htmlFor={tagsId} className={LABEL}>
             {t('item_create.tags')}
           </label>
-          <TagsInput id={tagsId} tags={tags} setTags={setTags} />
+          <TagsInput
+            id={tagsId}
+            tags={tags}
+            setTags={setTags}
+            knownTags={categoryTags}
+          />
         </div>
       </div>
 

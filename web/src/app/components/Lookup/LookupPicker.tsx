@@ -5,10 +5,12 @@ import { useCameraCapture } from '../../lib/useCameraCapture';
 import Icon, { IconType } from '../Icon';
 import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
 
-const LABEL_CLASSES =
+/** A file input's label, which is what is seen and pressed. */
+export const PHOTO_LABEL_CLASSES =
   'flex flex-1 cursor-pointer items-center justify-center gap-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-foreground';
 
-function PhotoInput({
+/** Hands on the one photo picked; `camera` opens the camera instead of the files. */
+export function PhotoInput({
   onPick,
   camera,
   testId,
@@ -41,7 +43,7 @@ export function LookupPicker({ onPick }: { onPick: (photo: File) => void }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
       {hasCamera && (
-        <label className={filledButtonClasses('primary', LABEL_CLASSES)}>
+        <label className={filledButtonClasses('primary', PHOTO_LABEL_CLASSES)}>
           <PhotoInput onPick={onPick} camera testId="lookup-take-photo" />
           <Icon icon={IconType.Camera} className="h-4 w-4" aria-hidden="true" />
           {t('lookup.take_photo')}
@@ -50,8 +52,8 @@ export function LookupPicker({ onPick }: { onPick: (photo: File) => void }) {
       <label
         className={
           hasCamera
-            ? buttonClasses(LABEL_CLASSES)
-            : filledButtonClasses('primary', LABEL_CLASSES)
+            ? buttonClasses(PHOTO_LABEL_CLASSES)
+            : filledButtonClasses('primary', PHOTO_LABEL_CLASSES)
         }
       >
         <PhotoInput

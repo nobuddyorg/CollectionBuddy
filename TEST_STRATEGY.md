@@ -36,6 +36,13 @@ a `SECURITY DEFINER` function that re-implements an access check — the central
 claim (**only the database can catch an authorization bug**) stops holding for
 that surface. Rethink this document there; don't patch it.
 
+One such surface leaves the claim intact: a function that only holds a
+third-party key. It makes no access decision, passes the caller's own token on
+so the database decides, and never uses the service key. Test its code as units
+with both services behind it faked; ask the real local runtime once that a call
+without a session is refused; and test the database function it relies on as
+§7 says. The day it decides who may do what, the paragraph above applies.
+
 ---
 
 ## 1. Purpose

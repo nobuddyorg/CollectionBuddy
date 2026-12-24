@@ -12,7 +12,8 @@ test jobs — `e2e_local_stack`, `opengrep`, `lighthouse`, `zap_baseline` — ea
 have a section below.
 
 On a pull request, CI's `changes` job skips `build_and_test`, `mutation_test`,
-`lighthouse` and `zap_baseline` unless `web/**` or `.zap/rules.tsv` changed,
+`lighthouse` and `zap_baseline` unless `web/**`, `supabase/functions/**` or
+`.zap/rules.tsv` changed,
 and `e2e_local_stack` and `opengrep` unless one of those or
 `supabase/migrations/**`, `supabase/tests/database/**`,
 `supabase/splinter.sh`, `.sqlfluff`, `.semgrepignore` or
@@ -67,7 +68,7 @@ bypass the interface almost entirely: they ask Postgres, with a real token, the
 questions the app never would, one file per boundary (`isolation`,
 `viewer-share`, `editor-share`, each with a `-photographs` half for Storage,
 and `editor-share` a `-limits` one, plus `search-rpc`, `create-rpc`,
-`cover`, `fingerprints`, `orphan-sweep-rpc`, `orphan-entries`, `quotas` and `account-deletion`; shared
+`cover`, `fingerprints`, `orphan-sweep-rpc`, `orphan-entries`, `quotas`, `photo-suggestions` and `account-deletion`; shared
 helpers in `rls/helpers.ts` and `collectors.ts`). Change a policy and these
 files say whether it holds.
 
@@ -136,7 +137,9 @@ the shape and the rules; the screens are:
   its photos; `do.waitForCardsSettled()` before an axe scan
 - `categories` — the collection strip, the panel behind it, `tab(name)`;
   `do.load()` to open the app, `do.downloadExport()` for an archive on disk
-- `form` — the entry form, tag chips, place autocomplete
+- `form` — the entry form, tag chips and the tags offered while typing, place
+  autocomplete
+- `suggestions` — the new-entry form's photo and the suggestions from it
 - `sharing` — the invite box; `row(email)` for a grant's role, expiry, revoke
 - `backgroundRemoval`, `blurReview` — the reviews a picked photo may open
   before it uploads
@@ -213,6 +216,7 @@ supabase test db
 | `095_item_cover_test.sql`                      | An entry's cover: the owner may choose it, a viewer or a stranger may not, it must be one of the entry's own photographs, and search puts it first                                                         |
 | `100_unindexed_photographs_test.sql`           | What **Index now** is offered: photographs without a fingerprint that the caller may write to, 1,000 a page, with no write check on one already indexed; a grantee's email read once for all its grants    |
 | `105_own_photo_usage_test.sql`                 | The account menu's photo storage: the owner's photographs and an editor's on its entries, thumbnails included, and nothing towards the editor                                                              |
+| `110_photo_suggestions_test.sql`               | Photo suggestions: whose switches a photo needs and who learns of them, the daily limits, a new UTC day, what is left, who may write a switch or a count, and whose tags are shown                         |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,
@@ -258,10 +262,11 @@ or `ERROR`: RLS disabled, a mutable `search_path`, an unindexed foreign key, a
 `SECURITY DEFINER` function the API roles can execute. CI runs it right after
 pgTAP. The script pins Splinter by commit and checksum and lists what it
 excuses, each with its reason: `unused_index`, which reads runtime statistics
-a freshly reset database does not have, and the four deliberate
+a freshly reset database does not have, and the eight deliberate
 `SECURITY DEFINER` functions `authenticated` may call: `filter_category_entries`,
 `search_category_entries` (until its contract migration),
-`photo_upload_has_room` and `delete_own_account`. A new excuse is a design
+`photo_upload_has_room`, `delete_own_account`, `take_suggestion`,
+`suggestion_blocker`, `suggestions_left` and `list_category_tags`. A new excuse is a design
 decision and goes into that list with its reason, never into a broader filter.
 
 ## Run mutation testing
@@ -600,6 +605,9 @@ For a fork, or a new production project:
    `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Nothing
    stores the secret key: the workflows fetch it
    ([API keys](../reference/configuration.md#api-keys)).
+5. Optional: [turn on photo suggestions](#turn-on-photo-suggestions). Without
+   it everything else works, and whoever asks for a suggestion is told they
+   are not available.
 
 ## Deploy to GitHub Pages
 
@@ -607,10 +615,10 @@ For a fork, or a new production project:
 has passed on `main`, run by a push or a dispatch (`workflow_run`), and hourly
 as a safety net, and deploys exactly that commit: `gate` checks it is still `main`'s tip and reads the Pages site URL,
 whose path the build uses as `basePath`, `migrate` lists the pending
-migrations, applies them and reloads the PostgREST schema cache, `build` fetches the [background removal](#the-background-removal-model) and [photo lookup](#the-photo-lookup-model) models and exports the site, `deploy` publishes it,
+migrations, applies them and reloads the PostgREST schema cache, `deploy_function` deploys the [`suggest` function](#the-suggest-function), `build` fetches the [background removal](#the-background-removal-model) and [photo lookup](#the-photo-lookup-model) models and exports the site, `deploy` publishes it,
 `smoke_test` runs the signed-out suite against the live URL. Each job depends
 on the last, so a failed migration leaves the previous bundle serving the
-previous schema. Nothing deploys from a developer machine.
+previous schema, and a failed function deployment publishes nothing. Nothing deploys from a developer machine.
 
 - **`main`'s CI run is the gate, not the PR's.** A PR merged while behind
   `main` ships only if the merged tree passes; a red `main` deploys nothing
@@ -654,7 +662,9 @@ One-time setup for a fork:
 4. Nothing to change for another repository name or a custom domain: the
    deploy takes `basePath` from the Pages site URL. A fork's own Site URL
    still goes into `supabase/hosted-auth.json`.
-5. Optional: `STRYKER_DASHBOARD_API_KEY` to publish mutation reports;
+5. Optional: `SUPABASE_FUNCTIONS_TOKEN`, a `production` environment secret,
+   for [photo suggestions](#turn-on-photo-suggestions);
+   `STRYKER_DASHBOARD_API_KEY` to publish mutation reports;
    `keep-alive.yml` stays enabled on a free-tier project
    ([Keep the schedules alive](#keep-the-schedules-alive)).
 6. The README's CodeQL badge relies on GitHub's default code-scanning setup
@@ -742,6 +752,192 @@ drops its name. Re-run the evaluation in
 [design-decisions.md](../explanation/design-decisions.md#why-the-lookup-compares-dinov2-fingerprints-exactly-in-postgres)
 for its thresholds.
 
+## The suggest function
+
+[`supabase/functions/suggest/`](../../supabase/functions/suggest) reads a
+photo with a model at Cloudflare for the new-entry form
+([what it does](../reference/architecture.md#photo-suggestions),
+[why it exists](../explanation/design-decisions.md#why-photo-suggestions-need-a-server-part)).
+`index.ts` is the only file that touches the Deno runtime; the others are plain
+TypeScript that takes `fetch` and its settings as parameters, so Vitest runs
+them.
+
+### Run it locally
+
+`supabase start` serves it at `http://127.0.0.1:54321/functions/v1/suggest`.
+Without settings it answers 503 `not_configured`, which is all CI and
+`npm run e2e:local` need. To get real suggestions:
+
+```bash
+cp supabase/functions/.env.example supabase/functions/.env   # then fill it in; git-ignored
+supabase functions serve                                     # repository root, while the stack runs
+```
+
+`functions serve` takes the place of the stack's own runtime, restarts when a
+file is saved, and takes it down with it on Ctrl+C: run `supabase stop` and
+`supabase start` before `npm run e2e:local`. Empty or remove `.env` first too,
+or `suggest-function.spec.ts` fails, since it expects `not_configured`.
+
+- **The token in `.env` is real.** Make one of your own for it, never copy
+  production's, and never paste it anywhere else. Every answer costs neurons
+  of that Cloudflare account.
+- **Without Cloudflare:** set `CLOUDFLARE_API_URL` to a stand-in on your
+  machine, such as `http://host.docker.internal:8787`, that answers
+  `POST /accounts/<id>/ai/run/<model>`, and any text as the other two.
+- **Asked too often?** The limits hold locally as well; `supabase db reset`
+  clears the counts.
+
+### Test it
+
+```bash
+cd web
+npx vitest run src/edge                                              # the function, with a fake network
+npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset, so its coverage floor fails even when the tests pass
+```
+
+- `web/src/edge/` calls the function as the browser does and fakes both
+  services behind it: every refusal, what reaches Cloudflare, that nothing is
+  logged, and that words on a photo, in a name or in a tag stay data.
+- `e2e/signed-in/suggest-function.spec.ts` asks the real local runtime
+  without a session and without settings; `suggestions.spec.ts` covers the
+  journey in the app with a stand-in for the function, and
+  `shared-suggestions.spec.ts` the switch on two devices and in a shared
+  collection, with real accounts. Every other spec that turns suggestions on
+  keeps the switch in its page (`keepSwitchInPage()` in `suggestionStubs.ts`),
+  or it would stay on for the seeded collector and the tests beside it.
+- The switches and the count are Postgres's: `110_photo_suggestions_test.sql` and
+  `rls/photo-suggestions.spec.ts`.
+- CI runs all of these, and Opengrep, on a pull request that changes only
+  `supabase/functions/**`.
+
+### Change it
+
+It deploys before the bundle, and open tabs keep the old one, so a new version
+must accept what the live bundle sends and answer in a shape it understands:
+add a field or a code first, remove one in a later pull request, as with
+[a migration](#expand-then-contract). Two things stay as they are: it never
+reads the secret keys Supabase puts in its environment, and it never decides
+who may do what
+([why](../explanation/design-decisions.md#why-photo-suggestions-need-a-server-part)).
+Another recipient, or another kind of data sent, changes the privacy notice in
+the same pull request.
+
+The two daily limits are not in the function but in `take_suggestion()` and
+`suggestions_left()`: a new migration replaces both, and `SUGGESTIONS_PER_DAY`
+in `web/src/app/data/suggestionsLeft.ts`, which the texts name, changes with
+them.
+
+### Change the model
+
+`MODEL` in `model.ts` is the one place that names it, but another model may
+want another request body and may wrap its answer differently.
+
+1. Pick one that takes images from Cloudflare's
+   [catalogue](https://developers.cloudflare.com/workers-ai/models/), and read
+   its licence, its price in neurons and whether it runs on the free plan.
+2. Adapt `requestBody` and the last line of `askModel()` in `model.ts` to its
+   schema, and `MODEL_URL` in `web/src/edge/suggest.test-support.ts`.
+3. Measure it on a dozen real photos of different kinds through the local
+   function: is the name usable, is the text exact, is a place ever made up,
+   how many neurons does a photo cost. A changed prompt needs the same.
+4. With another price, check that 600 suggestions still fit into 10,000
+   neurons a day, or lower the limits.
+5. Update [the reasons](../explanation/design-decisions.md#why-cloudflares-gemma-4-reads-the-photos),
+   and the privacy notice if someone else then processes the photo.
+
+### When suggestions stop working
+
+The function writes no log line, but Supabase dashboard → **Edge Functions** →
+`suggest` → **Logs** lists each call with its status, without its content; the
+[status table](../reference/architecture.md#photo-suggestions) says what each
+one means. By what the app shows:
+
+- **Not available:** the function is not deployed (no call is listed then), the
+  connection was lost, a secret is missing, or
+  Cloudflare refused the token, the account or the model. The last is how a
+  retired model shows. Compare the secrets with [the steps
+  below](#turn-on-photo-suggestions), then look for the model in Cloudflare's
+  catalogue.
+- **The shared daily limit:** 600 were taken, or Cloudflare's allowance is used
+  up, by something else on that account perhaps: Cloudflare dashboard →
+  _Workers AI_ shows the neurons used today. Both start again at midnight UTC.
+- **No answer:** passing, as a rule. If it lasts, the status tells which: 401
+  is the session, 502 an answer that failed or made no sense, 504 one that took
+  too long. For the last two, Cloudflare's
+  [status page](https://www.cloudflarestatus.com/) comes first.
+
+## Turn on photo suggestions
+
+For the owner, once, in a browser; no programming. You need three values: a
+Cloudflare token and account id for Supabase, and a Supabase token for GitHub.
+Copy each straight into the field named below, never into a chat, an e-mail or
+a file. The change that added the function must be merged.
+
+**1. Cloudflare: the token and the account id.**
+
+1. Create a free account at [cloudflare.com](https://dash.cloudflare.com/sign-up).
+   Add no payment method and do not choose _Workers Paid_: on the free plan,
+   Cloudflare stops answering for the day when the allowance is used up, and
+   nothing can cost money.
+2. In its dashboard open **Workers AI**, then **Use REST API**.
+3. Choose **Create a Workers AI API Token**, keep what is filled in, choose
+   **Create API Token**, then **Copy API Token**. It is shown only once.
+4. The **Account ID** is on the same page. Leave the page open.
+
+**2. Supabase: give both to the function.**
+
+1. In another tab open the [Supabase dashboard](https://supabase.com/dashboard)
+   and the project, then **Edge Functions** → **Secrets**.
+2. Add a secret with the key `CLOUDFLARE_AI_TOKEN` and the token as its value.
+3. Add a second one, `CLOUDFLARE_ACCOUNT_ID`, with the account id. Choose
+   **Save**.
+
+**3. Supabase: a token that may only deploy functions.**
+
+1. In the Supabase dashboard open your account → **Access Tokens** →
+   [**Generate new token**](https://supabase.com/dashboard/account/tokens).
+2. Name it `CollectionBuddy functions`. Under **Expires in** choose **Custom**
+   and pick the date one year from today, the last the calendar allows; 7 days
+   is preselected. Choose only this one project.
+3. Under permissions set **Edge Functions** to **Read and write** and leave
+   everything else off. Choose **Review access**, then **Create token**, and
+   copy it; it starts with `sbp_`.
+
+**4. GitHub: the token for the deploy.**
+
+1. Open the repository on GitHub → **Settings** → **Environments** →
+   **production**.
+2. Under **Environment secrets** choose **Add environment secret**. Name:
+   `SUPABASE_FUNCTIONS_TOKEN`. Value: the token from step 3. Not under the
+   repository secrets: only this environment is closed to other branches.
+3. Put a reminder in your calendar for a week before it expires
+   ([what to do then](#rotate-a-credential)).
+
+**5. Deploy and try it.**
+
+1. **Actions** → **Deploy Pages** → **Run workflow** from `main`, and wait
+   until it is green. In the job `deploy_function` there must be no notice
+   that the token is not set.
+2. Open the app, tick **Suggestions from photos** in the account menu, add an
+   entry with a photo and press **Suggest**. An answer takes a few seconds.
+
+If the app says suggestions are not available, check the two names in step 2
+letter by letter and wait a few minutes. More:
+[When suggestions stop working](#when-suggestions-stop-working).
+
+**To switch it all off:**
+
+1. Delete the secret `CLOUDFLARE_AI_TOKEN` in Supabase (**Edge Functions** →
+   **Secrets**), and the token in Cloudflare (**My Profile** → **API
+   Tokens**).
+2. Delete the secret `SUPABASE_FUNCTIONS_TOKEN` on GitHub (**Settings** →
+   **Environments** → **production**), then revoke that token in Supabase under
+   **Access Tokens**. Left in place, it expires after a year, and from then on
+   no deploy publishes anything.
+
+The app then says suggestions are not available, and everything else goes on
+working.
+
 ## Roll back a bad deploy
 
 Production only rolls forward
@@ -756,15 +952,22 @@ fails such a PR; ignore the CLI's advice to run `supabase db pull`, which
 writes a migration from production's schema.
 
 - **The bundle is broken, the schema is fine:** revert the app code and keep
-  the migration and the types generated from it. The previous bundle works on
-  the new schema ([Expand, then contract](#expand-then-contract)), so the
-  revert deploys with nothing pending. Drop `-m 1` for a squash merge:
+  the migration, its tests and the types generated from it. The previous bundle
+  works on the new schema ([Expand, then contract](#expand-then-contract)), so
+  the revert deploys with nothing pending. Drop `-m 1` for a squash merge:
 
   ```bash
   git revert --no-commit -m 1 <merge commit>
-  git checkout <merge commit> -- supabase/migrations web/src/app/data/database.types.ts
+  git checkout <merge commit> -- supabase/migrations supabase/tests supabase/splinter.sh web/src/app/data/database.types.ts
   git commit
   ```
+
+  The restored files all describe the schema that stays; with the old tests or
+  the old `splinter.sh`, CI fails over what the migration added and nothing is
+  deployed. The same deploy puts the previous `suggest` function back, if there
+  was one. Its first version stays deployed, unused by the old bundle; to switch
+  it off, delete `CLOUDFLARE_AI_TOKEN` in Supabase
+  ([To switch it all off](#turn-on-photo-suggestions)).
 
 - **The schema is wrong:** add a compensating migration, numbered next, that
   undoes or corrects the bad one — drop what it added, re-create a policy with
@@ -1027,8 +1230,9 @@ reversible. Budget a quiet evening, well before December.
    publishing if the project rejects it. Then sign in on the live site, open a
    category and a photograph, and run Actions → _CollectionBuddy Keepalive_
    by hand.
-5. **Look for other holders.** Nothing else in this project uses a legacy
-   key: no Edge Functions, no `pg_net` or Database Webhooks. A fork that
+5. **Look for other holders.** Nothing else in this project holds a legacy
+   key: the `suggest` Edge Function passes on the key its caller sent and
+   reads none of its own, and there is no `pg_net` or Database Webhook. A fork that
    added one follows [Supabase's migration guide](https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys).
 6. **Deactivate the legacy keys**, a day after step 4 so open tabs have
    reloaded the new bundle: Settings → API Keys → tab **Legacy API keys** →
@@ -1093,6 +1297,17 @@ password, which Supabase replaces at once.
   pass. Then revoke the old token on the same page. A classic token still in
   the secret: [Scope the Management API
   tokens](#scope-the-management-api-tokens).
+- **Functions token** (`SUPABASE_FUNCTIONS_TOKEN`, `production`). Once a
+  year, a week before it expires; Supabase offers no renewal, so generate a new
+  one as in [Turn on photo suggestions](#turn-on-photo-suggestions), step 3, update the secret, run
+  _Deploy Pages_, and once `deploy_function` is green revoke the old one. An
+  expired token fails that job, and nothing is published until it is replaced
+  or the secret is deleted.
+- **Cloudflare token** (`CLOUDFLARE_AI_TOKEN`, an Edge Function secret in
+  Supabase). It expires only if you set a date. Create a new one as in step 1 there, replace the
+  value in Supabase, ask for a suggestion in the app, then delete the old token
+  in Cloudflare (My Profile → API Tokens). No deploy is needed, but a function
+  instance already running keeps the old token for a while.
 - **Google OAuth client secret** (Supabase Dashboard → Authentication →
   Sign In / Providers → Google). Google Cloud Console → APIs & Services →
   Credentials → the OAuth client → **Add secret**; the old secret stays

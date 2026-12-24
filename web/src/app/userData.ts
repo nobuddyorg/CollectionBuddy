@@ -2,6 +2,7 @@ import { SELECTED_CATEGORY_KEY } from './components/CategorySelect/selection';
 import { forgetPrefetchedFirstPage } from './components/ItemList/firstPagePrefetch';
 import { clearImageCache } from './components/ItemList/imageCache';
 import { clearPendingDeletes } from './components/ItemList/pendingDeletes';
+import { forgetSwitch } from './components/Suggestions/suggestionSwitch';
 import { removeStoredValue, writeStoredValue } from './lib/browserStorage';
 import {
   RETIRED_GEOCODE_CACHE_KEY,
@@ -19,11 +20,12 @@ const PER_USER_KEYS = [
   ...RETIRED_KEYS,
 ] as const;
 
-/** Drops what the last account left in this tab and browser: its places, its collection, its photos and their links. */
+/** Drops what the last account left in this tab and browser: its places, its collection, its photos and their links, and whether it has suggestions on. */
 export function forgetUserData(): void {
   clearImageCache();
   forgetPrefetchedFirstPage();
   clearPendingDeletes();
+  forgetSwitch();
   for (const key of PER_USER_KEYS) removeStoredValue(key);
 }
 

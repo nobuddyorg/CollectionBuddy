@@ -12,6 +12,8 @@ interface AccountMenu {
     toggleBackgroundRemovalHint(): Promise<void>;
     downloadLookupModel(): Promise<void>;
     toggleLookup(): Promise<void>;
+    toggleSuggestions(): Promise<void>;
+    toggleSuggestionsHint(): Promise<void>;
     deleteAccount(): Promise<void>;
     open(): Promise<void>;
     openHelp(): Promise<void>;
@@ -34,6 +36,13 @@ interface AccountMenu {
       hint: Locator;
       download: Locator;
       progress: Locator;
+    };
+    suggestions: {
+      toggle: Locator;
+      info: Locator;
+      hint: Locator;
+      /** How many are left today, while they are on. */
+      quota: Locator;
     };
     buttons: {
       close: Locator;
@@ -74,6 +83,12 @@ export function initAccountMenu(page: Page): AccountMenu {
       hint: page.getByTestId('lookup-hint'),
       download: page.getByTestId('lookup-model-preload'),
       progress: page.getByTestId('lookup-model-status'),
+    },
+    suggestions: {
+      toggle: page.getByTestId('suggestions-toggle'),
+      info: page.getByTestId('suggestions-info'),
+      hint: page.getByTestId('suggestions-hint'),
+      quota: root.getByTestId('suggestions-quota'),
     },
     buttons: {
       close: page.getByTestId('close-user-menu'),
@@ -137,6 +152,12 @@ export function initAccountMenu(page: Page): AccountMenu {
     },
     toggleLookup: async () => {
       await locators.lookup.toggle.click();
+    },
+    toggleSuggestions: async () => {
+      await locators.suggestions.toggle.click();
+    },
+    toggleSuggestionsHint: async () => {
+      await locators.suggestions.info.click();
     },
     // Only starts it: the confirmation decides.
     deleteAccount: async () => {

@@ -53,6 +53,13 @@ describe('Menu', () => {
     expect(await screen.findByText('3 photos · 1 of 512 MiB')).toBeVisible();
   });
 
+  it('offers suggestions from photos beside the lookup, both off by default', async () => {
+    await openMenu();
+
+    for (const name of ['Look up by photo', 'Suggestions from photos'])
+      expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+  });
+
   it('offers background removal, off by default', async () => {
     await openMenu();
 

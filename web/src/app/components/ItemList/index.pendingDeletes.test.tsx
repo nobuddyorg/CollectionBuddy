@@ -111,6 +111,7 @@ const tree = (categoryId: string) => (
     <ItemList
       key={categoryId}
       categoryId={categoryId}
+      categoryName="Coins"
       canEdit
       onOpenEntry={vi.fn()}
     />

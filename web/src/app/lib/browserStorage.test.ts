@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   readStoredValue,
+  readTabValue,
   removeStoredValue,
   writeStoredValue,
+  writeTabValue,
 } from './browserStorage';
 import { refuseStorage } from './browserStorage.test-support';
 
-function refuseStorageAccess() {
-  vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+function refuseStorageAccess(area: 'localStorage' | 'sessionStorage') {
+  vi.spyOn(window, area, 'get').mockImplementation(() => {
     throw new DOMException('blocked', 'SecurityError');
   });
 }
@@ -70,21 +72,43 @@ describe('browser storage', () => {
   describe('when reaching storage at all throws', () => {
     it('reads nothing', () => {
       window.localStorage.setItem('key', 'value');
-      refuseStorageAccess();
+      refuseStorageAccess('localStorage');
 
       expect(readStoredValue('key')).toBeNull();
     });
 
     it('writes nothing, without an error', () => {
-      refuseStorageAccess();
+      refuseStorageAccess('localStorage');
 
       expect(() => writeStoredValue('key', 'value')).not.toThrow();
     });
 
     it('removes nothing, without an error', () => {
-      refuseStorageAccess();
+      refuseStorageAccess('localStorage');
 
       expect(() => removeStoredValue('key')).not.toThrow();
+    });
+  });
+
+  describe('for this tab alone', () => {
+    beforeEach(() => {
+      window.sessionStorage.clear();
+    });
+
+    it('reads back what was written, and keeps it out of the lasting storage', () => {
+      writeTabValue('key', 'value');
+
+      expect(readTabValue('key')).toBe('value');
+      expect(window.sessionStorage.getItem('key')).toBe('value');
+      expect(window.localStorage.getItem('key')).toBeNull();
+    });
+
+    it('reads and writes nothing where storage is blocked, without an error', () => {
+      window.sessionStorage.setItem('key', 'value');
+      refuseStorageAccess('sessionStorage');
+
+      expect(readTabValue('key')).toBeNull();
+      expect(() => writeTabValue('key', 'other')).not.toThrow();
     });
   });
 });

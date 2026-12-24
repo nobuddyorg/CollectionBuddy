@@ -20,6 +20,8 @@ your email in the header). If the sign-out request fails — you are offline,
 say — the session is cleared locally anyway, so you are never stuck signed in
 on a device without network. Signing out also makes the browser forget the
 collection you last had open; your theme, language and photo background stay.
+Whether you get suggestions from photos belongs to your account, so it is the
+same wherever you sign in.
 
 ## Delete your account
 
@@ -90,7 +92,10 @@ can be granted access, and it is read-only until you say otherwise.
   the pen icon opens the same choice) and confirm. They can then add, change
   and delete items and photos in that category — marked **Editor** in the
   list. They still cannot rename it, delete it, or share it; those stay with
-  you, as does taking edit access away again.
+  you, as does taking edit access away again. They can get
+  [suggestions from a photo](#get-suggestions-from-a-photo) there only while you
+  have **Suggestions from photos** on as well; the category's name and up to 100
+  of its tags then go to Cloudflare with their photo.
 - **Expiry**: access ends at the end of the chosen day. Blank means no expiry.
 - **Revoke**: trash icon beside the email in the shared-with list, confirm.
   Access ends at once. **Undo** in the confirmation shares it again with the
@@ -128,7 +133,7 @@ can be granted access, and it is read-only until you say otherwise.
 
 ## Items
 
-- **Add**: **+** above the item grid.
+- **Add**: **+** above the item grid. On a phone the form fills the screen.
 - **Edit**: the pencil icon at the bottom of the card.
 - **Delete**: the trash icon at the bottom of the card, confirm. Photos are
   deleted first, then the item.
@@ -146,11 +151,64 @@ cancel the delete and keep the item.
 | Title | Required. |
 | Description | Optional. |
 | Place | Optional. Suggestions appear from the third character, from the [Photon](https://photon.komoot.io/) geocoder. Pick a suggestion to pin the item exactly there. Free text is kept too: saving looks it up once on Photon and keeps the position it finds, so the map can pin it. If Photon does not know the place or does not answer, the item is saved all the same, without a position. |
-| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. |
+| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below or above the field, whichever has room, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
 
 On save, whitespace is trimmed, blank fields become empty, and tags are
 deduplicated and sorted. The description keeps its line breaks; in the other
 fields a line break becomes a space.
+
+### Get suggestions from a photo
+
+With **Suggestions from photos** ticked in the user menu, a new item can take
+its photo right away, above the title: **Take photo** (on a phone or tablet) or
+**Choose photo**. **Suggest** then reads it and offers a title, or up to three
+to choose from, a place, tags and the text on the item, which goes into the
+description. An answer takes a
+few seconds.
+
+- **You pick.** Each suggestion is a button that fills its field when you press
+  it; **Use all** takes them all, and replaces a title or a place you had
+  typed. What you have taken is not offered again when you correct it. A tag
+  marked **new** is one your collection does not have yet. Nothing
+  is stored before you save, and you can change every field as usual. Check
+  years and names: the model can be wrong.
+- **Several titles.** Where an item could be named after more than one thing on
+  it, such as the stork or the coat of arms on the same medal, the titles stand
+  together in one box, the best one first. Press the one you want; the others
+  stay there in case you change your mind. **Use all** takes the first one, or
+  leaves the one you chose. A title does not repeat the category's own name in
+  front: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall". Only
+  where the rest would not be a name, as in "Medaille mit Adler", it stays whole.
+- **The photo uploads with the item** when you save. **Remove photo** lets you
+  choose another.
+- **What is sent, and when.** Only when you press **Suggest**, a reduced copy of
+  the photo, the collection's name and up to 100 of its tags go to Cloudflare,
+  where an AI model reads the photo. CollectionBuddy keeps none of it, and
+  Cloudflare, by its own statement, no longer than the answer needs, except
+  where legal obligations require it. Think twice with letters and postcards
+  that show other people's names. The [privacy notice](#help) has the details.
+- **How many.** Suggestions for up to 150 photos a day for you, and for 600 for
+  everyone together. Each press of **Suggest** that reaches the model counts as
+  one photo, also when no answer comes. The user menu and the form show how many
+  photos are left, for all accounts together once that is the smaller number.
+  Once they are used up the form says so before you press anything, no photo is
+  sent, and it tells you when it goes on: at midnight UTC, shown in your own
+  time. The collection's tags are still offered while you type.
+
+The setting is off until you tick it. It belongs to your account, so ticking or
+unticking it once is enough for every device you sign in on. If the menu says
+that the setting is not loaded, it counts as off until **Try again** works.
+
+**In a shared category** a photo is sent only if you and the owner both have the
+setting on. If the owner has not, the form says so and **Suggest** sends
+nothing; you can still give the item its photo and fill in the rest yourself.
+The other way round, while you have it on, people you let edit a category of
+yours can send photos from there, together with the category's name and tags.
+
+With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
+also compares the photo with this collection, on your device, and offers the
+tags and the place that similar items share. That works with **Suggestions from
+photos** off or used up too; the photo is then not sent anywhere.
 
 ## Photos
 
