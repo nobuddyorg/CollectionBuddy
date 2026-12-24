@@ -103,16 +103,33 @@ test.describe('the account menu', () => {
     });
   });
 
-  // A Galaxy S24 is 360 px wide; an installed app keeps about 700 of its 780 px once the status and navigation bars are drawn.
-  test('fits an installed app on a phone, both photo features on, without scrolling', async ({
+  // A Galaxy S24 is 360 px wide; Chrome leaves a page about 640 of its 780 px, an installed app about 700.
+  test('fits a phone’s browser, both photo features on and two passkeys saved, without scrolling', async ({
     on,
     page,
   }) => {
     const account = on(page).account;
-    await page.setViewportSize({ width: 360, height: 700 });
+    await page.route('**/auth/v1/passkeys*', (route) =>
+      route.fulfill({
+        json: ['Google Password Manager', 'iCloud-Schlüsselbund'].map(
+          (friendly_name) => ({
+            id: friendly_name,
+            friendly_name,
+            created_at: '2026-12-01T10:00:00Z',
+          }),
+        ),
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({ width: 360, height: 640 });
+    await account.do.open();
+    // The longer texts.
+    await account.do.chooseLanguage('de');
     await account.do.toggleBackgroundRemoval();
     await account.do.toggleLookup();
     await expect(account.locators.lookup.download).toBeVisible();
+    await expect(account.locators.passkeys.saved).toHaveCount(2);
 
     await expect(account.locators.buttons.deleteAccount).toBeInViewport({
       ratio: 1,
