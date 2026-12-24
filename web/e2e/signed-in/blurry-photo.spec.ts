@@ -13,7 +13,7 @@ test.describe.configure({ timeout: 120_000 });
 
 test.describe('a blurry photo', () => {
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.photoCategory);
+    await on(page).categories.do.open(SEED.blurCategory);
   });
 
   test('is shown with a warning before it uploads, and is stored once kept anyway', async ({
@@ -98,7 +98,7 @@ test.describe('a blurry photo', () => {
 
 test.describe('a sharp photo', () => {
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.photoCategory);
+    await on(page).categories.do.open(SEED.blurCategory);
   });
 
   test('uploads with no question asked', async ({ on, page }) => {

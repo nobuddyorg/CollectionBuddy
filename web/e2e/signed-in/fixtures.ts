@@ -43,6 +43,9 @@ const BASELINE_ITEMS: SeedItem[] = [
   'Depot',
   'Dunkelkammer',
   'Tauschkiste',
+  'Freisteller',
+  'Unschärfe',
+  'Kamerafach',
 ].map((category) => ({
   category,
   title: `${category}stück`,
@@ -87,6 +90,9 @@ export const SEED = {
     'Briefmarken',
     'Werkstatt',
     'Fotostudio',
+    'Freisteller',
+    'Unschärfe',
+    'Kamerafach',
     'Exportarchiv',
     'Leihgabe',
     'Vitrine',
@@ -106,13 +112,18 @@ export const SEED = {
     'Neuzugänge',
     'Titelbilder',
     'Wiedererkennung',
-    'Flohmarkt',
     'Fundbüro',
   ],
   /** For entries.spec.ts. */
   scratchCategory: 'Werkstatt',
   /** For photos.spec.ts, which also creates and deletes entries. */
   photoCategory: 'Fotostudio',
+  /** For background-removal.spec.ts, which replaces stored photos. */
+  cutoutCategory: 'Freisteller',
+  /** For blurry-photo.spec.ts, which uploads blurry and sharp photos. */
+  blurCategory: 'Unschärfe',
+  /** For photo-camera.spec.ts, which photographs entries through the camera input. */
+  cameraCategory: 'Kamerafach',
   /** For export.spec.ts, which also creates, photographs and deletes an entry. */
   exportCategory: 'Exportarchiv',
   /** For rls/editor-share.spec.ts, whose grantee edits and deletes the owner's entries here. */
@@ -184,8 +195,12 @@ export const SEED = {
   coverCategory: 'Titelbilder',
   /** For rls/fingerprints.spec.ts, whose grantees read, write and search the owner's photograph fingerprints. */
   fingerprintCategory: 'Wiedererkennung',
-  /** For lookup.spec.ts, whose collector photographs an entry and looks it up again. */
-  lookupCategory: 'Flohmarkt',
+  /** For lookup.spec.ts, as a collector of its own per parallel slot: indexing reads every photo its account owns. */
+  lookup: {
+    password: 'lookup-password-not-a-secret',
+    category: 'Flohmarkt',
+    item: 'Marktstand',
+  },
   /** For suggestions.spec.ts, whose collector adds entries from their photo. */
   suggestionCategory: 'Fundbüro',
 
@@ -239,13 +254,6 @@ export const SEED = {
       category: 'Fotostudio',
       title: 'Studiostück',
       description: 'Bleibt liegen, damit das Studio nie leer bleibt.',
-      ...UNPLACED,
-      tags: [],
-    },
-    {
-      category: 'Flohmarkt',
-      title: 'Marktstand',
-      description: 'Bleibt liegen, damit der Flohmarkt nie leer bleibt.',
       ...UNPLACED,
       tags: [],
     },

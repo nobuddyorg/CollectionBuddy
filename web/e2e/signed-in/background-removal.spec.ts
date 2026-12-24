@@ -83,7 +83,7 @@ async function turnOnBackgroundRemoval(app: PageTree, page: Page) {
 
 test.describe('background removal', () => {
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.photoCategory);
+    await on(page).categories.do.open(SEED.cutoutCategory);
   });
 
   test('keeps its explanation behind the info button in the account menu', async ({

@@ -1,19 +1,41 @@
 import { type Page } from '@playwright/test';
 
-import { expect, test } from './test';
+import { expect, test as base } from './test';
 
 import { expectNoSeriousA11yViolations } from '../axe';
-import { removeEntriesTitled } from './cleanup';
+import {
+  browserState,
+  ensureUser,
+  mintSession,
+  reseedSingle,
+} from './collectors';
 import { SEED } from './fixtures';
 import { discPhoto, uniqueName } from './helpers';
 import { serveStandInModel, turnOnLookup } from './lookupModel';
+
+// A collector of its own per parallel slot, emptied first: another spec's photo could vanish while it is indexed.
+const test = base.extend({
+  storageState: async ({ baseURL }, provide, testInfo) => {
+    const email = `e2e-lookup-${testInfo.parallelIndex}@collectionbuddy.test`;
+    const { password, category, item: title } = SEED.lookup;
+    const userId = await ensureUser(email, password);
+    const session = await mintSession(email, password);
+    await reseedSingle(session.client, {
+      userId,
+      category,
+      title,
+      place: 'Bremen',
+    });
+    await provide(browserState(new URL(baseURL!).origin, session));
+  },
+});
 
 test.use({ locale: 'en-GB' });
 
 test.describe.configure({ timeout: 120_000 });
 const ARRIVES = 45_000;
 
-// Colours no other spec photographs, so to the stand-in no other stored photo looks like either; UNKNOWN is one hue, so a closer crop looks no different.
+// Far apart, so to the stand-in no photo looks like another; UNKNOWN is one hue, so a closer crop looks no different.
 const KNOWN = { table: '#f2f2f2', disc: '#1e50ff' };
 const UNKNOWN = { table: '#008028', disc: '#00ff50' };
 const UNINDEXED = { table: '#c00000', disc: '#ffffff' };
@@ -36,7 +58,7 @@ function storageUploads(page: Page): string[] {
 
 test.describe('photo lookup', () => {
   test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.lookupCategory);
+    await on(page).categories.do.open(SEED.lookup.category);
   });
 
   test('is off by default: no lookup is offered, and nothing of it loads', async ({
@@ -126,47 +148,39 @@ test.describe('photo lookup', () => {
       path: testInfo.outputPath('known.png'),
       ...KNOWN,
     });
-    try {
-      await app.catalogue.do.addEntry(title);
-      const card = app.catalogue.card(title);
-      // The upload indexes its photo in the background, so the lookup waits for the stored fingerprint.
-      const indexed = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname.endsWith(
-            '/rest/v1/image_embeddings',
-          ),
-        { timeout: ARRIVES },
-      );
-      await card.do.uploadPhoto(photo);
-      await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
-      expect((await indexed).ok()).toBe(true);
-      const uploads = storageUploads(page);
+    await app.catalogue.do.addEntry(title);
+    const card = app.catalogue.card(title);
+    // The upload indexes its photo in the background, so the lookup waits for the stored fingerprint.
+    const indexed = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/rest/v1/image_embeddings'),
+      { timeout: ARRIVES },
+    );
+    await card.do.uploadPhoto(photo);
+    await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
+    expect((await indexed).ok()).toBe(true);
+    const uploads = storageUploads(page);
 
-      const lookup = app.lookup;
-      await app.catalogue.do.openLookup();
-      await lookup.do.choosePhoto(photo);
-      await expect(lookup.locators.result).toHaveAttribute(
-        'data-result',
-        'strong',
-        { timeout: ARRIVES },
-      );
-      await expect(lookup.locators.matchTitles.first()).toHaveText(title);
-      await expect(lookup.locators.result).toHaveText(
-        'Looks like one you have',
-      );
-      await expectNoSeriousA11yViolations(page, testInfo);
-      expect(uploads).toEqual([]);
+    const lookup = app.lookup;
+    await app.catalogue.do.openLookup();
+    await lookup.do.choosePhoto(photo);
+    await expect(lookup.locators.result).toHaveAttribute(
+      'data-result',
+      'strong',
+      { timeout: ARRIVES },
+    );
+    await expect(lookup.locators.matchTitles.first()).toHaveText(title);
+    await expect(lookup.locators.result).toHaveText('Looks like one you have');
+    await expectNoSeriousA11yViolations(page, testInfo);
+    expect(uploads).toEqual([]);
 
-      await lookup.do.open(title);
+    await lookup.do.open(title);
 
-      await expect(lookup()).toHaveCount(0);
-      await expect(app.catalogue.locators.inputs.search).toHaveValue(title);
-      await expect(app.catalogue.locators.cards).toHaveCount(1);
-      await expect(card()).toBeVisible();
-    } finally {
-      await removeEntriesTitled(title);
-    }
+    await expect(lookup()).toHaveCount(0);
+    await expect(app.catalogue.locators.inputs.search).toHaveValue(title);
+    await expect(app.catalogue.locators.cards).toHaveCount(1);
+    await expect(card()).toBeVisible();
   });
 
   test('says when nothing looks like the photo, and adds it as a new entry with that photo', async ({
@@ -181,30 +195,26 @@ test.describe('photo lookup', () => {
       path: testInfo.outputPath('unknown.png'),
       ...UNKNOWN,
     });
-    try {
-      await app.catalogue.do.openLookup();
-      await app.lookup.do.choosePhoto(photo);
+    await app.catalogue.do.openLookup();
+    await app.lookup.do.choosePhoto(photo);
 
-      await expect(app.lookup.locators.result).toHaveAttribute(
-        'data-result',
-        'nothing',
-        { timeout: ARRIVES },
-      );
-      await expect(app.lookup.locators.result).toHaveText(
-        'Nothing like this in your collection',
-      );
-      await expect(app.lookup.locators.matches).toHaveCount(0);
+    await expect(app.lookup.locators.result).toHaveAttribute(
+      'data-result',
+      'nothing',
+      { timeout: ARRIVES },
+    );
+    await expect(app.lookup.locators.result).toHaveText(
+      'Nothing like this in your collection',
+    );
+    await expect(app.lookup.locators.matches).toHaveCount(0);
 
-      await app.lookup.do.addAsNewEntry();
+    await app.lookup.do.addAsNewEntry();
 
-      await expect(app.form.locators.attachedPhoto).toBeVisible();
-      await app.form.do.fill({ title });
-      await app.form.do.submit();
-      const card = app.catalogue.card(title);
-      await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
-    } finally {
-      await removeEntriesTitled(title);
-    }
+    await expect(app.form.locators.attachedPhoto).toBeVisible();
+    await app.form.do.fill({ title });
+    await app.form.do.submit();
+    const card = app.catalogue.card(title);
+    await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
   });
 
   test('counts the photos not indexed yet, says so with an answer, and indexes them on request', async ({
@@ -218,38 +228,31 @@ test.describe('photo lookup', () => {
       path: testInfo.outputPath('unindexed.png'),
       ...UNINDEXED,
     });
-    try {
-      // Uploaded with the lookup off: stored without a fingerprint, as before the feature.
-      await app.catalogue.do.addEntry(title);
-      const card = app.catalogue.card(title);
-      await card.do.uploadPhoto(photo);
-      await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
-      await turnOnLookup(app, page);
+    // Uploaded with the lookup off: stored without a fingerprint, as before the feature.
+    await app.catalogue.do.addEntry(title);
+    const card = app.catalogue.card(title);
+    await card.do.uploadPhoto(photo);
+    await expect(card.locators.images).toBeVisible({ timeout: ARRIVES });
+    await turnOnLookup(app, page);
 
-      await app.catalogue.do.openLookup();
-      await expect(app.lookup.locators.indexCount).toHaveText(
-        /not indexed yet/,
-      );
-      await app.lookup.do.choosePhoto(photo);
-      await expect(app.lookup.locators.unindexed).toHaveText(
-        /not indexed yet/,
-        { timeout: ARRIVES },
-      );
-      await app.lookup.do.again();
-      await app.lookup.do.indexNow();
+    await app.catalogue.do.openLookup();
+    await expect(app.lookup.locators.indexCount).toHaveText(/not indexed yet/);
+    await app.lookup.do.choosePhoto(photo);
+    await expect(app.lookup.locators.unindexed).toHaveText(/not indexed yet/, {
+      timeout: ARRIVES,
+    });
+    await app.lookup.do.again();
+    await app.lookup.do.indexNow();
 
-      await expect(app.lookup.locators.indexOutcome).toHaveText(/indexed\./, {
-        timeout: ARRIVES,
-      });
-      await app.lookup.do.choosePhoto(photo);
-      await expect(app.lookup.locators.result).toHaveAttribute(
-        'data-result',
-        'strong',
-        { timeout: ARRIVES },
-      );
-      await expect(app.lookup.locators.matchTitles.first()).toHaveText(title);
-    } finally {
-      await removeEntriesTitled(title);
-    }
+    await expect(app.lookup.locators.indexOutcome).toHaveText(/indexed\./, {
+      timeout: ARRIVES,
+    });
+    await app.lookup.do.choosePhoto(photo);
+    await expect(app.lookup.locators.result).toHaveAttribute(
+      'data-result',
+      'strong',
+      { timeout: ARRIVES },
+    );
+    await expect(app.lookup.locators.matchTitles.first()).toHaveText(title);
   });
 });
