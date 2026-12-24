@@ -159,7 +159,7 @@ describe('useCreateItem', () => {
 
     expect(ok).toBe(false);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You have reached the limit of 50,000 entries.',
+      'You have reached the limit of 50,000 entries or 10 MiB of text.',
     );
     consoleError.mockRestore();
   });

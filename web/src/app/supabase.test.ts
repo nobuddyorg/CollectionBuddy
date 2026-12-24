@@ -21,6 +21,25 @@ describe('supabase client bootstrap', () => {
   });
 });
 
+describe('a request to Supabase', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('carries a limit, so a stalled upload cannot hang an import', async () => {
+    const fetchStub = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchStub);
+    const { supabase } = await import('./supabase');
+
+    await supabase.storage.from('item-images').upload('a', new Blob(['x']));
+
+    expect(fetchStub.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+});
+
 describe('the stored session', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

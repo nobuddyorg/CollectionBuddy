@@ -6,6 +6,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { deleteItem, updateItem } from '../../data/items';
 import { geocodeOnce, photonLang } from '../../data/photon';
 import { objectPathsOf, removeObjectsThenRows } from '../../data/imageRemoval';
+import { isQuotaExceeded } from '../../data/quota';
 import { useI18n } from '../../i18n/useI18n';
 import { useToast } from '../Toast/ToastProvider';
 import { useConfirm } from '../Confirm/ConfirmProvider';
@@ -44,7 +45,13 @@ export function useItemMutations({
         );
         const { data, error } = await updateItem(id, located);
         if (error || !data) {
-          toast.reportError('save item', error, t('item_list.save_error'));
+          toast.reportError(
+            'save item',
+            error,
+            isQuotaExceeded(error)
+              ? t('item_list.text_quota_error')
+              : t('item_list.save_error'),
+          );
           return false;
         }
         setItems((previous) =>

@@ -34,7 +34,8 @@ users and sets the seed size, so a heavier run needs no new script:
 `stress` is meant to cross the thresholds: the question it answers is where
 latency bends and errors start, which the HTML report's charts show step by
 step. Seeds stop at 42,000 because one owner may hold 50,000 entries
-(`0009_user_quotas.sql`); to grow past that, add owners, not rows. When the
+(`0009_user_quotas.sql`), 10 MiB of text and 10,000 photographs
+(`0046_bound_text_and_photo_count.sql`); to grow past that, add owners, not rows. When the
 app's real traffic changes shape, change a profile here rather than adding a
 script.
 
@@ -56,7 +57,9 @@ Nine seeded entries in ten carry their place's coordinates, as picking a
 suggestion stores them, so the map returns the shape real collections get.
 The places are 1,200 districts of six cities, more than the map's page of
 1,000, so the map pages as a large collection's does. Descriptions run from
-one line to about 1,600 characters, so search sorts wide rows. Every tenth
+one line to about 1,600 characters, so search sorts wide rows: every fourth is
+that long in `normal`, every sixteenth in `peak` and `stress`, whose owner
+would otherwise pass the text quota. Every tenth
 entry has a photograph: a full size and a thumbnail, both real (1×1 WebP)
 objects uploaded through Storage before the `images` row. So a page carries
 the images embed and a sign call, and Storage's policies have objects to

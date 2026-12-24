@@ -16,7 +16,7 @@ select is(
   'every function in schema public pins search_path to the empty string'
 );
 
--- Every security-definer function, in full: fourteen trigger functions, the two searches (0038's until its contract), photo_upload_has_room and delete_own_account, deliberate boundaries. A nineteenth must be added here on purpose.
+-- Every security-definer function, in full: fifteen trigger functions, the two searches (0038's until its contract), photo_upload_has_room and delete_own_account, deliberate boundaries. A twentieth must be added here on purpose.
 select is(
   (select array_agg(p.proname::text order by p.proname)
    from pg_catalog.pg_proc p
@@ -31,9 +31,9 @@ select is(
     'tg_category_shares_quota', 'tg_images_enforce',
     'tg_images_quota', 'tg_images_size_from_storage',
     'tg_item_categories_enforce', 'tg_item_categories_quota',
-    'tg_items_normalize', 'tg_items_quota', 'tg_set_updated_at'
+    'tg_items_normalize', 'tg_items_quota', 'tg_items_text_quota', 'tg_set_updated_at'
   ],
-  'exactly eighteen functions run as their owner, and the two searches, photo_upload_has_room and delete_own_account are the only non-trigger ones'
+  'exactly nineteen functions run as their owner, and the two searches, photo_upload_has_room and delete_own_account are the only non-trigger ones'
 );
 
 -- A `security definer` function runs as its owner, so the owner is as much part of the boundary as the body.

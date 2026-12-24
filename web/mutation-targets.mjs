@@ -148,6 +148,7 @@ export const MUTATE_TARGETS = [
   'src/app/data/fingerprints.ts',
   'src/app/components/Lookup/backfill.ts',
   'src/app/lib/errorText.ts',
+  'src/app/lib/fetchWithTimeout.ts',
   'src/app/components/Lookup/lookupResult.ts',
   'src/app/components/Lookup/lookupRuntime.ts',
   'src/app/components/Lookup/indexInBackground.ts',

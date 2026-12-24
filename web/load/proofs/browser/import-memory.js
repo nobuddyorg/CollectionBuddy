@@ -18,10 +18,10 @@ import { browserScenario, openAsDemoUser, reloadCatalogue } from './lib/app.js';
 const PHOTO = open('../fixtures/archive-photo.jpeg', 'b');
 const ARCHIVE_MB = envInt('PROOF_ARCHIVE_MB', 100);
 const PHOTOS = Math.ceil((ARCHIVE_MB * 1024 * 1024) / PHOTO.byteLength);
-// Seeded photos plus imported copies and their thumbnails share one owner's 256 MiB photo quota; past this the import is refused part-way.
-if (ARCHIVE_MB > 100) {
+// Seeded photos plus imported copies and their thumbnails share one owner's 512 MiB photo quota; past this the import is refused part-way.
+if (ARCHIVE_MB > 200) {
   throw new Error(
-    'PROOF_ARCHIVE_MB above 100 overflows the 256 MiB photo quota (seeded plus imported copies)',
+    'PROOF_ARCHIVE_MB above 200 overflows the 512 MiB photo quota (seeded plus imported copies)',
   );
 }
 const ARCHIVE_NAME = 'Proof: archive';

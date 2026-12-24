@@ -261,7 +261,7 @@ describe('useItemImages uploadImage', () => {
     vi.mocked(createImageRow).mockResolvedValue({
       error: {
         code: 'PT507',
-        message: 'photo storage quota of 256 MiB reached',
+        message: 'photo storage quota of 512 MiB reached',
       },
     } as never);
     const { result } = renderItemImages();
@@ -273,7 +273,7 @@ describe('useItemImages uploadImage', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The limit of 256 MiB of photographs is reached. Delete some to add more.',
+      'The limit of 512 MiB or 10,000 photographs is reached. Delete some to add more.',
     );
   });
 

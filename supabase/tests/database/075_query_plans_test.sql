@@ -336,7 +336,7 @@ select pg_temp.plan_uses_index(
   'preferred: deleting a category cascades to its links through idx_item_categories_cat_created'
 );
 
--- tg_images_quota()'s per-owner sum is index-only (#718, 0025); 50 unstored rows count 250 MiB, inside 256 MiB.
+-- tg_images_quota()'s per-owner sum is index-only (#718, 0025); 50 unstored rows count 250 MiB, inside 512 MiB.
 select pg_temp.auth_as(:'owner_id'::uuid, 'plans-owner@collectionbuddy.test');
 insert into public.images (item_id, path_full)
 select i.id, :'owner_id'::text || '/' || i.id::text || '/plan.webp'
@@ -541,7 +541,8 @@ select is(
   array[
     'create_items_in_category', 'delete_item_if_orphan', 'filter_category_entries',
     'find_similar_photographs', 'list_category_places', 'list_unindexed_photographs',
-    'readable_photograph_ids', 'search_category_entries', 'tg_item_categories_quota', 'tg_items_quota'
+    'readable_photograph_ids', 'search_category_entries', 'tg_item_categories_quota', 'tg_items_quota',
+    'tg_items_text_quota'
   ],
   'the map, search and lookup RPCs plan each call for the caller and arguments they name, entry creation and its quotas for the rows it adds, the orphan cleanup for the links it lost'
 );

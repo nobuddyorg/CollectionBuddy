@@ -132,6 +132,20 @@ describe('useEditSession', () => {
     );
   });
 
+  // storage-js rejects, instead of answering, when the bytes stop halfway or the request runs out of time.
+  it('closes and says so when the stored photo stops arriving', async () => {
+    downloadImageObject.mockRejectedValue(
+      new DOMException('timed out', 'TimeoutError'),
+    );
+
+    const { result } = await opened();
+
+    expect(result.current.state).toEqual({ kind: 'closed' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This photo could not be loaded to edit it. Please try again.',
+    );
+  });
+
   it('drops a read, or its failure, that lands after the session was left', async () => {
     let read!: (value: unknown) => void;
     downloadImageObject.mockReturnValue(

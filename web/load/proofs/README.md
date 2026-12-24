@@ -50,7 +50,7 @@ The browser proofs launch Chromium through k6: point `K6_BROWSER_EXECUTABLE_PATH
 
 Knobs:
 
-- **Seed sizes:** `PROOF_ENTRIES` (default 40,000, under the 50,000-entry quota), `PROOF_IMPORT_ENTRIES` (default 20,000), `PROOF_OTHER_ENTRIES`, `PROOF_PLACES`, `PROOF_PAGES`, `PROOF_PHOTOS`, `PROOF_FITTING`, `PROOF_ARCHIVE_MB` (default 100, also the most: the seeded photos and their imported copies share one owner's 256 MiB).
+- **Seed sizes:** `PROOF_ENTRIES` (default 40,000, under the 50,000-entry quota), `PROOF_IMPORT_ENTRIES` (default 20,000), `PROOF_OTHER_ENTRIES`, `PROOF_PLACES`, `PROOF_PAGES`, `PROOF_PHOTOS`, `PROOF_FITTING`, `PROOF_ARCHIVE_MB` (default 100, at most 200: the seeded photos and their imported copies share one owner's 512 MiB).
 - **Sampling and format:** `PROOF_SAMPLES`, `PROOF_SAFARI_FORMAT`.
 - **App URL:** `PROOF_APP_URL`.
 - **Replay a pre-fix client:** `PROOF_CLIENT_PAGE_SIZE=0` reads the map unranged, as before #756; `PROOF_SEARCH_MIN_LENGTH=2` sends `'Öl'`, as before #779.

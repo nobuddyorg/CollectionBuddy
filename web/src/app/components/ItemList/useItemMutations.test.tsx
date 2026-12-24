@@ -496,6 +496,28 @@ describe('useItemMutations saveEdit', () => {
     consoleError.mockRestore();
   });
 
+  // Another try changes nothing, so the message has to say what would.
+  it('names the text limit when an edit would pass it', async () => {
+    vi.mocked(updateItem).mockResolvedValue({
+      data: null,
+      error: { code: 'PT507', message: 'text quota of 10 MiB reached' },
+    } as never);
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    const { result } = renderHarness([item('a')]);
+
+    await act(async () => {
+      await result.current.saveEdit('a', EMPTY_ITEM_FORM_VALUES);
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The limit of 10 MiB of text is reached. Shorten or delete entries to make room.',
+    );
+    consoleError.mockRestore();
+  });
+
   it('reports an error when the save answers with no row and no error', async () => {
     vi.mocked(updateItem).mockResolvedValue({
       data: null,

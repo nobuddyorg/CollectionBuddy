@@ -16,8 +16,8 @@ import {
   reseedSingle,
 } from './collectors';
 
-// 0025_photo_ceilings_fit_the_plan.sql: 256 MiB per owner; a row whose path holds no object counts as the 5 MiB bucket cap.
-const OWNER_QUOTA_BYTES = 268_435_456;
+// 0046_bound_text_and_photo_count.sql: 512 MiB per owner; a row whose path holds no object counts as the 5 MiB bucket cap.
+const OWNER_QUOTA_BYTES = 536_870_912;
 const UNSTORED_ROW_BYTES = 5_242_880;
 // More than importCategory.ts runs at once (6), so a pool that stopped uploads fewer than all of them.
 const PHOTOS = 8;
@@ -186,7 +186,7 @@ test.describe('importing into a full photo quota', () => {
       { timeout: 60_000 },
     );
     await expect(app.toast.locators.alert).toContainText(
-      `${PHOTOS} of ${PHOTOS} photographs were not imported: the limit of 256 MiB of photographs is reached. Delete some to make room.`,
+      `${PHOTOS} of ${PHOTOS} photographs were not imported: the limit of 512 MiB or 10,000 photographs is reached. Delete some to make room.`,
     );
     // Full size and thumbnail of the photographs already in flight, none after.
     expect(uploads.length).toBeLessThanOrEqual(IN_FLIGHT * 2);

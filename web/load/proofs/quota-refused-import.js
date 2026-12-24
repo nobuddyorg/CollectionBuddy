@@ -23,8 +23,8 @@ import {
   proofSummary,
 } from './lib/report.js';
 
-// 0025_photo_ceilings_fit_the_plan.sql: 256 MiB of photographs and thumbnails; a row whose object is missing counts as the bucket's 5 MiB cap.
-const QUOTA_BYTES = 268435456;
+// 0046_bound_text_and_photo_count.sql: 512 MiB of photographs and thumbnails; a row whose object is missing counts as the bucket's 5 MiB cap.
+const QUOTA_BYTES = 536870912;
 const FALLBACK_BYTES = 5242880;
 const FALLBACK_ROWS = Math.floor(QUOTA_BYTES / FALLBACK_BYTES);
 // importPhoto.ts PHOTO_UPLOAD_ATTEMPTS and PHOTO_UPLOAD_RETRY_BASE_MS.
@@ -96,7 +96,7 @@ function seedFullQuota(owner) {
     }),
   });
 
-  // 51 rows at the 5 MiB fallback, then one real object that leaves room for exactly FITTING photographs with thumbnails.
+  // 102 rows at the 5 MiB fallback, then one real object that leaves room for exactly FITTING photographs with thumbnails.
   const fallbackRows = Array.from({ length: FALLBACK_ROWS }, () => ({
     item_id: fillerItem,
     path_full: `${owner.userId}/${fillerItem}/${crypto.randomUUID()}.webp`,
