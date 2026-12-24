@@ -396,6 +396,8 @@
     "ready_one": "{count} Vorschlag – wähle ihn aus, wenn du ihn übernehmen willst.",
     "all_used": "Alle Vorschläge sind übernommen.",
     "nothing": "Auf dem Foto wurde nichts erkannt, das sich vorschlagen lässt.",
+    "choose_title": "Titel – wähle einen aus",
+    "swap_title": "Stattdessen ein anderer Titel",
     "tag": "Tag",
     "new_tag": "neu",
     "text": "Text",

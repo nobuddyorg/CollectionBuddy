@@ -228,6 +228,7 @@ describe('ItemForm suggestions from a photo', () => {
       kind: 'answered',
       suggestion: {
         title: 'Wilhelm II',
+        other_titles: [],
         place: 'Berlin',
         tags: ['Silver'],
         text: '5 MARK',

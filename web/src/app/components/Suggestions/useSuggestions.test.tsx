@@ -30,6 +30,7 @@ const request = (
 
 const suggestion = (tag: string): Suggestion => ({
   title: null,
+  other_titles: [],
   place: null,
   tags: [tag],
   text: null,

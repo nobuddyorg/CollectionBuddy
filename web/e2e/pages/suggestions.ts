@@ -8,7 +8,8 @@ interface Suggestions {
     suggest(): Promise<void>;
     useAll(): Promise<void>;
     useTag(tag: string): Promise<void>;
-    useTitle(): Promise<void>;
+    /** Taps the name with this text: the only one, one of several, or one to swap to. */
+    useTitle(title: string): Promise<void>;
   };
   locators: {
     buttons: {
@@ -20,11 +21,14 @@ interface Suggestions {
       place: Locator;
       tags: Locator;
       text: Locator;
-      title: Locator;
+      /** Each name on offer, best first. */
+      titles: Locator;
     };
     /** Why a source gave no suggestions. */
     failures: Locator;
     fileInput: Locator;
+    /** The box around several names; absent around a lone one. */
+    names: Locator;
     /** How many suggestions are left today, or that none are. */
     quota: Locator;
     /** That none are left today, and when they start again. */
@@ -48,10 +52,11 @@ export function initSuggestions(page: Page): Suggestions {
       place: root.getByTestId('suggestion-place'),
       tags: root.getByTestId('suggestion-tag'),
       text: root.getByTestId('suggestion-text'),
-      title: root.getByTestId('suggestion-title'),
+      titles: root.getByTestId('suggestion-title'),
     },
     failures: root.getByTestId('suggestions-failure'),
     fileInput: root.getByTestId('suggestions-choose-photo'),
+    names: root.getByTestId('suggestion-names'),
     quota: root.getByTestId('suggestions-quota'),
     spent: root.getByTestId('suggestions-spent'),
     status: root.getByTestId('suggestions-status'),
@@ -73,8 +78,8 @@ export function initSuggestions(page: Page): Suggestions {
     useTag: async (tag: string) => {
       await tagChip(tag).click();
     },
-    useTitle: async () => {
-      await locators.chips.title.click();
+    useTitle: async (title: string) => {
+      await locators.chips.titles.filter({ hasText: title }).click();
     },
   };
   const newMark = (tag: string) => tagChip(tag).getByTestId('suggestion-new');

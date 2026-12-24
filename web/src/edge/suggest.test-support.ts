@@ -23,6 +23,7 @@ export const WEBP = Uint8Array.from('RIFF\x04\x00\x00\x00WEBPVP8 ', (letter) =>
 export const answerWith = (change: Record<string, unknown> = {}) => ({
   text: { value: '5 MARK / 1913', confidence: 0.95 },
   title: { value: 'Kaiser Wilhelm II. 1913', confidence: 0.9 },
+  other_titles: ['Reichsadler'],
   tags: [
     { value: 'Silber', confidence: 0.8 },
     { value: 'Kaiserreich', confidence: 0.7 },

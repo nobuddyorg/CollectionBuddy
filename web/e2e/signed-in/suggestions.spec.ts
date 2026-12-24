@@ -117,6 +117,7 @@ test.describe('suggestions from a photo', () => {
     const asked = await answerSuggest(page, {
       json: {
         title,
+        other_titles: [],
         place: 'Berlin',
         tags: ['silber', 'Kaiserreich', 'Fundbüro'],
         text: '5 MARK / 1913',
@@ -144,7 +145,8 @@ test.describe('suggestions from a photo', () => {
       await expect(app.form.locators.inputs.title).toHaveValue('');
       await expectNoSeriousA11yViolations(page, testInfo);
 
-      await suggestions.do.useTitle();
+      await expect(suggestions.locators.names).toHaveCount(0);
+      await suggestions.do.useTitle(title);
       await expect(app.form.locators.inputs.title).toHaveValue(title);
       await suggestions.do.useTag('Silber');
       await expect(app.form.tag('Silber')).toBeVisible();
@@ -175,6 +177,67 @@ test.describe('suggestions from a photo', () => {
     }
   });
 
+  test('offer several names as one choice: the second is taken, the rest filled in beside it, and the entry saved under it', async ({
+    on,
+    page,
+  }, testInfo) => {
+    const app = on(page);
+    const { suggestions } = app;
+    const second = uniqueName('Wappen Elsass');
+    await answerGeocoder(page, [photonFeature('Elsass', [7.5, 48.3])]);
+    await answerSuggest(page, {
+      json: {
+        title: 'Storch in Elsass',
+        other_titles: [second],
+        place: 'Elsass',
+        tags: ['Tier'],
+        text: 'Alsace',
+      },
+    });
+    await turnOnSuggestions(app, page);
+    try {
+      await app.catalogue.do.openEntryForm();
+      await suggestions.do.choosePhoto(
+        await itemPhoto(page, testInfo.outputPath('medal.png')),
+      );
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.status).toHaveText(/^4 suggestions/);
+      await expect(suggestions.locators.names).toHaveAccessibleName(
+        'Title – choose one',
+      );
+      await expect(suggestions.locators.chips.titles).toHaveText([
+        'Storch in Elsass',
+        second,
+      ]);
+      await expectNoSeriousA11yViolations(page, testInfo);
+
+      await suggestions.do.useTitle(second);
+
+      const { title } = app.form.locators.inputs;
+      await expect(title).toHaveValue(second);
+      await expect(suggestions.locators.chips.titles).toHaveText([
+        'Storch in Elsass',
+      ]);
+      await suggestions.do.useAll();
+      await expect(title).toHaveValue(second);
+      await expect(suggestions.locators.status).toHaveText(
+        'Every suggestion is used.',
+      );
+      await suggestions.do.useTitle('Storch in Elsass');
+      await expect(title).toHaveValue('Storch in Elsass');
+      await suggestions.do.useTitle(second);
+      await app.form.do.submit();
+
+      const card = app.catalogue.card(second);
+      await expect(card.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+      await expect(card.locators.place).toHaveText('Elsass');
+    } finally {
+      await removeEntriesTitled(second);
+    }
+  });
+
   for (const { from, scrolled, height } of [
     { from: 'the top', scrolled: 0, height: 700 },
     // As high as the screen above an open keyboard, where the browser would anchor by itself.
@@ -193,6 +256,7 @@ test.describe('suggestions from a photo', () => {
         when: answer.promise,
         json: {
           title: 'Kaiser Wilhelm II. 1913',
+          other_titles: ['Reichsadler', 'Preußen 1913'],
           place: 'Berlin',
           tags: ['Silber', 'Kaiserreich', 'Preußen'],
           text: '5 MARK / 1913',

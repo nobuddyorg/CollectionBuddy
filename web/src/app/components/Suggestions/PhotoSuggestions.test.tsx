@@ -33,6 +33,7 @@ const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
 
 const suggestion = (parts: Partial<Suggestion>): Suggestion => ({
   title: null,
+  other_titles: [],
   place: null,
   tags: [],
   text: null,
@@ -308,6 +309,56 @@ describe('PhotoSuggestions', () => {
       description: '5 MARK',
     });
     expect(chipTexts()).toEqual([]);
+    expect(status()).toHaveTextContent('Every suggestion is used.');
+  });
+
+  it('offers several names as one choice, best first, and the others to swap to', async () => {
+    turnOnSuggestions();
+    readsSuggestion({
+      ...WILHELM,
+      other_titles: ['Imperial eagle', 'Coin 5 Mark'],
+    });
+    renderForm();
+    await press('Suggest');
+
+    const names = () => screen.getByTestId('suggestion-names');
+    expect(names()).toHaveAccessibleName('Title – choose one');
+    expect(chipTexts().slice(0, 4)).toEqual([
+      'Wilhelm II 1913',
+      'Imperial eagle',
+      '5 Mark',
+      'PlaceBerlin',
+    ]);
+    expect(status()).toHaveTextContent('5 suggestions');
+
+    await press('Imperial eagle');
+    expect(fields().title).toBe('Imperial eagle');
+    expect(names()).toHaveAccessibleName('A different title instead');
+    expect(status()).toHaveTextContent('4 suggestions');
+
+    await userEvent.click(screen.getByTestId('suggestions-use-all'));
+    expect(fields().title).toBe('Imperial eagle');
+    expect(status()).toHaveTextContent('Every suggestion is used.');
+    expect(chipTexts()).toEqual(['Wilhelm II 1913', '5 Mark']);
+
+    await press('5 Mark');
+    expect(fields().title).toBe('5 Mark');
+    expect(chipTexts()).toEqual(['Wilhelm II 1913', 'Imperial eagle']);
+    expect(screen.getByTestId('suggestions')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it('takes the best of several names with all the rest', async () => {
+    turnOnSuggestions();
+    readsSuggestion({ ...WILHELM, other_titles: ['Imperial eagle'] });
+    renderForm();
+    await press('Suggest');
+
+    await userEvent.click(await screen.findByTestId('suggestions-use-all'));
+
+    expect(fields().title).toBe('Wilhelm II 1913');
+    expect(chipTexts()).toEqual(['Imperial eagle']);
     expect(status()).toHaveTextContent('Every suggestion is used.');
   });
 

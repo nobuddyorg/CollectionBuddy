@@ -10,7 +10,10 @@ type SuggestedTag = {
 
 /** What is on offer for the form, each part a chip of its own. */
 export type Chips = {
+  /** Names to choose from, best first, while the form has taken none. */
   titles: string[];
+  /** Names to swap to once it has. */
+  otherTitles: string[];
   places: string[];
   tags: SuggestedTag[];
   texts: string[];
@@ -28,6 +31,9 @@ export const MAX_TAG_CHIPS = 8;
 
 // What German and English add to a word for more than one: Münze and Münzen, coin and coins.
 const PLURAL_ENDINGS = ['', 'n', 'en', 'e', 'er', 's', 'es'];
+
+// What may stand between the kind and the name: "Medaille Rheinfall", "Medaille: Rheinfall", "Medaille – Rheinfall".
+const GAP = /[:,]?\s+(?:[–—-]\s+)?/g;
 
 const fold = (text: string) => text.trim().toLowerCase();
 
@@ -51,6 +57,30 @@ function distinct(values: (string | null)[]): string[] {
   return kept;
 }
 
+/** The name without the collection's kind in front, unless it is nothing else: every entry there is one. */
+function withoutKind(name: string, collection: string): string {
+  const trimmed = name.trim();
+  const gap = [...trimmed.matchAll(GAP)].find(({ index }) =>
+    sameKind(trimmed.slice(0, index), collection),
+  );
+  return gap ? trimmed.slice(gap.index + gap[0].length) : trimmed;
+}
+
+/** Each suggestion's title and then its further names, without those that say no more than the collection or a tag does. */
+function namesOf(
+  suggestions: Suggestion[],
+  { collection, tags }: { collection: string; tags: string[] },
+): string[] {
+  return distinct(
+    suggestions.flatMap(({ title, other_titles }) => [
+      title === null ? null : withoutKind(title, collection),
+      ...other_titles
+        .map((name) => withoutKind(name, collection))
+        .filter((name) => !sameKind(name, collection) && !isAmong(name, tags)),
+    ]),
+  );
+}
+
 /** The on-device suggestion first, then the model's: each tag once, in the collection's spelling, without its kind. */
 export function mergeSuggestions({
   similar,
@@ -68,14 +98,17 @@ export function mergeSuggestions({
 }): Chips {
   const all = [...similar, ...read];
   const known = [...knownTags, ...similar.flatMap(({ tags }) => tags)];
-  const tags = all
-    .flatMap((suggestion) => suggestion.tags)
-    .map((tag) => storedSpelling(tag, known))
-    .filter((tag) => !sameKind(tag, collection));
+  const tags = distinct(
+    all
+      .flatMap((suggestion) => suggestion.tags)
+      .map((tag) => storedSpelling(tag, known))
+      .filter((tag) => !sameKind(tag, collection)),
+  );
   return {
-    titles: distinct(all.map(({ title }) => title)),
+    titles: namesOf(all, { collection, tags }),
+    otherTitles: [],
     places: distinct(all.map(({ place }) => place)),
-    tags: distinct(tags)
+    tags: tags
       .slice(0, MAX_TAG_CHIPS)
       .map((tag) => ({ tag, isNew: !known.includes(tag) })),
     texts: distinct(all.map(({ text }) => text)),
@@ -88,10 +121,26 @@ export function withText(description: string, text: string): string {
   return written ? `${written}\n\n${text}` : text;
 }
 
-/** The chips the form has a use for: a place it took answers for every other, and a text needs room. */
+/** The names on offer besides the form's own, to choose from or, once one was taken, to swap to. */
+function namesLeft(
+  { titles, otherTitles }: Chips,
+  title: string,
+): Pick<Chips, 'titles' | 'otherTitles'> {
+  if (titles.length > 0 && !isAmong(title, titles)) {
+    return { titles, otherTitles: [] };
+  }
+  return {
+    titles: [],
+    otherTitles: [...titles, ...otherTitles].filter(
+      (name) => fold(name) !== fold(title),
+    ),
+  };
+}
+
+/** The chips the form has a use for: a place it took answers for every other, a name can still be swapped, and a text needs room. */
 export function chipsLeft(chips: Chips, form: FormFields): Chips {
   return {
-    titles: isAmong(form.title, chips.titles) ? [] : chips.titles,
+    ...namesLeft(chips, form.title),
     places: isAmong(form.place, chips.places) ? [] : chips.places,
     tags: chips.tags
       .filter(({ tag }) => !isAmong(tag, form.tags))
@@ -104,10 +153,11 @@ export function chipsLeft(chips: Chips, form: FormFields): Chips {
   };
 }
 
-export const chipCount = ({ titles, places, tags, texts }: Chips): number =>
-  titles.length + places.length + tags.length + texts.length;
+/** How much there is to take: the names are one choice, and nothing any more once one of them is taken. */
+export const countToTake = ({ titles, places, tags, texts }: Chips): number =>
+  Math.min(titles.length, 1) + places.length + tags.length + texts.length;
 
-/** The form with every chip used, the first place where there are two. */
+/** The form with everything taken: the first name and the first place where there are several, and no swap of a name already taken. */
 export function withAll(form: FormFields, chips: Chips): FormFields {
   return {
     title: chips.titles.at(0) ?? form.title,

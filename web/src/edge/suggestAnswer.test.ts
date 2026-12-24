@@ -11,6 +11,7 @@ describe('an answer in the shape asked for', () => {
   test('is taken as JSON text or already parsed', () => {
     const expected = {
       title: 'Kaiser Wilhelm II. 1913',
+      other_titles: ['Reichsadler'],
       place: 'Berlin',
       tags: ['Silber', 'Kaiserreich'],
       text: '5 MARK / 1913',
@@ -26,12 +27,14 @@ describe('an answer in the shape asked for', () => {
     const empty = {
       text: NOT_READ,
       title: NOT_READ,
+      other_titles: [],
       place: NOT_READ,
       tags: [],
     };
 
     expect(suggestionFrom(empty, 'Münzen')).toEqual({
       title: null,
+      other_titles: [],
       place: null,
       tags: [],
       text: null,
@@ -51,6 +54,7 @@ describe('an answer in the shape asked for', () => {
 
     expect(suggestionFrom(answer, 'Münzen')).toEqual({
       title: null,
+      other_titles: [],
       place: 'Berlin',
       tags: ['Silber'],
       text: null,
@@ -76,11 +80,13 @@ describe('an answer in the shape asked for', () => {
   test('is trimmed', () => {
     const answer = answerWith({
       title: sure(' Kaiser\n'),
+      other_titles: [' Reichsadler '],
       tags: [sure(' a ')],
     });
 
     expect(suggestionFrom(answer, 'Münzen')).toMatchObject({
       title: 'Kaiser',
+      other_titles: ['Reichsadler'],
       tags: ['a'],
     });
   });
@@ -88,12 +94,38 @@ describe('an answer in the shape asked for', () => {
   test('may use every character it is given', () => {
     const answer = answerWith({
       title: sure('x'.repeat(300)),
+      other_titles: ['y'.repeat(300)],
       place: sure('x'.repeat(500)),
       text: sure('x'.repeat(1000)),
       tags: [sure('x'.repeat(100))],
     });
 
     expect(suggestionFrom(answer, 'Münzen').title).toHaveLength(300);
+  });
+
+  test('loses a further name that repeats the title, the collection, a tag or another name', () => {
+    const named = (...other_titles: string[]) =>
+      suggestionFrom(answerWith({ other_titles }), 'Münzen').other_titles;
+
+    expect(named('kaiser wilhelm ii. 1913', 'Adler')).toEqual(['Adler']);
+    expect(named(' münzen', 'Adler')).toEqual(['Adler']);
+    expect(named('silber', 'KAISERREICH')).toEqual([]);
+    expect(named('Adler', 'adler ')).toEqual(['Adler']);
+  });
+
+  test('keeps a further name that repeats only a tag it is not sure of', () => {
+    const answer = answerWith({
+      other_titles: ['Adler'],
+      tags: [{ value: 'Adler', confidence: 0.1 }],
+    });
+
+    expect(suggestionFrom(answer, 'Münzen').other_titles).toEqual(['Adler']);
+  });
+
+  test('may give two further names, in its order', () => {
+    const answer = answerWith({ other_titles: ['b', 'a'] });
+
+    expect(suggestionFrom(answer, 'Münzen').other_titles).toEqual(['b', 'a']);
   });
 
   test('may name five tags', () => {
@@ -131,6 +163,19 @@ describe('any other answer', () => {
     ['a number for a name', answerWith({ title: sure(1913) })],
     ['a blank name', answerWith({ title: sure(' ') })],
     ['a name too long', answerWith({ title: sure('x'.repeat(301)) })],
+    ['no further names', { ...answerWith(), other_titles: undefined }],
+    ['further names that are null', answerWith({ other_titles: null })],
+    ['further names that are no list', answerWith({ other_titles: 'Adler' })],
+    ['three further names', answerWith({ other_titles: ['a', 'b', 'c'] })],
+    [
+      'a further name with confidence',
+      answerWith({ other_titles: [sure('a')] }),
+    ],
+    ['a blank further name', answerWith({ other_titles: [' '] })],
+    [
+      'a further name too long',
+      answerWith({ other_titles: ['x'.repeat(301)] }),
+    ],
     ['a place too long', answerWith({ place: sure('x'.repeat(501)) })],
     ['a text too long', answerWith({ text: sure('x'.repeat(1001)) })],
     ['a tag too long', answerWith({ tags: [sure('x'.repeat(101))] })],

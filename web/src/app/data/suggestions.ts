@@ -5,6 +5,8 @@ import type { QuotaOwner } from './suggestionsLeft';
 /** What the `suggest` function reads from a photo; null or empty where it is not sure. */
 export type Suggestion = {
   title: string | null;
+  /** Further names for the same item, best first. */
+  other_titles: string[];
   place: string | null;
   tags: string[];
   text: string | null;

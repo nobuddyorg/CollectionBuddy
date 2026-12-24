@@ -396,6 +396,8 @@
     "ready_one": "{count} suggestion – pick it if you want to use it.",
     "all_used": "Every suggestion is used.",
     "nothing": "Nothing was recognised in the photo that could be suggested.",
+    "choose_title": "Title – choose one",
+    "swap_title": "A different title instead",
     "tag": "Tag",
     "new_tag": "new",
     "text": "Text",

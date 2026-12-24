@@ -12,6 +12,7 @@ const photo = new File(['a large photo'], 'aunt-erna.jpg', {
 const reduced = new File(['small'], 'aunt-erna.jpg', { type: 'image/webp' });
 const suggestion: Suggestion = {
   title: 'Wilhelm II 1913',
+  other_titles: ['Imperial eagle'],
   place: 'Berlin',
   tags: ['Silver'],
   text: '5 MARK',

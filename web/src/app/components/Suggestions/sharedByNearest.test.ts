@@ -11,6 +11,7 @@ describe('sharedByNearest', () => {
   it('suggests nothing without a similar entry', () => {
     expect(sharedByNearest([])).toEqual({
       title: null,
+      other_titles: [],
       place: null,
       tags: [],
       text: null,
@@ -20,6 +21,7 @@ describe('sharedByNearest', () => {
   it('takes over all a single similar entry has', () => {
     expect(sharedByNearest([near(['silver', 'empire'], 'Berlin')])).toEqual({
       title: null,
+      other_titles: [],
       place: 'Berlin',
       tags: ['silver', 'empire'],
       text: null,

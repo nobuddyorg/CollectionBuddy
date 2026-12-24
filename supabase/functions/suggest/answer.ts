@@ -1,8 +1,10 @@
-import { MAX_SUGGESTED_TAGS } from './prompt.ts';
+import { MAX_OTHER_TITLES, MAX_SUGGESTED_TAGS } from './prompt.ts';
 import { Refusal } from './refusal.ts';
 
 export type Suggestion = {
   title: string | null;
+  /** Further names for the same item, best first; empty without a title. */
+  other_titles: string[];
   place: string | null;
   tags: string[];
   text: string | null;
@@ -29,14 +31,18 @@ function exactly(value: unknown, keys: string[]): Record<string, unknown> {
   return value;
 }
 
+function checkText(value: unknown, maxLength: number): string {
+  if (typeof value !== 'string' || !value.trim() || value.length > maxLength)
+    throw invalid();
+  return value.trim();
+}
+
 function checkField(field: unknown, maxLength: number): Field {
   const { value, confidence } = exactly(field, ['value', 'confidence']);
   if (typeof confidence !== 'number' || !(confidence >= 0 && confidence <= 1))
     throw invalid();
   if (value === null) return { value, confidence };
-  if (typeof value !== 'string' || !value.trim() || value.length > maxLength)
-    throw invalid();
-  return { value: value.trim(), confidence };
+  return { value: checkText(value, maxLength), confidence };
 }
 
 const sureOf = ({ value, confidence }: Field) =>
@@ -51,17 +57,20 @@ function checkTags(tags: unknown): Field[] {
   return fields;
 }
 
-/** The tags the model is sure of, each once, without one that only says what the collection's name does. */
-function usefulTags(fields: Field[], collection: string): string[] {
-  const seen = new Set([folded(collection)]);
-  return fields
-    .map(sureOf)
-    .filter((tag) => tag !== null)
-    .filter((tag) => {
-      const known = seen.has(folded(tag));
-      seen.add(folded(tag));
-      return !known;
-    });
+function checkOtherTitles(titles: unknown): string[] {
+  if (!Array.isArray(titles) || titles.length > MAX_OTHER_TITLES)
+    throw invalid();
+  return titles.map((title) => checkText(title, MAX_LENGTH.title));
+}
+
+/** Each of `values` once, whatever its case, and none that `said` has already. */
+function withoutRepeats(values: string[], said: string[]): string[] {
+  const seen = new Set(said.map(folded));
+  return values.filter((value) => {
+    const known = seen.has(folded(value));
+    seen.add(folded(value));
+    return !known;
+  });
 }
 
 function parseJson(answer: unknown): unknown {
@@ -78,16 +87,29 @@ export function suggestionFrom(
   answer: unknown,
   collection: string,
 ): Suggestion {
-  const { title, place, tags, text } = exactly(parseJson(answer), [
+  const answered = exactly(parseJson(answer), [
     'text',
     'title',
+    'other_titles',
     'tags',
     'place',
   ]);
+  const title = sureOf(checkField(answered.title, MAX_LENGTH.title));
+  const otherTitles = checkOtherTitles(answered.other_titles);
+  const sureTags = checkTags(answered.tags)
+    .map(sureOf)
+    .filter((tag) => tag !== null);
+  // A tag that only says what the collection's name does helps nobody find anything.
+  const tags = withoutRepeats(sureTags, [collection]);
   return {
-    title: sureOf(checkField(title, MAX_LENGTH.title)),
-    place: sureOf(checkField(place, MAX_LENGTH.place)),
-    tags: usefulTags(checkTags(tags), collection),
-    text: sureOf(checkField(text, MAX_LENGTH.text)),
+    title,
+    // They come without a confidence of their own, so an unsure title takes them along.
+    other_titles:
+      title === null
+        ? []
+        : withoutRepeats(otherTitles, [title, collection, ...tags]),
+    place: sureOf(checkField(answered.place, MAX_LENGTH.place)),
+    tags,
+    text: sureOf(checkField(answered.text, MAX_LENGTH.text)),
   };
 }

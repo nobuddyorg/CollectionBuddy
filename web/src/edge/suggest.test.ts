@@ -49,6 +49,7 @@ describe('a suggestion', () => {
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
     expect(await response.json()).toEqual({
       title: 'Kaiser Wilhelm II. 1913',
+      other_titles: ['Reichsadler'],
       place: 'Berlin',
       tags: ['Silber', 'Kaiserreich'],
       text: '5 MARK / 1913',
@@ -82,10 +83,15 @@ describe('a suggestion', () => {
           properties: {
             text: optional,
             title: optional,
+            other_titles: {
+              type: 'array',
+              maxItems: 2,
+              items: { type: 'string' },
+            },
             tags: { type: 'array', maxItems: 5, items: field('string') },
             place: optional,
           },
-          required: ['text', 'title', 'tags', 'place'],
+          required: ['text', 'title', 'other_titles', 'tags', 'place'],
           additionalProperties: false,
         },
       },
@@ -154,6 +160,7 @@ describe('a suggestion', () => {
 
     const system = askedOfModel().messages[0].content;
     expect(system).toContain(`a short name in ${name},`);
+    expect(system).toContain(`further names in ${name} `);
     expect(system).toContain(`short ${name} keywords`);
     expect(system).toContain(`map search, in ${name}.`);
     expect(system).toContain('copied exactly in their original language');

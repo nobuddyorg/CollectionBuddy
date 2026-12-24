@@ -33,7 +33,7 @@ export function SuggestionStatus({
   left,
 }: {
   sources: SuggestionSources;
-  /** Suggestions there were, whether or not the form took them. */
+  /** Suggestions there were, whether or not the form took them; several names for a title are one. */
   offered: number;
   /** Suggestions the form has not taken yet. */
   left: number;

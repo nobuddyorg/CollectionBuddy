@@ -10,8 +10,8 @@ import { Spinner } from '../ui/Spinner';
 import { SuggestionChips } from './SuggestionChips';
 import { anyWorking, SuggestionStatus } from './SuggestionStatus';
 import {
-  chipCount,
   chipsLeft,
+  countToTake,
   mergeSuggestions,
   type FormFields,
 } from './suggestionChips';
@@ -59,13 +59,13 @@ export function PhotoStep({
     knownTags,
   });
   const chips = chipsLeft(chipsLeft(offered, form), taken);
-  const left = chipCount(chips);
+  const left = countToTake(chips);
   // The note then says what Suggest still does.
   const spent = noteId !== undefined && quota.quota.kind === 'spent';
   const blocked = working || !(uses.similar || uses.read);
   const step = useRef<HTMLDivElement>(null);
   // A used chip disappears, and the focus it had with it.
-  useKeptFocus(String(left), step);
+  useKeptFocus(JSON.stringify(chips), step);
 
   const askOnce = () => {
     if (blocked) return;
@@ -119,10 +119,12 @@ export function PhotoStep({
       )}
       <SuggestionStatus
         sources={sources}
-        offered={chipCount(offered)}
+        offered={countToTake(offered)}
         left={left}
       />
-      {left > 0 && <SuggestionChips chips={chips} form={form} onFill={take} />}
+      {(left > 0 || chips.otherTitles.length > 0) && (
+        <SuggestionChips chips={chips} form={form} onFill={take} />
+      )}
     </div>
   );
 }

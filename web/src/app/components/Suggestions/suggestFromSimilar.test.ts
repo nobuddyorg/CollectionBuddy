@@ -39,7 +39,13 @@ const finds = (result: LookupResult) =>
 const suggest = () =>
   suggestFromSimilar({ photo, categoryId: 'coins' }, signal);
 
-const NOTHING = { title: null, place: null, tags: [], text: null };
+const NOTHING = {
+  title: null,
+  other_titles: [],
+  place: null,
+  tags: [],
+  text: null,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { Suggestion } from '../../data/suggestions';
 import { MAX_DESCRIPTION_LENGTH, MAX_TAGS } from '../../lib/textLimits';
 import {
-  chipCount,
   chipsLeft,
+  countToTake,
   MAX_TAG_CHIPS,
   mergeSuggestions,
   withAll,
@@ -16,6 +16,7 @@ import {
 
 const suggestion = (parts: Partial<Suggestion>): Suggestion => ({
   title: null,
+  other_titles: [],
   place: null,
   tags: [],
   text: null,
@@ -35,7 +36,13 @@ const merge = (
 
 const tagsOf = (chips: Chips) => chips.tags.map(({ tag }) => tag);
 
-const NO_CHIPS: Chips = { titles: [], places: [], tags: [], texts: [] };
+const NO_CHIPS: Chips = {
+  titles: [],
+  otherTitles: [],
+  places: [],
+  tags: [],
+  texts: [],
+};
 const EMPTY_FORM: FormFields = {
   title: '',
   place: '',
@@ -66,6 +73,7 @@ describe('mergeSuggestions', () => {
       }),
     ).toEqual({
       titles: ['Wilhelm II 1913'],
+      otherTitles: [],
       places: ['Berlin', 'Prussia'],
       tags: [known('Silver'), known('Empire')],
       texts: ['5 MARK'],
@@ -151,6 +159,77 @@ describe('mergeSuggestions', () => {
   });
 });
 
+describe('the names of mergeSuggestions', () => {
+  const titlesIn = (collection: string, parts: Partial<Suggestion>) =>
+    merge({ collection, read: [suggestion(parts)] }).titles;
+
+  it('come in the model’s order, each once', () => {
+    expect(
+      titlesIn('Medaillen', {
+        title: 'Storch in Elsass',
+        other_titles: ['Wappen Elsass', 'storch in elsass'],
+      }),
+    ).toEqual(['Storch in Elsass', 'Wappen Elsass']);
+  });
+
+  it.each([
+    ['Medaillen', 'Medaille U-Boot Typ XXI', 'U-Boot Typ XXI'],
+    ['Medaillen', 'MEDAILLEN Rheinfall', 'Rheinfall'],
+    ['Medaillen', ' Medaille: Rheinfall ', 'Rheinfall'],
+    ['Medaillen', 'Medaille, Rheinfall', 'Rheinfall'],
+    ['Medaillen', 'Medaille – Rheinfall', 'Rheinfall'],
+    ['Medaillen', 'Medaille  –  Rheinfall', 'Rheinfall'],
+    ['Coins', 'Coin - Roman eagle, 1913', 'Roman eagle, 1913'],
+    ['Alte Münzen', 'Alte Münze Berlin', 'Berlin'],
+    // Not capitalised: what follows need not be a name.
+    ['Medaillen', 'Medaille mit Adler', 'mit Adler'],
+  ])('in “%s” turn “%s” into “%s”', (collection, name, shown) => {
+    expect(titlesIn(collection, { title: name })).toEqual([shown]);
+    expect(
+      titlesIn(collection, { title: 'Adler', other_titles: [name] }),
+    ).toEqual(['Adler', shown]);
+  });
+
+  it.each([
+    ['only starts like the kind', 'Medaillenset Rheinfall'],
+    ['joins the kind to another word', 'Medaillen-Set Rheinfall'],
+    ['has the kind further on', 'Rheinfall Medaille'],
+    ['is nothing but the kind', 'Medaille'],
+    ['is another kind', 'Münze Rheinfall'],
+  ])('keep a title that %s', (_, title) => {
+    expect(titlesIn('Medaillen', { title })).toEqual([title]);
+  });
+
+  it('are one where they differ only by the kind', () => {
+    expect(
+      titlesIn('Medaillen', {
+        title: 'Medaille Rheinfall',
+        other_titles: ['Rheinfall'],
+      }),
+    ).toEqual(['Rheinfall']);
+  });
+
+  it('leave out a further name that is only the kind or a tag on offer, but never the title', () => {
+    const parts = { title: 'Elsass', tags: ['elsass', 'Tier'] };
+
+    expect(
+      titlesIn('Medaillen', {
+        ...parts,
+        other_titles: ['Medaille', 'Medaille Tier'],
+      }),
+    ).toEqual(['Elsass']);
+  });
+
+  it('leave out a further name that is a tag of a similar entry', () => {
+    const { titles } = merge({
+      similar: [suggestion({ tags: ['Eagle'] })],
+      read: [suggestion({ title: 'Wilhelm II', other_titles: ['eagle'] })],
+    });
+
+    expect(titles).toEqual(['Wilhelm II']);
+  });
+});
+
 describe('withText', () => {
   it('starts an empty description, and follows a written one after a blank line', () => {
     expect(withText(' \n', '5 MARK')).toBe('5 MARK');
@@ -163,6 +242,7 @@ describe('withText', () => {
 describe('chipsLeft', () => {
   const chips: Chips = {
     titles: ['Wilhelm II'],
+    otherTitles: [],
     places: ['Berlin', 'Prussia'],
     tags: [known('Silver'), known('Empire')],
     texts: ['5 MARK'],
@@ -194,6 +274,40 @@ describe('chipsLeft', () => {
     expect(left.places).toEqual(['Berlin', 'Prussia']);
   });
 
+  it('offers the names not taken to swap to, best first, whichever was taken', () => {
+    const named = { ...chips, titles: ['Stork', 'Alsace', 'Arms'] };
+    const swaps = (title: string) => {
+      const { titles, otherTitles } = chipsLeft(named, {
+        ...EMPTY_FORM,
+        title,
+      });
+      expect(titles).toEqual([]);
+      return otherTitles;
+    };
+
+    expect(swaps('alsace ')).toEqual(['Stork', 'Arms']);
+    expect(swaps('Stork')).toEqual(['Alsace', 'Arms']);
+  });
+
+  it('goes on offering a swap when the name taken is corrected, or another typed', () => {
+    const named = { ...chips, titles: ['Stork', 'Alsace', 'Arms'] };
+    const left = (form: string, taken: string) =>
+      chipsLeft(chipsLeft(named, { ...EMPTY_FORM, title: form }), {
+        ...EMPTY_FORM,
+        title: taken,
+      });
+
+    expect(left('Two storks', 'Stork')).toMatchObject({
+      titles: [],
+      otherTitles: ['Alsace', 'Arms'],
+    });
+    expect(left('Alsace', 'Stork').otherTitles).toEqual(['Arms']);
+    expect(left('Two storks', '')).toMatchObject({
+      titles: ['Stork', 'Alsace', 'Arms'],
+      otherTitles: [],
+    });
+  });
+
   it('offers no more tags than the entry has room for', () => {
     const tags = Array.from({ length: MAX_TAGS - 1 }, (_, n) => `tag${n}`);
 
@@ -216,10 +330,16 @@ describe('chipsLeft', () => {
   });
 });
 
-describe('chipCount', () => {
-  it('counts every chip', () => {
+describe('countToTake', () => {
+  it('counts several names as one, and none to swap to', () => {
+    expect(countToTake({ ...NO_CHIPS, titles: ['a', 'b', 'c'] })).toBe(1);
+    expect(countToTake({ ...NO_CHIPS, otherTitles: ['b', 'c'] })).toBe(0);
+  });
+
+  it('counts every other chip', () => {
     expect(
-      chipCount({
+      countToTake({
+        ...NO_CHIPS,
         titles: ['a'],
         places: ['b', 'c'],
         tags: [known('d'), known('e'), known('f')],
@@ -240,7 +360,8 @@ describe('withAll', () => {
           description: 'From my aunt.',
         },
         {
-          titles: ['Wilhelm II'],
+          titles: ['Wilhelm II', 'Eagle'],
+          otherTitles: [],
           places: ['Berlin', 'Prussia'],
           tags: [known('Silver'), known('Empire')],
           texts: ['5 MARK'],
@@ -265,13 +386,26 @@ describe('withAll', () => {
     expect(withAll(form, NO_CHIPS)).toEqual(form);
   });
 
-  it('leaves nothing on offer', () => {
+  it('keeps a name already taken, although there are others to swap to', () => {
+    const form: FormFields = { ...EMPTY_FORM, title: 'Eagle' };
+
+    expect(
+      withAll(form, {
+        ...NO_CHIPS,
+        otherTitles: ['Wilhelm II'],
+        places: ['Berlin'],
+      }),
+    ).toEqual({ ...form, place: 'Berlin' });
+  });
+
+  it('leaves nothing to take', () => {
     const text = fc
       .string({ minLength: 1 })
       .filter((value) => value === value.trim());
     const part = fc.option(text, { nil: null });
     const anySuggestion = fc.record({
       title: part,
+      other_titles: fc.array(text, { maxLength: 2 }),
       place: part,
       tags: fc.array(text),
       text: part,
@@ -280,7 +414,7 @@ describe('withAll', () => {
       fc.property(anySuggestion, anySuggestion, (similar, read) => {
         const chips = merge({ similar: [similar], read: [read] });
         const filled = withAll(EMPTY_FORM, chipsLeft(chips, EMPTY_FORM));
-        expect(chipCount(chipsLeft(chips, filled))).toBe(0);
+        expect(countToTake(chipsLeft(chips, filled))).toBe(0);
       }),
     );
   });

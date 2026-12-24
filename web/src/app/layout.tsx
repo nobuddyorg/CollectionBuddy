@@ -1,3 +1,4 @@
+import type { Viewport } from 'next';
 import { Archivo, IBM_Plex_Mono, Inter } from 'next/font/google';
 
 import './globals.css';
@@ -35,6 +36,9 @@ const THEME_COLORS = [
   { media: '(prefers-color-scheme: light)', color: '#f4f3ef' },
   { media: '(prefers-color-scheme: dark)', color: '#191815' },
 ];
+
+// An open keyboard takes its room from the page instead of covering a dialog's last button; Safari ignores this and pans.
+export const viewport: Viewport = { interactiveWidget: 'resizes-content' };
 
 // Inline and blocking on purpose: anything deferred runs after first paint, the flash this prevents.
 const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('theme');document.documentElement.setAttribute('data-theme',s==='light'||s==='dark'?s:(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));}catch(e){}})();`;

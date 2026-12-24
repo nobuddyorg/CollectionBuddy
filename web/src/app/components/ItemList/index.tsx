@@ -320,6 +320,7 @@ export default function ItemList({
         open={createForm.isOpen}
         onOpenChange={createForm.guardedClose}
         title={t('item_create.new_entry')}
+        size="full-on-phone"
       >
         <ItemCreate
           categoryId={categoryId}

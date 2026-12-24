@@ -132,7 +132,7 @@ can be granted access, and it is read-only until you say otherwise.
 
 ## Items
 
-- **Add**: **+** above the item grid.
+- **Add**: **+** above the item grid. On a phone the form fills the screen.
 - **Edit**: the pencil icon at the bottom of the card.
 - **Delete**: the trash icon at the bottom of the card, confirm. Photos are
   deleted first, then the item.
@@ -160,8 +160,9 @@ fields a line break becomes a space.
 
 With **Suggestions from photos** ticked in the user menu, a new item can take
 its photo right away, above the title: **Take photo** (on a phone or tablet) or
-**Choose photo**. **Suggest** then reads it and offers a title, a place, tags
-and the text on the item, which goes into the description. An answer takes a
+**Choose photo**. **Suggest** then reads it and offers a title, or up to three
+to choose from, a place, tags and the text on the item, which goes into the
+description. An answer takes a
 few seconds.
 
 - **You pick.** Each suggestion is a button that fills its field when you press
@@ -170,6 +171,12 @@ few seconds.
   marked **new** is one your collection does not have yet. Nothing
   is stored before you save, and you can change every field as usual. Check
   years and names: the model can be wrong.
+- **Several titles.** Where an item could be named after more than one thing on
+  it, such as the stork or the coat of arms on the same medal, the titles stand
+  together in one box, the best one first. Press the one you want; the others
+  stay there in case you change your mind. **Use all** takes the first one, or
+  leaves the one you chose. A title never starts with what the whole collection
+  is: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall".
 - **The photo uploads with the item** when you save. **Remove photo** lets you
   choose another.
 - **What is sent, and when.** Only when you press **Suggest**, a reduced copy of

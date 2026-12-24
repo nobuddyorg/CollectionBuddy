@@ -172,6 +172,45 @@ test.describe('adding and removing entries', () => {
     }
   });
 
+  test('is written on the whole screen of a phone, also above its keyboard, and in a window on a laptop', async ({
+    on,
+    page,
+  }) => {
+    const title = uniqueName('Stüber');
+    const { catalogue, form } = on(page);
+    const { panel, buttons, inputs } = form.locators;
+    try {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await catalogue.do.openEntryForm();
+      await expect(inputs.title).toBeVisible();
+      expect(await panel.boundingBox()).toEqual({
+        x: 0,
+        y: 0,
+        width: 360,
+        height: 640,
+      });
+      await form.do.fill({ title });
+
+      // What an open keyboard leaves, as layout.tsx has it take its room from the page.
+      await page.setViewportSize({ width: 360, height: 320 });
+      await form.do.scrollBy(1000);
+      await expect(buttons.submit).toBeInViewport({ ratio: 1 });
+      await expect(buttons.close).toBeInViewport({ ratio: 1 });
+      await form.do.submit();
+      await expect(catalogue.card(title)()).toBeVisible();
+
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await catalogue.do.openEntryForm();
+      await expect(inputs.title).toBeVisible();
+      const box = (await panel.boundingBox())!;
+      expect(box.width).toBeLessThan(700);
+      expect(box.y).toBeGreaterThan(0);
+      expect(box.y + box.height).toBeLessThan(720);
+    } finally {
+      await removeEntriesTitled(title);
+    }
+  });
+
   // The database trims whitespace on write, and the app shows the returned row rather than the typed one.
   test('stores a title as the database normalises it', async ({ on, page }) => {
     const title = uniqueName('Batzen');

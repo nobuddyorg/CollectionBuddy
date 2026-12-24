@@ -30,6 +30,8 @@ interface EntryForm {
     };
     /** The photo a new entry will get, shown above its fields. */
     attachedPhoto: Locator;
+    /** The dialog's box: for a new entry the whole screen on a phone. */
+    panel: Locator;
     placeOptions: Locator;
     /** The collection's tags on offer under the tag field. */
     tagOptions: Locator;
@@ -58,6 +60,7 @@ export function initEntryForm(page: Page): EntryForm {
       title: page.getByTestId('item-title'),
     },
     attachedPhoto: page.getByTestId('item-create-photo'),
+    panel: page.getByTestId('dialog-panel').filter({ has: root }),
     placeOptions: page.getByTestId('place-option'),
     tagOptions: page.getByTestId('tag-option'),
     tags: page.getByTestId('tag-chip'),

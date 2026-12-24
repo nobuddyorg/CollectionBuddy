@@ -28,6 +28,7 @@ export function sharedByNearest(nearestFirst: NearEntry[]): Suggestion {
   );
   return {
     title: null,
+    other_titles: [],
     place: places.at(0) ?? null,
     tags: heldBy(
       nearest.map(({ tags }) => tags),

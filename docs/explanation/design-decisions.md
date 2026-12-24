@@ -317,17 +317,33 @@ Measured on 24 December 2026 through Workers AI, on 10 photos from museum collec
 | Qwen 3.8 27B | 19 of 19 | 68 | about 145 |
 | Moondream 3.1 9B | 0 of 10, each one empty | — | — |
 
-- **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs 9 to 10 neurons, and the median answer takes about two seconds.
+- **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs about 10 neurons, and the median answer takes about two seconds.
 - **Llama was not tried.** The acceptable use policies of [Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md) and [Llama 4](https://github.com/meta-llama/llama-models/blob/main/models/llama4/USE_POLICY.md) grant no rights to the multimodal models to licensees in the EU.
 - **Unsure means nothing.** The model rates each value, and under one half it is dropped. That loses a right place now and then, and it is the cheaper mistake.
 
 Nineteen photos show what a model costs and that it answers, not how often it is right; a new model or a reworded prompt is measured again ([how](../how-to/developer-guide.md#change-the-model)).
 
+## Why a photo can suggest several names
+
+A medal with a stork and a coat of arms can be filed under either, and only its collector knows which; a medal of a named waterfall has one name. So the model gives its best title and at most two others, for an item that does not settle the matter itself. Four wordings of that request were measured on 24 December 2026, once each on the same 19 photos: 8 medals and a trading card of a real collection, and 10 photos from museum collections.
+
+| Wording | Photos with more than one name | What the others were |
+| --- | --- | --- |
+| a: one list of up to three titles, best first | 0 of 19, one call failed | — |
+| b: a title, and up to two names after something else on the item | 7 of 19 | another subject (the museum that shows the ship, the seller on the advertisement), or the title in other words or in the item's own language |
+| c: the same, asked for whenever the title is the model's own description | 17 of 19 | also for items that name themselves, and general: "Wasserfall" beside "Krimmler Wasserfälle" |
+| d: b, but as specific as the title and in no other language | 8 of 19 | "Bauwerk", or the title turned around; a repeat on the medals gave "Tier" |
+
+- **b, because it offers a choice where there is one.** With a the choice never came, with c it came nearly always and meant little, and d, which forbids general words and repeats, brought both. b was sent the 8 medals three times more, once through the function itself: the two that show a named waterfall never got a second name.
+- **It is not steady.** The stork medal got the coat of arms as a second name in one run of four with b, and none in the other three. The feature is a chance to pick, not a promise of three names.
+- **The rest is done in code.** The prompt already says not to repeat the kind of thing, and "Medaille U-Boot …" came back all the same in three runs of four. The app takes that word off, by the comparison it uses for tags, and drops a name that repeats a tag. It does not touch what is left, so "Medaille mit Adler" becomes "mit Adler"; capitalising that would make it no better a name.
+- **No confidence for the others.** They are offered beside a title the model is sure of, or not at all.
+
 ## Why the daily limits are counted in Postgres too
 
 Without a limit, one account could use up the free day for everyone. The function could not keep a count itself: it runs in many short-lived copies that share no memory. A row in Postgres is shared, and there the count is taken by the caller's verified identity, as every other ceiling is ([above](#why-quotas-are-counted-in-the-database)).
 
-- **100 a day for an account, 600 for everyone.** At 9 to 10 neurons, 600 photos take about 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. The days are UTC days, as Cloudflare's are.
+- **100 a day for an account, 600 for everyone.** At about 10 neurons, 600 photos take a little over 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. The days are UTC days, as Cloudflare's are.
 - **Counted before the model is asked.** An answer that fails has still used one, since the attempt cost neurons all the same. A refused call counts nothing.
 - **What is left is shown before a photo is sent.** `suggestions_left()` answers for the interface, so nobody sends a photo only to be refused; `take_suggestion()` remains the check. It shows what all accounts have left only once that is less than the caller's own rest: with few accounts, the exact total minus one's own use would be what one known person did. A failed read never reopens a day known to be used up.
 - **One row per account, no history.** The row is overwritten on the next day of use and goes with the account. So someone who deletes their account and signs in again starts from zero, and the shared total shrinks by what they had used: 600 is a brake, not a wall. The wall is Cloudflare's free plan, which refuses rather than bills. **On a paid plan that would no longer hold**, and the total would need a count of its own that no deletion touches.
