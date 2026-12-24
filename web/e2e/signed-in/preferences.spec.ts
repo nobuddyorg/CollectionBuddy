@@ -105,7 +105,7 @@ test.describe('the account menu', () => {
     });
   });
 
-  // A Galaxy S24 is 360 px wide; an installed app keeps about 700 of its 780 px once the status and navigation bars are drawn.
+  // A Galaxy S24 is 360 px wide; Chrome leaves a page about 640 of its 780 px, an installed app about 700.
   for (const { quota, left, shown } of [
     {
       quota: 'some suggestions left',
@@ -118,18 +118,34 @@ test.describe('the account menu', () => {
       shown: 'Kontingent aufgebraucht',
     },
   ]) {
-    test(`fits an installed app on a phone, every photo feature on and ${quota}, without scrolling`, async ({
+    test(`fits a phone’s browser, every photo feature on, two passkeys saved and ${quota}, without scrolling`, async ({
       on,
       page,
     }) => {
       const account = on(page).account;
+      const answer = (json: unknown) => ({
+        json,
+        headers: { 'access-control-allow-origin': '*' },
+      });
       await page.route('**/rest/v1/rpc/suggestions_left', (route) =>
-        route.fulfill({
-          json: left,
-          headers: { 'access-control-allow-origin': '*' },
-        }),
+        route.fulfill(answer(left)),
       );
-      await page.setViewportSize({ width: 360, height: 700 });
+      await page.route('**/auth/v1/passkeys*', (route) =>
+        route.fulfill(
+          answer(
+            ['Google Password Manager', 'iCloud-Schlüsselbund'].map(
+              (friendly_name) => ({
+                id: friendly_name,
+                friendly_name,
+                created_at: '2026-12-01T10:00:00Z',
+              }),
+            ),
+          ),
+        ),
+      );
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 360, height: 640 });
+      await account.do.open();
       // The longer texts.
       await account.do.chooseLanguage('de');
       await account.do.toggleBackgroundRemoval();
@@ -137,6 +153,7 @@ test.describe('the account menu', () => {
       await expect(account.locators.lookup.download).toBeVisible();
       await account.do.toggleSuggestions();
       await expect(account.locators.suggestions.quota).toContainText(shown);
+      await expect(account.locators.passkeys.saved).toHaveCount(2);
 
       await expect(account.locators.buttons.deleteAccount).toBeInViewport({
         ratio: 1,

@@ -19,9 +19,13 @@ export function PasskeySetting() {
   const { list, busy, add, remove } = usePasskeys();
   const hintId = useId();
   const [hintOpen, setHintOpen] = useState(false);
+  const hasSaved = list.status === 'ready' && list.passkeys.length > 0;
 
   return (
-    <div data-testid="passkey-setting" className="px-3 py-2 space-y-1.5">
+    <div
+      data-testid="passkey-setting"
+      className="px-3 py-1 space-y-1.5 sm:py-2"
+    >
       <div className="flex items-center gap-2">
         <span className="flex-1 text-sm">{t('passkeys.heading')}</span>
         {supported && (
@@ -53,12 +57,14 @@ export function PasskeySetting() {
           <Icon icon={IconType.Info} className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <p
-        data-testid="passkey-confirm-with"
-        className="text-xs text-muted-foreground"
-      >
-        {t('passkeys.confirm_with')}
-      </p>
+      {!hasSaved && (
+        <p
+          data-testid="passkey-confirm-with"
+          className="text-xs text-muted-foreground"
+        >
+          {t('passkeys.confirm_with')}
+        </p>
+      )}
       <p
         id={hintId}
         hidden={!hintOpen}
@@ -76,7 +82,7 @@ export function PasskeySetting() {
           {t('passkeys.list_error')}
         </p>
       )}
-      {list.status === 'ready' && list.passkeys.length > 0 && (
+      {hasSaved && (
         <ul data-testid="passkey-list" className="space-y-1">
           {list.passkeys.map((passkey) => {
             const name = passkey.friendly_name || t('passkeys.unnamed');

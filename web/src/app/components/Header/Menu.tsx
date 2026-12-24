@@ -33,28 +33,32 @@ function SegmentedControl<T extends string>({
   testIdPrefix: string;
 }) {
   return (
-    // Equal segments: language names are never translated, so their width cannot be budgeted.
-    <div
-      role="group"
-      aria-label={label}
-      className="flex w-full rounded-lg border overflow-hidden"
-    >
-      {options.map((option) => (
-        <button
-          key={option}
-          type="button"
-          data-testid={`${testIdPrefix}-${option}`}
-          aria-pressed={value === option}
-          onClick={() => onChange(option)}
-          className={`flex-1 px-2.5 min-h-9 text-xs transition-colors focus-visible:-outline-offset-2 focus-visible:outline-current ${
-            value === option
-              ? 'bg-primary text-primary-foreground'
-              : 'hover:bg-muted'
-          }`}
-        >
-          {labels[option]}
-        </button>
-      ))}
+    // Beside its caption on a phone, so the menu needs no scrolling; the caption goes above wherever both do not fit, and in the dropdown.
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 sm:block sm:space-y-1.5 sm:py-2">
+      <span className="block w-30 text-sm sm:w-auto">{label}</span>
+      {/* Equal segments: language names are never translated, so their width cannot be budgeted. */}
+      <div
+        role="group"
+        aria-label={label}
+        className="flex min-w-48 flex-1 rounded-lg border overflow-hidden"
+      >
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            data-testid={`${testIdPrefix}-${option}`}
+            aria-pressed={value === option}
+            onClick={() => onChange(option)}
+            className={`flex-1 px-1 sm:px-2.5 min-h-9 text-xs transition-colors focus-visible:-outline-offset-2 focus-visible:outline-current ${
+              value === option
+                ? 'bg-primary text-primary-foreground'
+                : 'hover:bg-muted'
+            }`}
+          >
+            {labels[option]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -102,53 +106,41 @@ export default function Menu({
       {/* Two columns where a dropdown has the width, so a laptop window shows it all without scrolling. */}
       <div className="sm:grid sm:grid-cols-2">
         <div>
-          {/* Caption above, not beside: the layout must not depend on a translation's length. */}
-          <div className="px-3 py-2 space-y-1.5">
-            <span className="block text-sm">{t('header.language')}</span>
-            <SegmentedControl
-              label={t('header.language')}
-              value={language}
-              options={['de', 'en']}
-              labels={{
-                de: t('header.language_de'),
-                en: t('header.language_en'),
-              }}
-              onChange={setLanguage}
-              testIdPrefix="lang"
-            />
-          </div>
-
-          <div className="px-3 py-2 space-y-1.5">
-            <span className="block text-sm">{t('header.theme')}</span>
-            <SegmentedControl
-              label={t('header.theme')}
-              value={preference}
-              options={THEME_PREFERENCES}
-              labels={{
-                system: t('header.theme_system'),
-                light: t('header.theme_light'),
-                dark: t('header.theme_dark'),
-              }}
-              onChange={setThemePreference}
-              testIdPrefix="theme"
-            />
-          </div>
-
-          <div className="px-3 py-2 space-y-1.5">
-            <span className="block text-sm">{t('header.photo_backdrop')}</span>
-            <SegmentedControl
-              label={t('header.photo_backdrop')}
-              value={backdrop}
-              options={PHOTO_BACKDROPS}
-              labels={{
-                theme: t('header.photo_backdrop_theme'),
-                black: t('header.photo_backdrop_black'),
-                white: t('header.photo_backdrop_white'),
-              }}
-              onChange={setPhotoBackdrop}
-              testIdPrefix="photo-backdrop"
-            />
-          </div>
+          <SegmentedControl
+            label={t('header.language')}
+            value={language}
+            options={['de', 'en']}
+            labels={{
+              de: t('header.language_de'),
+              en: t('header.language_en'),
+            }}
+            onChange={setLanguage}
+            testIdPrefix="lang"
+          />
+          <SegmentedControl
+            label={t('header.theme')}
+            value={preference}
+            options={THEME_PREFERENCES}
+            labels={{
+              system: t('header.theme_system'),
+              light: t('header.theme_light'),
+              dark: t('header.theme_dark'),
+            }}
+            onChange={setThemePreference}
+            testIdPrefix="theme"
+          />
+          <SegmentedControl
+            label={t('header.photo_backdrop')}
+            value={backdrop}
+            options={PHOTO_BACKDROPS}
+            labels={{
+              theme: t('header.photo_backdrop_theme'),
+              black: t('header.photo_backdrop_black'),
+              white: t('header.photo_backdrop_white'),
+            }}
+            onChange={setPhotoBackdrop}
+            testIdPrefix="photo-backdrop"
+          />
         </div>
         <div>
           <BackgroundRemovalSetting />
@@ -198,18 +190,19 @@ export default function Menu({
         >
           {t('header.sign_out')}
         </button>
+
+        {/* Beside "sign out" on a phone; a row of its own in the dropdown. */}
+        <div className="sm:col-span-3 sm:mt-1 sm:border-t sm:pt-1">
+          <button
+            type="button"
+            data-testid="delete-account"
+            onClick={onDeleteAccount}
+            className={`${MENU_ITEM} hover:bg-destructive/10 text-destructive`}
+          >
+            {t('header.delete_account')}
+          </button>
+        </div>
       </div>
-
-      <div className="my-1 border-t" />
-
-      <button
-        type="button"
-        data-testid="delete-account"
-        onClick={onDeleteAccount}
-        className={`${MENU_ITEM} hover:bg-destructive/10 text-destructive`}
-      >
-        {t('header.delete_account')}
-      </button>
     </div>
   );
 }

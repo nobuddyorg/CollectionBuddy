@@ -69,6 +69,18 @@ afterEach(() => {
 });
 
 describe('PasskeySetting', () => {
+  it('explains what confirms a passkey only until one is saved', async () => {
+    listAnswers([], [PHONE]);
+    vi.mocked(registerPasskey).mockResolvedValueOnce({ error: null });
+    const user = renderSetting();
+    expect(await screen.findByTestId('passkey-confirm-with')).toBeVisible();
+
+    await user.click(screen.getByTestId('passkey-add'));
+
+    expect(await screen.findByTestId('passkey')).toBeVisible();
+    expect(screen.queryByTestId('passkey-confirm-with')).toBeNull();
+  });
+
   it('lists the saved passkeys by the name the device gave them', async () => {
     listAnswers([PHONE, UNNAMED]);
     renderSetting();
