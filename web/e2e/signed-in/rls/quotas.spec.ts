@@ -97,7 +97,66 @@ test.describe('per-owner quotas', () => {
     }
   });
 
-  test('photographs that would pass 256 MiB are refused, however small the client says they are', async () => {
+  test('text that would pass 10 MiB is refused, created or edited, by the owner or an editor', async ({}, testInfo) => {
+    test.setTimeout(120_000);
+    const owner = await freshCollector(
+      `e2e-text-quota-owner-${testInfo.parallelIndex}@collectionbuddy.test`,
+      SEED.entryQuota.password,
+    );
+    const { otherToken } = context();
+    const api = apiAs(owner.token);
+
+    try {
+      // 1,048 entries of 10,000 bytes leave 5,760 under the ceiling.
+      const { error: fillError } = await api.from('items').insert(
+        Array.from({ length: 1_048 }, () => ({
+          title: 't',
+          description: 'd'.repeat(9_999),
+        })),
+      );
+      expect(fillError).toBeNull();
+      const { data: category, error: categoryError } = await api
+        .from('categories')
+        .insert({ name: 'text-quota-probe' })
+        .select('id')
+        .single();
+      if (categoryError) throw categoryError;
+      const itemId = await fileEntry(api, {
+        categoryId: category.id,
+        fields: { title: 'last', description: 'd'.repeat(5_756) },
+      });
+      await editorShare(owner.token, category.id);
+
+      const { error: createError } = await api.rpc('create_items_in_category', {
+        target_category_id: category.id,
+        entries: [{ title: 'x' }],
+      });
+      expect(createError?.code).toBe('PT507');
+      expect(createError?.message).toBe('text quota of 10 MiB reached');
+
+      const describe = (callerToken: string, description: string) =>
+        apiAs(callerToken)
+          .from('items')
+          .update({ description })
+          .eq('id', itemId)
+          .select('id');
+      for (const callerToken of [owner.token, otherToken]) {
+        const { error } = await describe(callerToken, 'd'.repeat(5_757));
+        expect(error?.code).toBe('PT507');
+      }
+
+      // The same two callers shorten it, so only the growth was refused.
+      for (const callerToken of [owner.token, otherToken]) {
+        const { data, error } = await describe(callerToken, 'short');
+        expect(error).toBeNull();
+        expect(data).toEqual([{ id: itemId }]);
+      }
+    } finally {
+      await clearCollection(owner.client, owner.userId);
+    }
+  });
+
+  test('photographs that would pass 512 MiB are refused, however small the client says they are', async () => {
     const { otherToken, otherUserId } = context();
     const itemId = await seededEntryId({
       token: otherToken,
@@ -105,11 +164,11 @@ test.describe('per-owner quotas', () => {
       title: SEED.other.item,
     });
 
-    // A row with nothing stored behind it counts as the bucket's 5 MiB cap, so 52 pass 256 MiB.
+    // A row with nothing stored behind it counts as the bucket's 5 MiB cap, so 103 pass 512 MiB.
     const { error } = await apiAs(otherToken)
       .from('images')
       .insert(
-        Array.from({ length: 52 }, (_, i) => ({
+        Array.from({ length: 103 }, (_, i) => ({
           item_id: itemId,
           path_full: `${otherUserId}/${itemId}/quota-probe-${i}.webp`,
           size_bytes: 1,
@@ -117,7 +176,7 @@ test.describe('per-owner quotas', () => {
       );
 
     expect(error?.code).toBe('PT507');
-    expect(error?.message).toBe('photo storage quota of 256 MiB reached');
+    expect(error?.message).toBe('photo storage quota of 512 MiB reached');
   });
 
   test('a photograph and its thumbnail are recorded at the sizes Storage holds, not the size claimed', async () => {
@@ -162,6 +221,36 @@ test.describe('per-owner quotas', () => {
     } finally {
       await apiAs(token).storage.from('item-images').remove([path, thumbPath]);
       await apiAs(token).from('items').delete().eq('id', item!.id);
+    }
+  });
+
+  // Both land in the database or on the disk without any quota counting them; the app uses neither.
+  test('an upload cannot carry a load of custom metadata, nor be signed in advance', async () => {
+    const { token, userId } = context();
+    const api = apiAs(token);
+    const { data: item } = await api
+      .from('items')
+      .insert({ title: `Upload extras probe ${Date.now()}` })
+      .select('id')
+      .single();
+    const bucket = api.storage.from('item-images');
+    const path = `${userId}/${item!.id}/extras-probe.png`;
+    const photo = new Blob(['x'], { type: 'image/png' });
+
+    try {
+      const { error: metadataError } = await bucket.upload(path, photo, {
+        metadata: { note: 'n'.repeat(1_024) },
+      });
+      expect(metadataError?.message).toContain('row-level security');
+      const { error: signError } = await bucket.createSignedUploadUrl(path);
+      expect(signError?.message).toContain('row-level security');
+
+      // The same path takes the photo on its own, so only the extras were refused.
+      const { error: plainError } = await bucket.upload(path, photo);
+      expect(plainError).toBeNull();
+    } finally {
+      await bucket.remove([path]);
+      await api.from('items').delete().eq('id', item!.id);
     }
   });
 

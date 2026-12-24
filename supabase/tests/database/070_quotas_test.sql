@@ -1,4 +1,4 @@
--- Per-owner and bucket quotas (0009, 0016, 0025, 0045); rls/quotas.spec.ts proves the same refusals through PostgREST.
+-- Per-owner and bucket quotas (0009, 0016, 0025, 0045, 0046); rls/quotas.spec.ts proves the same refusals through PostgREST.
 begin;
 select no_plan();
 
@@ -36,13 +36,13 @@ returning size_bytes as absent_size \gset
 select is(:'absent_size'::bigint, 5242880::bigint,
   'with nothing stored yet, the row counts the bucket''s 5 MiB cap, so under-claiming buys nothing');
 
--- Fill to just under 256 MiB: 123456 + 51 x 5 MiB fits (267510336 <= 268435456); a 52nd does not.
+-- Fill to just under 512 MiB (0046): 123456 + 102 x 5 MiB fits (534897216 <= 536870912); a 103rd does not.
 select lives_ok(
   format(
-    'insert into public.images (item_id, path_full) select %L, %L || ''/fill-'' || g || ''.webp'' from generate_series(1, 50) g',
+    'insert into public.images (item_id, path_full) select %L, %L || ''/fill-'' || g || ''.webp'' from generate_series(1, 101) g',
     :'item_id'::uuid, :'owner_id'::text || '/' || :'item_id'::text
   ),
-  'an owner under 256 MiB of photographs may add more'
+  'an owner under 512 MiB of photographs may add more'
 );
 
 select throws_ok(
@@ -51,8 +51,8 @@ select throws_ok(
     :'item_id'::uuid, :'owner_id'::text || '/' || :'item_id'::text || '/over.webp'
   ),
   'PT507',
-  'photo storage quota of 256 MiB reached',
-  'the photograph that would take the owner past 256 MiB is refused'
+  'photo storage quota of 512 MiB reached',
+  'the photograph that would take the owner past 512 MiB is refused'
 );
 
 select throws_ok(
@@ -61,7 +61,7 @@ select throws_ok(
     :'item_id'::uuid, :'owner_id'::text || '/' || :'item_id'::text || '/over-again.webp'
   ),
   'PT507',
-  'photo storage quota of 256 MiB reached',
+  'photo storage quota of 512 MiB reached',
   'and it is refused with a code the client can tell apart'
 );
 
@@ -75,11 +75,11 @@ select throws_ok(
     :'item_id'::uuid, :'editor_id'::text || '/' || :'item_id'::text || '/editor.webp'
   ),
   'PT507',
-  'photo storage quota of 256 MiB reached',
+  'photo storage quota of 512 MiB reached',
   'an editor cannot add a photograph past the owner''s quota either'
 );
 
--- Thumbnails: sampled like the full size, and on the same 256 MiB (0025).
+-- Thumbnails: sampled like the full size, and on the same 512 MiB (0025, 0046).
 select gen_random_uuid() as thumb_owner_id \gset
 select pg_temp.auth_as(:'thumb_owner_id'::uuid, 'quota-thumbs@collectionbuddy.test');
 insert into public.items (title) values ('Thumbnail entry')
@@ -110,13 +110,13 @@ returning thumb_size_bytes as bare_thumb_size \gset
 select is(:'bare_thumb_size'::bigint, 0::bigint,
   'a photograph without a thumbnail counts none');
 
--- 3345 + 15 MiB so far; 24 more at 10 MiB each fit (267390225 <= 268435456), a 25th does not. Uncounted, thumbnails would leave it far inside.
+-- 3345 + 15 MiB so far; 49 more at 10 MiB each fit (529534225 <= 536870912), a 50th does not. Uncounted, thumbnails would leave it far inside.
 select lives_ok(
   format(
-    'insert into public.images (item_id, path_full, path_thumb) select %L, %L || ''/fill-'' || g || ''.webp'', %L || ''/fill-'' || g || ''.thumb.webp'' from generate_series(1, 24) g',
+    'insert into public.images (item_id, path_full, path_thumb) select %L, %L || ''/fill-'' || g || ''.webp'', %L || ''/fill-'' || g || ''.thumb.webp'' from generate_series(1, 49) g',
     :'thumb_item_id'::uuid, :'thumb_prefix', :'thumb_prefix'
   ),
-  'an owner may add photographs with thumbnails up to 256 MiB in all'
+  'an owner may add photographs with thumbnails up to 512 MiB in all'
 );
 select throws_ok(
   format(
@@ -124,7 +124,7 @@ select throws_ok(
     :'thumb_item_id'::uuid, :'thumb_prefix' || '/over.webp', :'thumb_prefix' || '/over.thumb.webp'
   ),
   'PT507',
-  'photo storage quota of 256 MiB reached',
+  'photo storage quota of 512 MiB reached',
   'thumbnails count against the same quota as the photographs'
 );
 
@@ -429,13 +429,18 @@ select throws_ok(pg_temp.upload_statement(:'uploader_prefix' || '/pending.webp')
   'new row violates row-level security policy for table "objects"',
   'nor the path of a record written before its bytes');
 
--- 320 MiB under one uploader's prefix, recorded or not, and that uploader stores nothing more.
+-- 576 MiB under one uploader's prefix, recorded or not, and that uploader stores nothing more.
 reset role;
-select pg_temp.store(:'uploader_prefix', 335544320);
+select pg_temp.store(:'uploader_prefix', 603979775);
+select pg_temp.auth_as(:'uploader_id'::uuid, 'quota-uploader@collectionbuddy.test');
+select lives_ok(pg_temp.upload_statement(:'uploader_prefix' || '/last-one.webp'),
+  'an uploader one byte under 576 MiB still uploads, so the owner''s 512 MiB comes first');
+reset role;
+select pg_temp.store(:'uploader_prefix', 1);
 select pg_temp.auth_as(:'uploader_id'::uuid, 'quota-uploader@collectionbuddy.test');
 select throws_ok(pg_temp.upload_statement(:'uploader_prefix' || '/one-more.webp'), '42501',
   'new row violates row-level security policy for table "objects"',
-  'an uploader holding 320 MiB of objects, with or without records, uploads nothing more');
+  'an uploader holding 576 MiB of objects, with or without records, uploads nothing more');
 select pg_temp.auth_as(:'neighbour_id'::uuid, 'quota-neighbour@collectionbuddy.test');
 select lives_ok(pg_temp.upload_statement(:'neighbour_prefix' || '/unaffected.webp'),
   'while another collector still uploads');

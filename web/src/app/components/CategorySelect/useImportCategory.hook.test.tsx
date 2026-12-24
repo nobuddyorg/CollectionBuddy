@@ -136,7 +136,7 @@ describe('useImportCategory', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '15 of 20 photographs were not imported: the limit of 256 MiB of photographs is reached.',
+      '15 of 20 photographs were not imported: the limit of 512 MiB or 10,000 photographs is reached.',
     );
   });
 
@@ -230,7 +230,7 @@ describe('useImportCategory', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Importing this archive would pass the limit of 50,000 entries.',
+      'Importing this archive would pass the limit of 50,000 entries or 10 MiB of text.',
     );
     consoleError.mockRestore();
   });

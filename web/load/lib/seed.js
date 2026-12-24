@@ -28,8 +28,6 @@ const COORDINATES = {
 };
 // More places than one page of the map (data/postgrestLimits.ts POSTGREST_MAX_ROWS), so the map pages as a large collection's does.
 const PLACE_COUNT = 1200;
-// Most descriptions a line, some a paragraph, a few a page: wide rows are what spill a search's sort to disk.
-const DESCRIPTION_REPEATS = [0, 1, 4, 30];
 const DESCRIPTION_FILLER =
   ' Gut erhalten, Randprägung sichtbar, Herkunft belegt.';
 // Every tenth entry photographed, so pages carry the images embed and a sign call, and Storage holds objects to check.
@@ -91,7 +89,7 @@ export function fillCategory({ session, categoryId, count, nouns = NOUNS }) {
       const where = placeOf(n);
       return {
         title: `${nouns[n % nouns.length]} ${n}`,
-        description: `Probe ${n} aus ${where.place}.${DESCRIPTION_FILLER.repeat(DESCRIPTION_REPEATS[n % DESCRIPTION_REPEATS.length])}`,
+        description: `Probe ${n} aus ${where.place}.${DESCRIPTION_FILLER.repeat(PROFILE.descriptionRepeats[n % PROFILE.descriptionRepeats.length])}`,
         ...where,
         tags: [TAGS[n % TAGS.length], TAGS[(n + 2) % TAGS.length]],
       };
