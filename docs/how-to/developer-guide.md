@@ -896,8 +896,8 @@ a file. The change that added the function must be merged.
 
 1. In the Supabase dashboard open your account → **Access Tokens** →
    [**Generate new token**](https://supabase.com/dashboard/account/tokens).
-2. Name it `CollectionBuddy functions`, choose an expiry of 90 days and
-   only this one project.
+2. Name it `CollectionBuddy functions`, choose an expiry of one year, the
+   longest there is, and only this one project.
 3. Under permissions set **Edge Functions** to **Read and write** and leave
    everything else off. Generate it and copy it; it starts with `sbp_`.
 
@@ -929,7 +929,7 @@ letter by letter and wait a few minutes. More:
    **Secrets**) and the token in Cloudflare.
 2. Delete the secret `SUPABASE_FUNCTIONS_TOKEN` on GitHub (**Settings** →
    **Environments** → **production**), then revoke that token in Supabase under
-   **Access Tokens**. Left in place, it expires after 90 days, and from then on
+   **Access Tokens**. Left in place, it expires after a year, and from then on
    no deploy publishes anything.
 
 The app then says suggestions are not available, and everything else goes on
@@ -1289,9 +1289,9 @@ password, which Supabase replaces at once.
   pass. Then revoke the old token on the same page. A classic token still in
   the secret: [Scope the Management API
   tokens](#scope-the-management-api-tokens).
-- **Functions token** (`SUPABASE_FUNCTIONS_TOKEN`, `production`). Every 90
-  days, as the Management API token: generate a new one as in [Turn on photo
-  suggestions](#turn-on-photo-suggestions), step 3, update the secret, run
+- **Functions token** (`SUPABASE_FUNCTIONS_TOKEN`, `production`). Once a
+  year, a week before it expires; Supabase offers no renewal, so generate a new
+  one as in [Turn on photo suggestions](#turn-on-photo-suggestions), step 3, update the secret, run
   _Deploy Pages_, and once `deploy_function` is green revoke the old one. An
   expired token fails that job, and nothing is published until it is replaced
   or the secret is deleted.

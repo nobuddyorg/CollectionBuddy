@@ -124,7 +124,7 @@ describe('the photo step where a photo may not be sent', () => {
   it('sends nothing once the owner turned it off while the form was open', async () => {
     await turnOnSuggestions();
     renderForm();
-    await screen.findByText(/87 of 100/);
+    await screen.findByText(/87 of 150/);
     answers(readSuggestionPermission, 'owner_off');
 
     await press('Suggest');

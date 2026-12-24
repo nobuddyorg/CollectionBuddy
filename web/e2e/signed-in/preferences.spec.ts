@@ -112,7 +112,7 @@ test.describe('the account menu', () => {
     {
       quota: 'some suggestions left',
       left: { account_left: 87, everyone_left: 87 },
-      shown: 'für 87 von 100 Fotos',
+      shown: 'für 87 von 150 Fotos',
     },
     {
       quota: 'everyone’s used up',

@@ -2,7 +2,7 @@ import type { ReadResult } from '../lib/pages';
 import { supabase } from '../supabase';
 
 /** What `take_suggestion()` (0048) allows in one UTC day: one account, and all of them together. */
-export const SUGGESTIONS_PER_DAY = { account: 100, everyone: 600 };
+export const SUGGESTIONS_PER_DAY = { account: 150, everyone: 600 };
 
 export type SuggestionsLeft = { account: number; everyone: number };
 

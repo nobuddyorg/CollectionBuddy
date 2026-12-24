@@ -378,7 +378,7 @@ describe('PhotoSuggestions', () => {
       renderForm({ photos: [] });
 
       expect(
-        await screen.findByText('Suggestions for 87 of 100 photos left today.'),
+        await screen.findByText('Suggestions for 87 of 150 photos left today.'),
       ).toBeVisible();
     });
 
@@ -391,14 +391,14 @@ describe('PhotoSuggestions', () => {
         screen.getByTestId('suggestions-choose-photo'),
         photo,
       );
-      expect(await screen.findByText(/86 of 100/)).toBeVisible();
+      expect(await screen.findByText(/86 of 150/)).toBeVisible();
 
       leaves({ account: 85, everyone: 412 });
       await press('Suggest');
 
-      expect(await screen.findByText(/85 of 100/)).toBeVisible();
+      expect(await screen.findByText(/85 of 150/)).toBeVisible();
       expect(suggestButton()).toHaveAccessibleDescription(
-        'Suggestions for 85 of 100 photos left today.',
+        'Suggestions for 85 of 150 photos left today.',
       );
     });
 
@@ -421,7 +421,7 @@ describe('PhotoSuggestions', () => {
       renderForm();
 
       expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
-        /used up.*suggestions for 100 photos.*no photo is analysed.*fill in the entry yourself/,
+        /used up.*suggestions for 150 photos.*no photo is analysed.*fill in the entry yourself/,
       );
       await press('Suggest');
 

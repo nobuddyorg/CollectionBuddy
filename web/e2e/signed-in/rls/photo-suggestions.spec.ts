@@ -5,7 +5,7 @@ import { SEED } from '../fixtures';
 import { expect, test } from '../test';
 import { anonApi, apiAs, expiredWindow, share, unshare } from './helpers';
 
-const ACCOUNT_LIMIT = 100;
+const ACCOUNT_LIMIT = 150;
 
 // New accounts each time: a count outlasts a run, and deleting the account is what takes it back.
 async function newCollectors() {
@@ -233,7 +233,7 @@ test.describe('the switch for suggestions', () => {
 
 test.describe('take_suggestion', () => {
   // The project's 600 stays with pgTAP (110): using it up here would refuse every test beside this one.
-  test('counts for the caller alone, answers 429 past its hundred, and counts no refused call', async () => {
+  test('counts for the caller alone, answers 429 past its 150, and counts no refused call', async () => {
     const { owner, other } = await newCollectors();
 
     try {

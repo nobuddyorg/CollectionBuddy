@@ -46,13 +46,13 @@ describe.each([
   ['menu', (quota: SuggestionQuota) => inMenu(quota)],
 ])('the quota in the %s', (_, renderNote) => {
   it.each([
-    ['account', 'en', /^Suggestions for 87 of 100 photos left today\.$/],
+    ['account', 'en', /^Suggestions for 87 of 150 photos left today\.$/],
     [
       'everyone',
       'en',
       /^87 of 600 photos left today for all accounts together\.$/,
     ],
-    ['account', 'de', /^Heute noch Vorschläge für 87 von 100 Fotos\.$/],
+    ['account', 'de', /^Heute noch Vorschläge für 87 von 150 Fotos\.$/],
     [
       'everyone',
       'de',
@@ -83,7 +83,7 @@ describe('a day used up', () => {
   it.each([
     [
       'account',
-      'You have asked for suggestions for 100 photos today, the most in one day.',
+      'You have asked for suggestions for 150 photos today, the most in one day.',
     ],
     [
       'everyone',

@@ -60,12 +60,12 @@ returns text
 language sql
 as $$ select account_left || ' of the account, ' || everyone_left || ' of everyone' from public.suggestions_left() $$;
 
-select is(pg_temp.left_today(), '100 of the account, 100 of everyone', 'an account that never asked has the whole day left');
+select is(pg_temp.left_today(), '150 of the account, 150 of everyone', 'an account that never asked has the whole day left');
 select lives_ok(format('select public.take_suggestion(%L)', :'own_id'), 'an account that never asked may take a suggestion');
 select is(pg_temp.usage_today(:'owner_id'::uuid), 1::bigint, 'which counts one');
 select lives_ok(format('select public.take_suggestion(%L)', :'own_id'), 'and another');
 select is(pg_temp.usage_today(:'owner_id'::uuid), 2::bigint, 'which counts two');
-select is(pg_temp.left_today(), '98 of the account, 98 of everyone', 'and leaves two fewer');
+select is(pg_temp.left_today(), '148 of the account, 148 of everyone', 'and leaves two fewer');
 select is(
   (
     select count(*) from pg_catalog.pg_locks
@@ -84,34 +84,34 @@ from pg_catalog.pg_proc
 where oid in ('public.take_suggestion(uuid)'::regprocedure, 'public.suggestions_left()'::regprocedure);
 
 -- The account's own limit.
-select pg_temp.set_usage(:'owner_id'::uuid, 0, 99);
-select is(pg_temp.refusal(:'own_id'), 'none', 'the hundredth of the day is still answered');
+select pg_temp.set_usage(:'owner_id'::uuid, 0, 149);
+select is(pg_temp.refusal(:'own_id'), 'none', 'the last of the 150 is still answered');
 select is(pg_temp.refusal(:'own_id'), 'PT429 account', 'the next is refused, naming the account''s own limit');
-select is(pg_temp.usage_today(:'owner_id'::uuid), 100::bigint, 'and the refused one is not counted');
+select is(pg_temp.usage_today(:'owner_id'::uuid), 150::bigint, 'and the refused one is not counted');
 select is(pg_temp.left_today(), '0 of the account, 0 of everyone', 'the account has none left, and is told so');
 
 select pg_temp.auth_as(:'other_id'::uuid, 'suggest-other@collectionbuddy.test');
 select is(pg_temp.refusal(:'others_id'), 'none', 'another account still has its own');
 select is(pg_temp.usage_today(:'other_id'::uuid), 1::bigint, 'counted apart from the first one''s');
-select is(pg_temp.left_today(), '99 of the account, 99 of everyone', 'and sees its own share, and nothing of what the first one used');
+select is(pg_temp.left_today(), '149 of the account, 149 of everyone', 'and sees its own share, and nothing of what the first one used');
 
 -- A new UTC day.
-select pg_temp.set_usage(:'owner_id'::uuid, 1, 100);
+select pg_temp.set_usage(:'owner_id'::uuid, 1, 150);
 select pg_temp.auth_as(:'owner_id'::uuid, 'suggest-owner@collectionbuddy.test');
-select is(pg_temp.left_today(), '100 of the account, 100 of everyone', 'yesterday''s count takes nothing from today');
+select is(pg_temp.left_today(), '150 of the account, 150 of everyone', 'yesterday''s count takes nothing from today');
 select is(pg_temp.refusal(:'own_id'), 'none', 'an account that used up yesterday may ask again today');
 select is(pg_temp.usage_today(:'owner_id'::uuid), 1::bigint, 'and starts again from one');
 
 -- The limit for everyone; one row stands in for all other accounts together.
 select pg_temp.set_usage(:'other_id'::uuid, 0, 502);
-select is(pg_temp.left_today(), '99 of the account, 97 of everyone', 'the rest for everyone shows once it is the smaller one');
+select is(pg_temp.left_today(), '149 of the account, 97 of everyone', 'the rest for everyone shows once it is the smaller one');
 select pg_temp.set_usage(:'other_id'::uuid, 0, 598);
 select is(pg_temp.refusal(:'own_id'), 'none', 'the six-hundredth for everyone is still answered');
 select is(pg_temp.refusal(:'own_id'), 'PT429 project', 'the next is refused, naming the project''s limit');
 select is(pg_temp.usage_today(:'owner_id'::uuid), 2::bigint, 'and the refused one is not counted');
-select is(pg_temp.left_today(), '98 of the account, 0 of everyone', 'none is left for everyone, though the account has some');
+select is(pg_temp.left_today(), '148 of the account, 0 of everyone', 'none is left for everyone, though the account has some');
 select pg_temp.set_usage(:'other_id'::uuid, 0, 700);
-select is(pg_temp.left_today(), '98 of the account, 0 of everyone', 'and never fewer than none');
+select is(pg_temp.left_today(), '148 of the account, 0 of everyone', 'and never fewer than none');
 select pg_temp.set_usage(:'other_id'::uuid, 1, 598);
 select is(pg_temp.refusal(:'own_id'), 'none', 'what others used yesterday does not count towards today');
 

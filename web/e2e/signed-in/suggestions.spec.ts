@@ -353,7 +353,7 @@ test.describe('the daily quota for suggestions', () => {
     );
 
     await expect(suggestions.locators.spent).toContainText(
-      'You have asked for suggestions for 100 photos today',
+      'You have asked for suggestions for 150 photos today',
     );
     await expect(suggestions.locators.spent).toContainText(
       /Until 0[12]:00, no photo is analysed/,
@@ -385,7 +385,7 @@ test.describe('the daily quota for suggestions', () => {
     await turnOnSuggestions(app, page);
     await app.catalogue.do.openEntryForm();
     await expect(app.suggestions.locators.quota).toHaveText(
-      'Suggestions for 87 of 100 photos left today.',
+      'Suggestions for 87 of 150 photos left today.',
     );
     await app.form.do.close();
 

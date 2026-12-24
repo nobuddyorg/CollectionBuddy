@@ -168,7 +168,7 @@ describe('SuggestionSetting', () => {
 
     await user.click(toggle);
     expect(
-      await screen.findByText('Suggestions for 87 of 100 photos left today.'),
+      await screen.findByText('Suggestions for 87 of 150 photos left today.'),
     ).toBeVisible();
 
     await user.click(toggle);

@@ -318,6 +318,7 @@ Measured on 24 December 2026 through Workers AI, on 10 photos from museum collec
 | Moondream 3.1 9B | 0 of 10, each one empty | — | — |
 
 - **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs about 10 neurons, and the median answer takes about two seconds.
+- **And no worse at names.** On the owner's eight medals, with today's prompt, two judges who did not know the model gave its names 8.0 of 10, Qwen's 7.6, Mistral's 7.0 and Moondream 3.1's 2.9 (24 December 2026). Qwen and Mistral were better at tags and places. Eight photos are too few to call the first two apart, so the price decides.
 - **Llama was not tried.** The acceptable use policies of [Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md) and [Llama 4](https://github.com/meta-llama/llama-models/blob/main/models/llama4/USE_POLICY.md) grant no rights to the multimodal models to licensees in the EU.
 - **Unsure means nothing.** The model rates each value, and under one half it is dropped. That loses a right place now and then, and it is the cheaper mistake.
 
@@ -352,7 +353,7 @@ An editor's photo goes to Cloudflare with the name and tags of a collection that
 
 Without a limit, one account could use up the free day for everyone. The function could not keep a count itself: it runs in many short-lived copies that share no memory. A row in Postgres is shared, and there the count is taken by the caller's verified identity, as every other ceiling is ([above](#why-quotas-are-counted-in-the-database)).
 
-- **100 a day for an account, 600 for everyone.** At about 10 neurons, 600 photos take a little over 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. The days are UTC days, as Cloudflare's are.
+- **150 a day for an account, 600 for everyone.** At about 10 neurons, 600 photos take a little over 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. The days are UTC days, as Cloudflare's are.
 - **Counted before the model is asked.** An answer that fails has still used one, since the attempt cost neurons all the same. A refused call counts nothing, whether a switch or the limit refused it.
 - **What is left is shown before a photo is sent.** `suggestions_left()` answers for the interface, so nobody sends a photo only to be refused; `take_suggestion()` remains the check. It shows what all accounts have left only once that is less than the caller's own rest: with few accounts, the exact total minus one's own use would be what one known person did. A failed read never reopens a day known to be used up.
 - **One row per account, no history.** The row is overwritten on the next day of use and goes with the account. So someone who deletes their account and signs in again starts from zero, and the shared total shrinks by what they had used: 600 is a brake, not a wall. The wall is Cloudflare's free plan, which refuses rather than bills. **On a paid plan that would no longer hold**, and the total would need a count of its own that no deletion touches.

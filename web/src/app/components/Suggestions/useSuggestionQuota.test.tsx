@@ -189,12 +189,12 @@ describe('useSuggestionQuota', () => {
     answers({ account: 0, everyone: 412 });
     const { result } = await renderQuota();
     expect(result.current.quota).toEqual(spent('account'));
-    answers({ account: 100, everyone: 600 });
+    answers({ account: 150, everyone: 600 });
 
     await passTime(MIDNIGHT - NOON + MARGIN_MS - 1);
     expect(readSuggestionsLeft).toHaveBeenCalledOnce();
     await passTime(1);
-    expect(result.current.quota).toEqual(left(100, NEXT_MIDNIGHT));
+    expect(result.current.quota).toEqual(left(150, NEXT_MIDNIGHT));
 
     answers({ account: 99, everyone: 600 });
     await passTime(NEXT_MIDNIGHT - MIDNIGHT);
@@ -206,10 +206,10 @@ describe('useSuggestionQuota', () => {
     await wakeAt(MIDNIGHT - 1);
     expect(readSuggestionsLeft).toHaveBeenCalledOnce();
 
-    answers({ account: 100, everyone: 600 });
+    answers({ account: 150, everyone: 600 });
     await wakeAt(MIDNIGHT);
 
-    expect(result.current.quota).toEqual(left(100, NEXT_MIDNIGHT));
+    expect(result.current.quota).toEqual(left(150, NEXT_MIDNIGHT));
   });
 
   it('takes a refusal of the account’s day as said, dropping a count still on its way', async () => {
@@ -220,7 +220,7 @@ describe('useSuggestionQuota', () => {
     });
     expect(result.current.quota).toEqual(spent('account'));
 
-    // Another account in this tab has its own hundred.
+    // Another account in this tab has its own 150.
     expect(sessionStorage).toHaveLength(0);
   });
 
@@ -238,19 +238,19 @@ describe('useSuggestionQuota', () => {
     expect(second.result.current.quota).toEqual(spent('everyone'));
     expect(readSuggestionsLeft).not.toHaveBeenCalled();
 
-    answers({ account: 100, everyone: 600 });
+    answers({ account: 150, everyone: 600 });
     await passTime(MIDNIGHT - NOON + MARGIN_MS);
-    expect(second.result.current.quota).toEqual(left(100, NEXT_MIDNIGHT));
+    expect(second.result.current.quota).toEqual(left(150, NEXT_MIDNIGHT));
   });
 
   it('reads a refusal that crossed midnight as yesterday’s', async () => {
     const { result } = await renderQuota();
-    answers({ account: 100, everyone: 600 });
+    answers({ account: 150, everyone: 600 });
     vi.setSystemTime(MIDNIGHT + 1);
 
     act(() => result.current.markSpent('everyone', MIDNIGHT - 1));
     await passTime(MARGIN_MS);
 
-    expect(result.current.quota).toEqual(left(100, NEXT_MIDNIGHT));
+    expect(result.current.quota).toEqual(left(150, NEXT_MIDNIGHT));
   });
 });

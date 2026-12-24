@@ -79,7 +79,7 @@ using (user_id = (select auth.uid()));
 revoke all on table public.suggestion_usage from anon, authenticated;
 grant select on table public.suggestion_usage to authenticated;
 
--- Counts one suggestion for the caller, or refuses: with 403 where suggestion_blocker() names a reason, with 429 past 100 a day for the account or 600 for everyone, below what the model's free plan answers in a day (UTC, as there).
+-- Counts one suggestion for the caller, or refuses: with 403 where suggestion_blocker() names a reason, with 429 past 150 a day for the account or 600 for everyone, below what the model's free plan answers in a day (UTC, as there).
 create function public.take_suggestion(cat_id uuid)
 returns void
 language plpgsql
@@ -114,7 +114,7 @@ begin
       used_on = excluded.used_on
   returning usage.used into taken;
 
-  if taken > 100 then
+  if taken > 150 then
     raise exception 'no suggestions left today for this account'
       using errcode = 'PT429', detail = 'account';
   end if;
@@ -146,7 +146,7 @@ as $$
     least(today.account_left, today.everyone_left) as everyone_left
   from (
     select
-      greatest(100 - coalesce(sum(usage.used) filter (where usage.user_id = (select auth.uid())), 0), 0)::integer as account_left,
+      greatest(150 - coalesce(sum(usage.used) filter (where usage.user_id = (select auth.uid())), 0), 0)::integer as account_left,
       greatest(600 - coalesce(sum(usage.used), 0), 0)::integer as everyone_left
     from public.suggestion_usage usage
     where usage.used_on = (now() at time zone 'utc')::date

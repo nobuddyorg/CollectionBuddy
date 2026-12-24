@@ -187,7 +187,7 @@ few seconds.
   Cloudflare, by its own statement, no longer than the answer needs, except
   where legal obligations require it. Think twice with letters and postcards
   that show other people's names. The [privacy notice](#help) has the details.
-- **How many.** Suggestions for up to 100 photos a day for you, and for 600 for
+- **How many.** Suggestions for up to 150 photos a day for you, and for 600 for
   everyone together. Each press of **Suggest** that reaches the model counts as
   one photo, also when no answer comes. The user menu and the form show how many
   photos are left, for all accounts together once that is the smaller number.

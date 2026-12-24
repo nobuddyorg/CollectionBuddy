@@ -49,7 +49,7 @@ Without the first two the function answers 503 `not_configured`, and the app say
 
 | Limit | Value | Where |
 | --- | --- | --- |
-| Suggestions per account and UTC day | 100 | `take_suggestion()`, `suggestions_left()` (`0048`) |
+| Suggestions per account and UTC day | 150 | `take_suggestion()`, `suggestions_left()` (`0048`) |
 | Suggestions for everyone per UTC day | 600 | the same two |
 | Cloudflare's free allowance per UTC day | 10,000 neurons, about 1,000 photos | Cloudflare's plan |
 | Photo sent | 1,000 px on the longer side; 1 MiB | `data/suggestions.ts`; `photo.ts` in the function |
