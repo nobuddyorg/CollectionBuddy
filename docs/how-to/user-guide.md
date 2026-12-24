@@ -19,7 +19,8 @@ removes them all.
 your email in the header). If the sign-out request fails — you are offline,
 say — the session is cleared locally anyway, so you are never stuck signed in
 on a device without network. Signing out also makes the browser forget the
-collection you last had open; your theme, language and photo background stay.
+collection you last had open; your theme, language and photo background stay,
+and so does whether you get suggestions from photos.
 
 ## Delete your account
 
@@ -146,11 +147,44 @@ cancel the delete and keep the item.
 | Title | Required. |
 | Description | Optional. |
 | Place | Optional. Suggestions appear from the third character, from the [Photon](https://photon.komoot.io/) geocoder. Pick a suggestion to pin the item exactly there. Free text is kept too: saving looks it up once on Photon and keeps the position it finds, so the map can pin it. If Photon does not know the place or does not answer, the item is saved all the same, without a position. |
-| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. |
+| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below the field, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. |
 
 On save, whitespace is trimmed, blank fields become empty, and tags are
 deduplicated and sorted. The description keeps its line breaks; in the other
 fields a line break becomes a space.
+
+### Get suggestions from a photo
+
+With **Suggestions from photos** ticked in the user menu, a new item can take
+its photo right away, above the title: **Take photo** (on a phone or tablet) or
+**Choose photo**. **Suggest** then reads it and offers a title, a place, tags
+and the text on the item, which goes into the description. An answer takes a
+few seconds.
+
+- **You pick.** Each suggestion is a button that fills its field when you press
+  it; **Use all** takes them all, and replaces a title or a place you had
+  typed. A tag marked **new** is one your collection does not have yet. Nothing
+  is stored before you save, and you can change every field as usual. Check
+  years and names: the model can be wrong.
+- **The photo uploads with the item** when you save. **Remove photo** lets you
+  choose another.
+- **What is sent, and when.** Only when you press **Suggest**, a reduced copy of
+  the photo, the collection's name and up to 100 of its tags go to Cloudflare,
+  where an AI model reads the photo. Neither CollectionBuddy nor, by its own
+  statement, Cloudflare keeps them. Think twice with letters and postcards
+  that show other people's names. The [privacy notice](#help) has the details.
+- **How many.** Up to 100 a day for you, and 600 for everyone together. The user
+  menu and the form show how many are left. Once they are used up the form says
+  so before you press anything, photos are no longer sent, and it tells you
+  when it goes on: at midnight UTC, shown in your own time.
+
+The setting is off until you tick it, and counts for your account on this
+device only. It stays on when you sign out.
+
+With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
+also compares the photo with this collection, on your device, and offers the
+tags and the place that similar items share. That works with **Suggestions from
+photos** off or used up too; the photo is then not sent anywhere.
 
 ## Photos
 

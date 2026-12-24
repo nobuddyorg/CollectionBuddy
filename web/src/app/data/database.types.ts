@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0047).
+// Generated from the migrations in supabase/migrations/ (0001-0048).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -240,6 +240,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      suggestion_usage: {
+        Row: {
+          used: number;
+          used_on: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          used: number;
+          used_on: string;
+          user_id: string;
+        };
+        Update: {
+          used?: number;
+          used_on?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -319,6 +338,13 @@ export type Database = {
           titles: string[];
         }[];
       };
+      list_category_tags: {
+        Args: { cat_id: string };
+        Returns: {
+          tag: string;
+          uses: number;
+        }[];
+      };
       list_unindexed_photographs: {
         Args: { after_id?: string; model_name: string };
         Returns: {
@@ -376,6 +402,14 @@ export type Database = {
         }[];
       };
       storage_item_id: { Args: { path: string }; Returns: string };
+      suggestions_left: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          account_left: number;
+          everyone_left: number;
+        }[];
+      };
+      take_suggestion: { Args: Record<PropertyKey, never>; Returns: undefined };
     };
     Enums: {
       [_ in never]: never;

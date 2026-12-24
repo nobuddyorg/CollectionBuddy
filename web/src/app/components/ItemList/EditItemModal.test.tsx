@@ -8,6 +8,10 @@ import { ConfirmProvider } from '../Confirm/ConfirmProvider';
 import { EditItemModal } from './EditItemModal';
 import { item } from './item.test-support';
 
+vi.mock('../../data/tags', () => ({
+  listCategoryTags: vi.fn().mockResolvedValue({ data: [], error: null }),
+}));
+
 const ITEM = item('item-1', { title: 'Roman coin' });
 
 function renderModal(onOpenChange = vi.fn()) {
@@ -16,6 +20,7 @@ function renderModal(onOpenChange = vi.fn()) {
       <ConfirmProvider>
         <EditItemModal
           open
+          categoryId="cat-1"
           item={ITEM}
           isSaving={false}
           onOpenChange={onOpenChange}

@@ -11,6 +11,8 @@ interface EntryForm {
     removeLastTag(): Promise<void>;
     removeTag(tag: string): Promise<void>;
     submit(): Promise<void>;
+    /** Types into the tag field without adding anything, so the collection's matching tags open. */
+    typeTag(text: string): Promise<void>;
   };
   locators: {
     buttons: {
@@ -24,9 +26,11 @@ interface EntryForm {
       tags: Locator;
       title: Locator;
     };
-    /** A lookup's photo, shown above a new entry's fields. */
+    /** The photo a new entry will get, shown above its fields. */
     attachedPhoto: Locator;
     placeOptions: Locator;
+    /** The collection's tags on offer under the tag field. */
+    tagOptions: Locator;
     tags: Locator;
     texts: {
       placeError: Locator;
@@ -53,6 +57,7 @@ export function initEntryForm(page: Page): EntryForm {
     },
     attachedPhoto: page.getByTestId('item-create-photo'),
     placeOptions: page.getByTestId('place-option'),
+    tagOptions: page.getByTestId('tag-option'),
     tags: page.getByTestId('tag-chip'),
     texts: {
       placeError: page.getByTestId('place-error'),
@@ -90,6 +95,9 @@ export function initEntryForm(page: Page): EntryForm {
     },
     submit: async () => {
       await locators.buttons.submit.click();
+    },
+    typeTag: async (text: string) => {
+      await locators.inputs.tags.fill(text);
     },
   };
   return Object.assign(() => root, { locators, do: interactions, tag });

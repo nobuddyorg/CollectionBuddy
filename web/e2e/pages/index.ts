@@ -15,6 +15,7 @@ import { initLookup } from './lookup';
 import { initMap } from './map';
 import { initPrivacyPage } from './privacy';
 import { initSharingPanel } from './sharing';
+import { initSuggestions } from './suggestions';
 
 /** Getters, so a spec that wants one screen builds only that screen's locators. */
 export type PageTree = ReturnType<typeof createPageTree>;
@@ -68,6 +69,9 @@ export function createPageTree(page: Page) {
     },
     get sharing() {
       return initSharingPanel(page);
+    },
+    get suggestions() {
+      return initSuggestions(page);
     },
     get toast() {
       return initToast(page);

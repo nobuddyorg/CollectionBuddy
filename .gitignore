@@ -1,4 +1,5 @@
 .env*
+!supabase/functions/.env.example
 .DS_Store
 *.log
 node_modules/

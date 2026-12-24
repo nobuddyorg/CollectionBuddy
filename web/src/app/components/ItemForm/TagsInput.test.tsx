@@ -6,14 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { TagsInput } from './TagsInput';
 
-function renderTags(tags: string[] = []) {
+function renderTags(tags: string[] = [], knownTags: string[] = []) {
   const setTags = vi.fn();
   render(
     <I18nProvider>
-      <TagsInput tags={tags} setTags={setTags} />
+      <TagsInput tags={tags} setTags={setTags} knownTags={knownTags} />
     </I18nProvider>,
   );
-  return { setTags, field: screen.getByRole('textbox') };
+  return { setTags, field: screen.getByRole('combobox') };
 }
 
 function numberedTags(count: number) {
@@ -235,6 +235,25 @@ describe('TagsInput', () => {
   it('caps a single tag at 100 characters', () => {
     const { field } = renderTags();
     expect(field).toHaveAttribute('maxlength', '100');
+  });
+
+  it('takes the collection’s spelling of a tag typed in another case', async () => {
+    const user = userEvent.setup();
+    const { setTags, field } = renderTags([], ['Silver']);
+
+    await user.type(field, 'SILVER{Enter}');
+    expect(setTags).toHaveBeenLastCalledWith(['Silver']);
+    await user.type(field, 'silver,');
+    expect(setTags).toHaveBeenLastCalledWith(['Silver']);
+  });
+
+  it('flashes the chip already there when it is typed in another case', async () => {
+    const user = userEvent.setup();
+    const { setTags, field } = renderTags(['Silver'], ['Silver']);
+
+    await user.type(field, 'silver{Enter}');
+    expect(setTags).not.toHaveBeenCalled();
+    expect(screen.getByText('Silver').closest('span')).toHaveClass('tag-flash');
   });
 
   it('announces how many tags there are', async () => {

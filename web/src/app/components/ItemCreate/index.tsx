@@ -15,9 +15,11 @@ const ItemForm = dynamic(loadItemForm, { ssr: false });
 
 export default function ItemCreate({
   categoryId,
+  categoryName,
   onCreated,
   onDirtyChange,
-  photos = [],
+  photos,
+  onPhotosChange,
 }: Props) {
   const { t } = useI18n();
   const [formKey, setFormKey] = useState(0);
@@ -53,7 +55,9 @@ export default function ItemCreate({
       ))}
       <ItemForm
         key={formKey}
+        categoryId={categoryId}
         initial={EMPTY_ITEM_FORM_VALUES}
+        newEntry={{ categoryName, photos, onPhotosChange }}
         submitting={isCreating}
         submitLabel={t('item_create.add')}
         onSubmit={(values) => void handleCreate(values)}

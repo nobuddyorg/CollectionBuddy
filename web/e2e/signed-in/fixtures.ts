@@ -107,6 +107,7 @@ export const SEED = {
     'Titelbilder',
     'Wiedererkennung',
     'Flohmarkt',
+    'Fundbüro',
   ],
   /** For entries.spec.ts. */
   scratchCategory: 'Werkstatt',
@@ -185,6 +186,8 @@ export const SEED = {
   fingerprintCategory: 'Wiedererkennung',
   /** For lookup.spec.ts, whose collector photographs an entry and looks it up again. */
   lookupCategory: 'Flohmarkt',
+  /** For suggestions.spec.ts, whose collector adds entries from their photo. */
+  suggestionCategory: 'Fundbüro',
 
   // Oldest first; the list sorts newest first, so the last one here is the first card on the page.
   items: [
@@ -245,6 +248,13 @@ export const SEED = {
       description: 'Bleibt liegen, damit der Flohmarkt nie leer bleibt.',
       ...UNPLACED,
       tags: [],
+    },
+    {
+      category: 'Fundbüro',
+      title: 'Fundbürostück',
+      description: 'Bleibt liegen, damit eines seiner Tags schon bekannt ist.',
+      ...UNPLACED,
+      tags: ['Silber'],
     },
     {
       category: 'Exportarchiv',

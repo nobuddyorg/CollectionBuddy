@@ -12,12 +12,19 @@ vi.mock('../../data/items', () => ({
   createItemsInCategory: vi.fn(),
 }));
 
+vi.mock('../../data/tags', () => ({
+  listCategoryTags: vi.fn().mockResolvedValue({ data: [], error: null }),
+}));
+
 function renderCreate(onCreated = vi.fn(), onDirtyChange = vi.fn()) {
   render(
     <I18nProvider>
       <ToastProvider>
         <ItemCreate
           categoryId="cat-1"
+          categoryName="Coins"
+          photos={[]}
+          onPhotosChange={vi.fn()}
           onCreated={onCreated}
           onDirtyChange={onDirtyChange}
         />

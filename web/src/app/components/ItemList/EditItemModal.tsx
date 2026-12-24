@@ -28,12 +28,14 @@ function valuesFor(item: ItemLite | null): ItemFormValues {
 
 export function EditItemModal({
   open,
+  categoryId,
   item,
   isSaving,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean;
+  categoryId: string;
   item: ItemLite | null;
   isSaving: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,6 +61,7 @@ export function EditItemModal({
       <section className="relative">
         <ItemForm
           key={item?.id}
+          categoryId={categoryId}
           initial={valuesFor(item)}
           submitLabel={t('common.save')}
           submitting={isSaving}

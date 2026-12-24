@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { askForSuggestion } from '../../data/suggestions';
+import { listCategoryTags } from '../../data/tags';
 import { I18nProvider } from '../../i18n/I18nProvider';
+import { claimUserData } from '../../userData';
+import { suggestionStorageKey } from '../Suggestions/useSuggestionPreference';
 import ItemForm from './index';
 import { EMPTY_ITEM_FORM_VALUES } from './types';
 import type { ItemFormValues } from './types';
+
+vi.mock('../../data/tags', () => ({ listCategoryTags: vi.fn() }));
+vi.mock('../../data/suggestions', () => ({ askForSuggestion: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(listCategoryTags).mockResolvedValue({ data: [], error: null });
+});
 
 function renderForm(
   initial: ItemFormValues = EMPTY_ITEM_FORM_VALUES,
@@ -15,6 +26,7 @@ function renderForm(
   render(
     <I18nProvider>
       <ItemForm
+        categoryId="cat-1"
         initial={initial}
         submitLabel="Save"
         onSubmit={vi.fn()}
@@ -31,6 +43,7 @@ describe('ItemForm submission', () => {
     render(
       <I18nProvider>
         <ItemForm
+          categoryId="cat-1"
           initial={initial}
           submitLabel="Save"
           onSubmit={onSubmit}
@@ -90,7 +103,7 @@ describe('ItemForm submission', () => {
         place_lng: 7.1,
       });
 
-      await user.type(screen.getByRole('combobox'), 'x');
+      await user.type(screen.getByTestId('item-place'), 'x');
       await user.click(screen.getByRole('button', { name: 'Save' }));
 
       expect(onSubmit).toHaveBeenCalledWith(
@@ -145,6 +158,118 @@ describe('ItemForm text limits', () => {
       'maxlength',
       '500',
     );
+  });
+});
+
+describe('ItemForm tag suggestions', () => {
+  it('offers the collection’s tags while typing', async () => {
+    vi.mocked(listCategoryTags).mockResolvedValue({
+      data: ['silver'],
+      error: null,
+    });
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByTestId('item-tags'), 'sil');
+
+    expect(await screen.findByRole('option')).toHaveTextContent('silver');
+    expect(listCategoryTags).toHaveBeenCalledWith('cat-1');
+  });
+
+  it('still takes a typed tag when the collection’s tags could not be read', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      vi.mocked(listCategoryTags).mockResolvedValue({
+        data: null,
+        error: new Error('offline'),
+      });
+      const user = userEvent.setup();
+      renderForm();
+
+      await user.type(screen.getByTestId('item-tags'), 'silver{Enter}');
+
+      expect(screen.getByTestId('tag-chip')).toHaveTextContent('silver');
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(log).toHaveBeenCalledOnce();
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
+
+describe('ItemForm suggestions from a photo', () => {
+  beforeEach(() => {
+    claimUserData('uid-1');
+    localStorage.setItem(suggestionStorageKey('uid-1'), 'on');
+  });
+  afterEach(() => {
+    localStorage.removeItem(suggestionStorageKey('uid-1'));
+  });
+
+  it('offers none in the form that edits an entry', () => {
+    renderForm();
+
+    expect(screen.queryByTestId('suggestions')).not.toBeInTheDocument();
+  });
+
+  it('fills the fields only when used, the place without coordinates of its own', async () => {
+    vi.mocked(listCategoryTags).mockResolvedValue({
+      data: ['silver'],
+      error: null,
+    });
+    vi.mocked(askForSuggestion).mockResolvedValue({
+      kind: 'answered',
+      suggestion: {
+        title: 'Wilhelm II',
+        place: 'Berlin',
+        tags: ['Silver'],
+        text: '5 MARK',
+      },
+    });
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <I18nProvider>
+        <ItemForm
+          categoryId="cat-1"
+          initial={{
+            ...EMPTY_ITEM_FORM_VALUES,
+            title: 'Coin',
+            place: 'Bonn',
+            place_lat: 50.7,
+            place_lng: 7.1,
+          }}
+          newEntry={{
+            categoryName: 'Coins',
+            photos: [new File(['jpeg'], 'coin.jpg')],
+            onPhotosChange: vi.fn(),
+          }}
+          submitLabel="Save"
+          onSubmit={onSubmit}
+        />
+      </I18nProvider>,
+    );
+
+    await user.click(screen.getByTestId('suggestions-suggest'));
+    const useAll = await screen.findByTestId('suggestions-use-all');
+    expect(screen.getByTestId('item-title')).toHaveValue('Coin');
+    // One alone leaves the rest of the form as it is.
+    await user.click(screen.getByTestId('suggestion-tag'));
+    expect(screen.getByTestId('tag-chip')).toHaveTextContent('silver');
+    expect(screen.getByTestId('item-place')).toHaveValue('Bonn');
+    await user.click(screen.getByTestId('suggestion-title'));
+    expect(screen.getByTestId('tag-chip')).toHaveTextContent('silver');
+    await user.click(useAll);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+      title: 'Wilhelm II',
+      place: 'Berlin',
+      place_lat: null,
+      place_lng: null,
+      tags: ['silver'],
+      description: '5 MARK',
+    });
   });
 });
 

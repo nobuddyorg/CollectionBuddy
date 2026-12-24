@@ -35,6 +35,31 @@ Sized to the hosted project's plan, Supabase Free, whose 1 GB of Storage is for 
 | 576 MiB per uploader | every object under the uploader's uid prefix                          | uploading              | Storage's policy refusal; the app shows `upload_error`                                                                                               |
 | 25,000 per uploader  | every object under the uploader's uid prefix, thumbnails included     | uploading              | Storage's policy refusal; the app shows `upload_error`                                                                                               |
 
+## Photo suggestions
+
+The `suggest` Edge Function ([Architecture](architecture.md#photo-suggestions)) reads these from its environment: on the hosted project **Edge Function secrets** in the Supabase dashboard ([how](../how-to/developer-guide.md#turn-on-photo-suggestions)), locally `supabase/functions/.env`, git-ignored, from [`.env.example`](../../supabase/functions/.env.example). They are neither GitHub secrets nor part of the web app's environment.
+
+| Variable | Value |
+| --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | Required. The Cloudflare account that runs the model |
+| `CLOUDFLARE_AI_TOKEN` | Required, secret. A Cloudflare API token with **Workers AI** Read and Edit and nothing else |
+| `CLOUDFLARE_API_URL` | Optional, for a local stand-in for Cloudflare; empty means `https://api.cloudflare.com/client/v4` |
+
+Without the first two the function answers 503 `not_configured`, and the app says suggestions are not available. Supabase adds `SUPABASE_URL`, which the function reads, and the project's secret keys, which it never touches.
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| Suggestions per account and UTC day | 100 | `take_suggestion()`, `suggestions_left()` (`0048`) |
+| Suggestions for everyone per UTC day | 600 | the same two |
+| Cloudflare's free allowance per UTC day | 10,000 neurons, about 1,000 photos | Cloudflare's plan |
+| Photo sent | 1,000 px on the longer side; 1 MiB | `data/suggestions.ts`; `photo.ts` in the function |
+| Collection name, tags sent | 200 characters; 100 tags of up to 100 characters | `request.ts` in the function |
+| Answer | 30 s for the model, 45 s for the app; 5 tags | `model.ts`, `data/suggestions.ts`; `prompt.ts` |
+
+The first two are numbers in SQL: a new migration replaces both functions together, or the app would announce another limit than the one enforced. The model is named once, in `model.ts` ([changing it](../how-to/developer-guide.md#change-the-model)).
+
+In the browser, `localStorage['photoSuggestions.<user id>'] = 'on'` is the account's opt-in on that device, absent for off.
+
 ## Hosted Auth settings
 
 The hosted project's Auth configuration lives in its dashboard, so the values sharing depends on are pinned in [`supabase/hosted-auth.json`](../../supabase/hosted-auth.json), keyed by their [Management API](https://supabase.com/docs/reference/api/v1-get-auth-service-config) field names, and compared with the dashboard by hand ([why](../explanation/design-decisions.md#why-the-hosted-auth-settings-are-pinned); [how](../how-to/developer-guide.md#check-the-hosted-auth-settings)).
@@ -63,13 +88,12 @@ The hosted project's Auth configuration lives in its dashboard, so the values sh
 
 ## GitHub Actions secrets
 
-`SUPABASE_DB_URL`, `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` are
-secrets of the `production` environment, not
+`SUPABASE_DB_URL`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_FUNCTIONS_TOKEN` and
+`SUPABASE_PROJECT_REF` are secrets of the `production` environment, not
 repository secrets: that
 environment's deployment-branch policy allows only `main`, so a workflow run
-on any other branch cannot read them. `migrate` and `cleanup` reference it
-and also refuse
-any ref but `main`. The
+on any other branch cannot read them. `migrate`, `deploy_function` and
+`cleanup` reference it and also run from no ref but `main`. The
 `github-pages` environment is restricted to `main` the same way. The other
 secrets are repository secrets. A run Dependabot starts reads Dependabot
 secrets only, so `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -82,7 +106,8 @@ and `CODECOV_TOKEN` are set there too, or every Dependabot PR fails
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | `ci.yml`, `pages-deploy.yml`, `keep-alive.yml`; `k6-load-test.yml` with `target=hosted` only                                | Required. Either key format ([API keys](#api-keys)); `pages-deploy.yml`'s `build` calls `keepalive()` with it and publishes nothing if the project rejects it                                                                                                                                                                  |
 | `SUPABASE_DB_URL`               | `pages-deploy.yml` (`migrate`)                                                                                              | Required. The **session pooler** string (`aws-0-<region>.pooler.supabase.com`), password percent-encoded. The direct `db.<ref>.supabase.co` host is IPv6-only and unreachable from GitHub runners; `supabase link` reports success anyway and the push fails. `migrate` also sends PostgREST's schema-cache reload through it. |
 | `SUPABASE_ACCESS_TOKEN`         | `cleanup-orphaned-photos.yml`                                                                                               | Required. Scoped Management API token: runs a read-only query and fetches a fresh secret key ([Management API tokens](#management-api-tokens)).                                                                                                                                                                                |
-| `SUPABASE_PROJECT_REF`          | `cleanup-orphaned-photos.yml`                                                                                               | Required                                                                                                                                                                                                                                                                                                                       |
+| `SUPABASE_FUNCTIONS_TOKEN`      | `pages-deploy.yml` (`deploy_function`)                                                                                      | Optional. Scoped Management API token: deploys the `suggest` Edge Function and nothing else ([Management API tokens](#management-api-tokens)). Without it the deploy says so in a notice and goes on, and photo suggestions stay unavailable.                                                                                  |
+| `SUPABASE_PROJECT_REF`          | `cleanup-orphaned-photos.yml`, `pages-deploy.yml` (`deploy_function`)                                                       | Required                                                                                                                                                                                                                                                                                                                       |
 | `CODECOV_TOKEN`                 | `ci.yml` (`build_and_test`)                                                                                                 | Required: the repository's upload token from codecov.io; a refused upload fails the job (`fail_ci_if_error`)                                                                                                                                                                                                                   |
 | `STRYKER_DASHBOARD_API_KEY`     | `ci.yml` (`mutation_test`, on `main` only)                                                                                  | Optional; without it Stryker writes a local HTML report only                                                                                                                                                                                                                                                                   |
 
@@ -111,25 +136,31 @@ connection string.
 
 ### Management API tokens
 
-It is a **scoped** personal access token (`sbp_fc…`) reaching this one
+Each is a **scoped** personal access token (`sbp_fc…`) reaching this one
 project and nothing else, never a classic token
 ([why](../explanation/design-decisions.md#why-the-management-api-tokens-are-scoped-per-job)).
 `migrate` holds none: it reloads the schema cache over `SUPABASE_DB_URL`.
 
-| Secret                  | Permissions, on this project only                                 | Endpoints                                                                                         | Used by                       |
-| ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `SUPABASE_ACCESS_TOKEN` | **Database**: Read; **API Keys**: Read; **API Key Secrets**: Read | `POST /v1/projects/{ref}/database/query/read-only`, `GET /v1/projects/{ref}/api-keys?reveal=true` | `cleanup-orphaned-photos.yml` |
+| Secret                     | Permissions, on this project only                                 | Endpoints                                                                                         | Used by                       |
+| -------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `SUPABASE_ACCESS_TOKEN`    | **Database**: Read; **API Keys**: Read; **API Key Secrets**: Read | `POST /v1/projects/{ref}/database/query/read-only`, `GET /v1/projects/{ref}/api-keys?reveal=true` | `cleanup-orphaned-photos.yml` |
+| `SUPABASE_FUNCTIONS_TOKEN` | **Edge Functions**: Read and write                                | `POST /v1/projects/{ref}/functions/deploy`                                                        | `pages-deploy.yml`            |
 
 - **Names** are the dashboard's, from Supabase's [permission
   table](https://supabase.com/docs/guides/platform/personal-access-tokens#permission-scopes);
   the Management API spec calls them `database_read`,
-  `api_gateway_keys_read` and `api_gateway_keys_secret_read`. Grant nothing else: no Read-write, no organization or
-  account access.
+  `api_gateway_keys_read` and `api_gateway_keys_secret_read`, and for the
+  functions token `edge_functions_read` and `edge_functions_write`. Grant
+  nothing else, and no organization or account access.
 - **Database: Read, not Read-write.** The read-only endpoint runs as
   `supabase_read_only_user`, which reads every table past RLS and writes
   nothing; `0024` lets it execute `orphan_sweep_plan()`.
 - **Both key permissions.** `reveal=true` returns the secret key only with
   API Keys and API Key Secrets together ([API keys](#api-keys)).
+- **The functions token is as sensitive as a secret key.** Whoever may
+  replace a function's code can read the keys Supabase puts in its
+  environment
+  ([why it is a token of its own](../explanation/design-decisions.md#why-the-management-api-tokens-are-scoped-per-job)).
 - **Expiry: 90 days**, the longest preset (a custom date may reach a year).
   Rotate it a week before it expires: [Rotate a
   credential](../how-to/developer-guide.md#rotate-a-credential). An expired
@@ -226,4 +257,4 @@ Each job writes its report to its own Actions summary (`$GITHUB_STEP_SUMMARY`); 
 
 ## i18n
 
-German (`de`, default) and English (`en`): [`web/src/app/i18n/de.json`](../../web/src/app/i18n/de.json), `en.json`, keys grouped by area (`brand`, `page`, `header`, `account`, `category_select`, `item_create`, `item_list`, `google_sign_in_button`, `login_page`, `help`, `common`, `app_error`, `background_removal`, `lookup`, `sharpness`, `passkeys`, `privacy`). The language is a stored choice (`lang` in `localStorage`), else the browser's, else German; `pickLanguage()` in `I18nProvider.tsx` and `LANG_INIT_SCRIPT` in `layout.tsx` decide alike, so `<html lang>` is right before first paint. Dates and numbers are formatted in `useI18n().locale`: the app language, in the browser's regional form of it when the browser speaks it (`en-GB` writes 31/12/2099), else the bare language. A `{name}` placeholder is filled through `t(key, { name })`, never `String.replace`, so user text such as `US$$` lands verbatim. `tCount(key, { count, …values })` picks `key_one` when the locale's plural rule says one, else `key`, and fills every placeholder as `t()` does. A number filled in, a count through `tCount()` included, is written in that locale's digit grouping (1.000 Einträge, 1,000 entries). `web/src/app/i18n/parity.test.ts` scans every `t('…')` call site and fails on a key missing from either file or on the two files declaring different key sets.
+German (`de`, default) and English (`en`): [`web/src/app/i18n/de.json`](../../web/src/app/i18n/de.json), `en.json`, keys grouped by area (`brand`, `page`, `header`, `account`, `category_select`, `item_create`, `item_list`, `google_sign_in_button`, `login_page`, `help`, `common`, `app_error`, `background_removal`, `lookup`, `suggestions`, `sharpness`, `passkeys`, `privacy`). The language is a stored choice (`lang` in `localStorage`), else the browser's, else German; `pickLanguage()` in `I18nProvider.tsx` and `LANG_INIT_SCRIPT` in `layout.tsx` decide alike, so `<html lang>` is right before first paint. Dates and numbers are formatted in `useI18n().locale`: the app language, in the browser's regional form of it when the browser speaks it (`en-GB` writes 31/12/2099), else the bare language. A `{name}` placeholder is filled through `t(key, { name })`, never `String.replace`, so user text such as `US$$` lands verbatim. `tCount(key, { count, …values })` picks `key_one` when the locale's plural rule says one, else `key`, and fills every placeholder as `t()` does. A number filled in, a count through `tCount()` included, is written in that locale's digit grouping (1.000 Einträge, 1,000 entries). `web/src/app/i18n/parity.test.ts` scans every `t('…')` call site and fails on a key missing from either file or on the two files declaring different key sets.

@@ -10,6 +10,7 @@ import type { MenuProps } from './types';
 import { labelClasses } from '../ui/labelClasses';
 import { BackgroundRemovalSetting } from '../BackgroundRemoval/BackgroundRemovalSetting';
 import { LookupSetting } from '../Lookup/LookupSetting';
+import { SuggestionSetting } from '../Suggestions/SuggestionSetting';
 import { PasskeySetting } from './PasskeySetting';
 import { PhotoStorage } from './PhotoStorage';
 
@@ -152,6 +153,7 @@ export default function Menu({
         <div>
           <BackgroundRemovalSetting />
           <LookupSetting />
+          <SuggestionSetting />
           {/* Auth saves a passkey only for a confirmed email; the demo's anonymous user has none. */}
           {user.email && <PasskeySetting />}
         </div>

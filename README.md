@@ -48,6 +48,7 @@ It is designed for keeping a structured personal record of collected items rathe
 - **Photo-first entries**: one photo, a pair, or a whole strip. Add several photos at once, or take one with the camera on a phone; a blurry one is flagged before it uploads. Photos are compressed to WebP (JPEG in Safari and on iOS) in the browser before upload, so there's no manual resizing.
 - **Background removal, if you want it**: turn on **Remove backgrounds** in the account menu and each photo is offered without its background, next to the original, before it uploads: a coin, a stamp, whatever you collect. A photo already added can lose its background too, and keeps its place. It runs entirely in your browser; the model is downloaded once (about 90 MB), and nothing changes for anyone who leaves it off.
 - **Do I already have this?**: turn on **Look up by photo** in the account menu, then take or pick a photo beside the search, and your own and shared collections are checked for an entry that looks like it. The photo stays on your device: your browser works out a fingerprint of it, 384 numbers, and only that is sent and compared. The model is downloaded once (about 24 MB); an entry without a fingerprint yet is indexed when you choose **Index now**.
+- **Suggestions from a photo, if you want them**: turn on **Suggestions from photos** in the account menu, give a new entry its photo and press **Suggest**: a title, a place, tags and the text on the item, each yours to take or leave. Only then does a reduced copy of the photo go, with the collection's name and tags, to an AI model at Cloudflare. With **Look up by photo** on, similar entries lend their tags and place as well, on your device.
 - **Choose the cover**: any photo of an entry can be its cover, the one its card shows large.
 - **Crop to the item**: with background removal on, a stored photo is cropped to its item in the card's 4:3 frame, its background kept, in one tap.
 - **Rotate and straighten**: turn a stored photo a quarter at a time or by any angle, and a rectangular item without its background, a stamp or a card, is squared in one tap. The photo keeps its place.
@@ -55,7 +56,7 @@ It is designed for keeping a structured personal record of collected items rathe
 - **One edit session**: cut out, crop, turn and adjust a stored photo one after another, with Undo, in memory; Save stores the result once, as one new photo with one compression.
 - **Categories** to keep collections apart, with **sharing** so someone else can browse yours — read-only by default, or with edit access if you grant it.
 - **Place and map**: give an item a location, then see your whole collection pinned on a map, and any pin's items in the list.
-- **Tags and search** across title, description, place, and tags at once; press a tag on a card to list just the items carrying it.
+- **Tags and search** across title, description, place, and tags at once; press a tag on a card to list just the items carrying it. The tags a collection already has are offered while you type.
 - **Import/export** a category you own as a portable archive.
 - **Bilingual, themeable**: German/English and light/dark/system, both remembered per visitor.
 - **Sign in with a passkey**: after the first Google sign-in, save a passkey from the account menu, confirmed by your fingerprint, face or screen lock, and skip Google next time.
@@ -67,7 +68,7 @@ It is designed for keeping a structured personal record of collected items rathe
 ## Using CollectionBuddy
 
 - **First run**: [Getting started](docs/tutorials/getting-started.md) walks through signing in, creating a category, and adding an item with a photo and a place, then finding it again.
-- **Specific tasks**: the [user guide](docs/how-to/user-guide.md) covers categories, sharing, import/export, photos, search, the map, language and theme, and accessibility.
+- **Specific tasks**: the [user guide](docs/how-to/user-guide.md) covers categories, sharing, import/export, photos, suggestions, search, the map, language and theme, and accessibility.
 - **Trying it without Google**: the [local demo](CONTRIBUTING.md#try-the-local-demo) runs against a local Supabase stack with an anonymous user.
 
 ## Documentation

@@ -114,6 +114,57 @@ test.describe('adding and removing entries', () => {
     }
   });
 
+  test('offers the tags the collection already has while typing one', async ({
+    on,
+    page,
+  }) => {
+    const first = uniqueName('Kreuzer');
+    const second = uniqueName('Pfennig');
+    const number = Date.now();
+    const tag = `Silbermünze ${number}`;
+    const typed = `MUNZE ${number}`;
+    try {
+      await on(page).catalogue.do.openEntryForm();
+      await on(page).form.do.fill({ title: first });
+      await on(page).form.do.addTag(tag);
+      await on(page).form.do.submit();
+      await expect(on(page).catalogue.card(first)()).toBeVisible();
+
+      await on(page).catalogue.do.openEntryForm();
+      await on(page).form.do.fill({ title: second });
+      await on(page).form.do.typeTag(typed);
+      await expect(on(page).form.locators.tagOptions).toHaveText([tag]);
+
+      // The first Escape is the list's; the form, with what was typed, stays.
+      await page.keyboard.press('Escape');
+      await expect(on(page).form.locators.tagOptions).toHaveCount(0);
+      await expect(on(page).form.locators.inputs.title).toHaveValue(second);
+
+      await on(page).form.do.typeTag('');
+      await on(page).form.do.typeTag(typed);
+      await on(page).form.locators.tagOptions.click();
+      await expect(on(page).form.locators.tags).toHaveText([tag]);
+      await on(page).form.do.submit();
+      await expect(on(page).catalogue.card(second).locators.tags).toHaveText([
+        tag,
+      ]);
+
+      // Editing offers them too, here by keyboard.
+      await on(page).catalogue.card(second).do.edit();
+      await on(page).form.do.removeLastTag();
+      await expect(on(page).form.locators.tags).toHaveCount(0);
+      await on(page).form.do.typeTag(typed);
+      await expect(on(page).form.locators.tagOptions).toHaveText([tag]);
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      await expect(on(page).form.locators.tags).toHaveText([tag]);
+      await on(page).form.do.cancel();
+    } finally {
+      await removeEntriesTitled(first);
+      await removeEntriesTitled(second);
+    }
+  });
+
   // The database trims whitespace on write, and the app shows the returned row rather than the typed one.
   test('stores a title as the database normalises it', async ({ on, page }) => {
     const title = uniqueName('Batzen');
