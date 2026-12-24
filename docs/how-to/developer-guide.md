@@ -12,16 +12,15 @@ test jobs — `e2e_local_stack`, `opengrep`, `lighthouse`, `zap_baseline` — ea
 have a section below.
 
 On a pull request, CI's `changes` job skips `build_and_test`, `mutation_test`,
-`lighthouse` and `zap_baseline` unless `web/**` or `.zap/rules.tsv` changed,
+`lighthouse` and `zap_baseline` unless `web/**`, `supabase/functions/**` or
+`.zap/rules.tsv` changed,
 and `e2e_local_stack` and `opengrep` unless one of those or
 `supabase/migrations/**`, `supabase/tests/database/**`,
 `supabase/splinter.sh`, `.sqlfluff`, `.semgrepignore` or
 `cleanup-orphaned-photos.yml` changed; a change to `ci.yml`, a composite
 action in `.github/actions/` or `supabase/config.toml` runs everything, since
-every job runs on them. Any other path — another workflow, say, or
-`supabase/functions/**` — runs only
-`prek` on a PR, so run the matching checks locally for it
-([for the function](#test-it)). A push to `main`
+every job runs on them. Any other path — another workflow, say — runs only
+`prek` on a PR, so run the matching checks locally for it. A push to `main`
 or a dispatch runs everything, and the deploy waits for that run. A skipped
 job reports as passed. Every job writes its report to its own Actions summary rather than a
 PR comment — see [Configuration](../reference/configuration.md#ci-job-summaries).
@@ -804,9 +803,8 @@ npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset,
   journey in the app with a stand-in for the function.
 - The count is Postgres's: `110_photo_suggestions_test.sql` and
   `rls/photo-suggestions.spec.ts`.
-- CI's path filter does not name `supabase/functions/**`. A pull request that
-  changes nothing under `web/` runs none of these, nor Opengrep: run them
-  yourself. A push to `main` runs them all before the deploy.
+- CI runs all of these, and Opengrep, on a pull request that changes only
+  `supabase/functions/**`.
 
 ### Change it
 

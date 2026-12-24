@@ -115,7 +115,7 @@ stack (`supabase start` from the repository root):
 | --- | --- | --- |
 | `supabase/check-migration-history.sh origin/main` (repository root) | anything under `supabase/migrations/` | `prek` |
 | `opengrep scan --config auto web/src web/scripts web/e2e supabase` | anything under those paths | `opengrep` |
-| `npx vitest run src/edge` | anything under `supabase/functions/`, whose changes alone start no other job on a PR | `build_and_test` |
+| `npx vitest run src/edge` | anything under `supabase/functions/` | `build_and_test` |
 | `npm run test:mutation` | code in a file listed in `web/mutation-targets.mjs` (comments produce no new mutants) | `mutation_test` |
 | `npm run e2e:local` | catalogue, search, map, entry forms, photos, sharing, export/import, or any RLS policy | `e2e_local_stack` |
 | `supabase test db` (repository root) | RLS policies, grants, triggers, functions, or the schema | `e2e_local_stack` |
