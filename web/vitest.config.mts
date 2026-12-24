@@ -35,8 +35,12 @@ export default defineConfig({
       provider: 'v8',
       // `json-summary` feeds ci.yml's vitest-coverage-report-action.
       reporter: ['text', 'lcov', 'json-summary'],
-      include: ['src/app/**/*.{ts,tsx}'],
+      include: ['src/app/**/*.{ts,tsx}', '../supabase/functions/**/*.ts'],
+      // The Edge Function lies outside web/, and without this v8 drops it.
+      allowExternal: true,
       exclude: [
+        // Deno's entry point: verified by e2e/signed-in/suggest-function.spec.ts.
+        '../supabase/functions/*/index.ts',
         'src/app/**/types.ts',
         // Fixtures, fakes and wrappers shared by a family of test files; test code, not product code.
         'src/app/**/*.test-support.{ts,tsx}',

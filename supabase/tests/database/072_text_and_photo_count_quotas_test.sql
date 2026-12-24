@@ -1,4 +1,4 @@
--- An owner's ceilings on text on the number of photographs and stored objects, and on what an upload carries (0046); rls/quotas.spec.ts proves the text one through PostgREST.
+-- An owner's ceilings on text, on the number of photographs and stored objects, and on what an upload carries (0046) and where it starts (0049); rls/quotas.spec.ts proves the text one through PostgREST.
 begin;
 select no_plan();
 
@@ -146,6 +146,10 @@ select set_config('storage.operation', 'storage.object.sign_upload_url', true);
 select throws_ok(pg_temp.upload_with(:'owner_prefix' || '/signed.webp', '{}'), '42501',
   'new row violates row-level security policy for table "objects"',
   'and no signed upload URL is issued, whose upload would skip this policy');
+select set_config('storage.operation', 'storage.s3.upload.create_multipart', true);
+select throws_ok(pg_temp.upload_with(:'owner_prefix' || '/multipart.webp', '{}'), '42501',
+  'new row violates row-level security policy for table "objects"',
+  'nor does an upload start at the S3 endpoint, whose unfinished ones no ceiling counts');
 
 select * from finish();
 rollback;

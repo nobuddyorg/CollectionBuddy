@@ -15,6 +15,7 @@ import {
 } from '../../lib/fingerprint';
 import * as runtime from './lookupRuntime';
 import {
+  findLookalikes,
   indexAll,
   indexNewPhotograph,
   listUnindexed,
@@ -363,6 +364,16 @@ describe('lookUp', () => {
     expect(await lookUp(photo, {})).toEqual({
       result: { kind: 'nothing' },
       photoUrls: {},
+    });
+    expect(createSignedUrls).not.toHaveBeenCalled();
+  });
+
+  it('finds the close entries without signing a photo where none is shown', async () => {
+    answerSimilar([entry(1, 0.1), entry(3, 0.5)]);
+
+    expect(await findLookalikes(photo, {})).toEqual({
+      kind: 'strong',
+      matches: [entry(1, 0.1)],
     });
     expect(createSignedUrls).not.toHaveBeenCalled();
   });

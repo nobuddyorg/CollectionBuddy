@@ -12,6 +12,8 @@ const TIMEOUT_MS = 30_000;
 const DAILY_ALLOCATION_USED = 3036;
 // A refused token, a wrong account or a retired model: only the owner can mend it, so a retry must not be offered.
 const MISCONFIGURED = [401, 403, 404, 410];
+// The same behind a 400, which a refused photo is too: a malformed token, as when pasted in part, and a model that does not exist.
+const MISCONFIGURED_CODES = [6003, 5007];
 
 type ApiAnswer = {
   success?: boolean;
@@ -44,9 +46,10 @@ function refusalOfModel(status: number, body: ApiAnswer | null): Refusal {
   if (codes.includes(DAILY_ALLOCATION_USED))
     return new Refusal('project_limit');
   if (status === 408) return new Refusal('timeout');
-  return new Refusal(
-    MISCONFIGURED.includes(status) ? 'not_configured' : 'no_answer',
-  );
+  const misconfigured =
+    MISCONFIGURED.includes(status) ||
+    MISCONFIGURED_CODES.some((code) => codes.includes(code));
+  return new Refusal(misconfigured ? 'not_configured' : 'no_answer');
 }
 
 function parseAnswer(text: string): ApiAnswer | null {

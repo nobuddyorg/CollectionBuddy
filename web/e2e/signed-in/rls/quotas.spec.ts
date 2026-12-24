@@ -10,6 +10,7 @@ import {
   share,
   unshare,
 } from './helpers';
+import { startMultipartUpload } from './s3';
 
 // Each over-the-limit write is one statement refused whole, so nothing persists for parallel specs to see.
 test.describe('per-owner quotas', () => {
@@ -224,8 +225,8 @@ test.describe('per-owner quotas', () => {
     }
   });
 
-  // Both land in the database or on the disk without any quota counting them; the app uses neither.
-  test('an upload cannot carry a load of custom metadata, nor be signed in advance', async () => {
+  // Each lands in the database or on the disk without any quota counting it; the app uses none.
+  test('an upload cannot carry a load of custom metadata, be signed in advance or start at the S3 endpoint', async () => {
     const { token, userId } = context();
     const api = apiAs(token);
     const { data: item } = await api
@@ -244,6 +245,8 @@ test.describe('per-owner quotas', () => {
       expect(metadataError?.message).toContain('row-level security');
       const { error: signError } = await bucket.createSignedUploadUrl(path);
       expect(signError?.message).toContain('row-level security');
+      const multipart = await startMultipartUpload(token, path);
+      expect(await multipart.text()).toContain('row-level security');
 
       // The same path takes the photo on its own, so only the extras were refused.
       const { error: plainError } = await bucket.upload(path, photo);

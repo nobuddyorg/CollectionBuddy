@@ -206,9 +206,10 @@ The other way round, while you have it on, people you let edit a category of
 yours can send photos from there, together with the category's name and tags.
 
 With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
-also compares the photo with this collection, on your device, and offers the
-tags and the place that similar items share. That works with **Suggestions from
-photos** off or used up too; the photo is then not sent anywhere.
+also compares the photo with this collection and offers the tags and the place
+that similar items share. For that only a numeric fingerprint of the photo is
+sent; the photo itself stays on your device. That works with **Suggestions from
+photos** off or used up too.
 
 ## Photos
 
