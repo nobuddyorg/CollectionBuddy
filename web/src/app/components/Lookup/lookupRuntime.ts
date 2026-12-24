@@ -139,11 +139,19 @@ async function nearestEntries(
 }
 
 /** The entries that look like `photo`: fingerprinted here, compared in the database; the photo itself is never sent. */
+export async function findLookalikes(
+  photo: Blob,
+  options: LookupOptions,
+): Promise<LookupResult> {
+  return lookupResultOf(await nearestEntries(photo, options));
+}
+
+/** Those entries, with a signed photo for each to show. */
 export async function lookUp(
   photo: Blob,
   options: LookupOptions,
 ): Promise<LookupAnswer> {
-  const result = lookupResultOf(await nearestEntries(photo, options));
+  const result = await findLookalikes(photo, options);
   const photoUrls = await signedPhotos(
     result.kind === 'nothing' ? [] : result.matches,
   );

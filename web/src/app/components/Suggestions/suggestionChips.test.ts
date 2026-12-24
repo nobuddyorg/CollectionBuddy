@@ -9,6 +9,7 @@ import {
   MAX_TAG_CHIPS,
   mergeSuggestions,
   withAll,
+  withTaken,
   withText,
   type Chips,
   type FormFields,
@@ -421,5 +422,67 @@ describe('withAll', () => {
         expect(countToTake(chipsLeft(chips, filled))).toBe(0);
       }),
     );
+  });
+});
+
+describe('withTaken', () => {
+  const chips: Chips = {
+    titles: ['Wilhelm II', 'Eagle'],
+    otherTitles: [],
+    places: ['Berlin'],
+    tags: [known('Silver'), known('Empire')],
+    texts: ['5 MARK'],
+  };
+
+  it('adds each chip the form now holds', () => {
+    expect(
+      withTaken(EMPTY_FORM, {
+        chips,
+        filled: withAll({ ...EMPTY_FORM, tags: ['gift'] }, chips),
+      }),
+    ).toEqual({
+      title: 'Wilhelm II',
+      place: 'Berlin',
+      tags: ['Silver', 'Empire'],
+      description: '5 MARK',
+    });
+  });
+
+  it('keeps what was taken before, whatever it was corrected to', () => {
+    const taken: FormFields = {
+      title: 'Wilhelm II',
+      place: 'Berlin',
+      tags: ['Silver'],
+      description: '5 MARK',
+    };
+
+    expect(
+      withTaken(taken, {
+        chips: {
+          ...NO_CHIPS,
+          otherTitles: ['Eagle'],
+          tags: [known('Empire'), known('Prussia')],
+          texts: ['1913'],
+        },
+        filled: {
+          title: 'Wilhelm II 1914',
+          place: 'Potsdam',
+          tags: ['gift', 'Empire'],
+          description: '3 MARK',
+        },
+      }),
+    ).toEqual({ ...taken, tags: ['Silver', 'Empire'] });
+  });
+
+  it('remembers the name swapped to', () => {
+    expect(
+      withTaken(
+        { ...EMPTY_FORM, title: 'Wilhelm II' },
+        {
+          chips: { ...NO_CHIPS, otherTitles: ['Eagle'] },
+          filled: { ...EMPTY_FORM, title: 'Eagle' },
+        },
+      ).title,
+    ).toBe('Eagle');
   });
 });

@@ -5,6 +5,14 @@ import { loadLookupRuntime } from '../Lookup/load';
 import { markLookupModelReady } from '../Lookup/modelPreload';
 import { sharedByNearest } from './sharedByNearest';
 
+/** Each entry's tags by its id; nothing is asked for no entries. */
+async function readTags(entryIds: string[]): Promise<Map<string, string[]>> {
+  if (entryIds.length === 0) return new Map();
+  const { data, error } = await listEntryTags(entryIds);
+  if (error) throw error;
+  return new Map(data.map(({ id, tags }) => [id, tags]));
+}
+
 /** What the collection's entries that look like `photo` have in common; the photo stays on this device. */
 export async function suggestFromSimilar(
   { photo, categoryId }: { photo: File; categoryId: string },
@@ -13,18 +21,14 @@ export async function suggestFromSimilar(
     onProgress: (progress: DownloadProgress) => void;
   },
 ): Promise<Suggestion> {
-  const { lookUp } = await loadLookupRuntime();
-  const { result } = await lookUp(photo, options);
+  const { findLookalikes } = await loadLookupRuntime();
+  const result = await findLookalikes(photo, options);
   markLookupModelReady();
   const similar =
     result.kind === 'nothing'
       ? []
       : result.matches.filter((entry) => entry.category_id === categoryId);
-  const { data, error } = await listEntryTags(
-    similar.map((entry) => entry.item_id),
-  );
-  if (error) throw error;
-  const tagsOf = new Map(data.map(({ id, tags }) => [id, tags]));
+  const tagsOf = await readTags(similar.map((entry) => entry.item_id));
   return sharedByNearest(
     similar.map(({ item_id, place }) => ({
       place,

@@ -114,7 +114,7 @@ describe('PhotoSuggestions', () => {
       suggestion({ tags: ['Silver'] }),
     );
     renderForm();
-    expect(screen.getByText(/the photo is not sent/)).toBeVisible();
+    expect(screen.getByText(/photo itself stays on this device/)).toBeVisible();
 
     await press('Suggest');
 
@@ -284,6 +284,41 @@ describe('PhotoSuggestions', () => {
     await press('Suggest');
     expect(await screen.findAllByTestId('suggestion-tag')).toHaveLength(2);
     expect(chipTexts()).toHaveLength(5);
+  });
+
+  it('keeps a corrected title and place when the rest is taken at once', async () => {
+    await turnOnSuggestions();
+    readsSuggestion(WILHELM);
+    renderForm();
+    await press('Suggest');
+    await userEvent.click(await screen.findByTestId('suggestion-title'));
+    await userEvent.click(screen.getByTestId('suggestion-place'));
+    await press('Correct by hand');
+
+    await userEvent.click(screen.getByTestId('suggestions-use-all'));
+
+    expect(chipTexts()).toEqual([]);
+    expect(status()).toHaveTextContent('Every suggestion is used.');
+    expect(fields()).toEqual({
+      title: 'Wilhelm II 1914',
+      place: 'Potsdam',
+      tags: ['Silver', 'Empire'],
+      description: '3 MARK\n\n5 MARK',
+    });
+  });
+
+  it('does not offer a removed tag again once another is taken', async () => {
+    await turnOnSuggestions();
+    readsSuggestion(suggestion({ tags: ['silver', 'Empire', 'gift'] }));
+    renderForm();
+    await press('Suggest');
+    await press(/Silver/);
+    await press('Correct by hand');
+
+    await press(/Empire/);
+
+    expect(chipTexts()).toEqual(['Taggiftnew']);
+    expect(fields().tags).toEqual(['Empire']);
   });
 
   it('says when there is nothing to suggest', async () => {
@@ -483,7 +518,9 @@ describe('PhotoSuggestions', () => {
       expect(screen.getByTestId('suggestions-spent')).toHaveTextContent(
         /no photo is .* sent to Cloudflare.*Suggest still compares/,
       );
-      expect(screen.queryByText(/the photo is not sent/)).toBeNull();
+      expect(
+        screen.queryByText(/photo itself stays on this device/),
+      ).toBeNull();
 
       await press('Suggest');
 

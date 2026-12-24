@@ -13,6 +13,7 @@ import {
   chipsLeft,
   countToTake,
   mergeSuggestions,
+  withTaken,
   type FormFields,
 } from './suggestionChips';
 import type { PhotoSuggestionsProps } from './types';
@@ -81,7 +82,7 @@ export function PhotoStep({
   };
 
   const take = (fields: Partial<FormFields>) => {
-    setTaken((before) => ({ ...before, ...fields }));
+    setTaken(withTaken(taken, { chips, filled: { ...form, ...fields } }));
     onFill(fields);
   };
 

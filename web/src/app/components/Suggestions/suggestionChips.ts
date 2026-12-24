@@ -162,6 +162,35 @@ export function chipsLeft(chips: Chips, form: FormFields): Chips {
 export const countToTake = ({ titles, places, tags, texts }: Chips): number =>
   Math.min(titles.length, 1) + places.length + tags.length + texts.length;
 
+/** What was taken so far and now is, each as suggested, so a correction in the form does not bring it back. */
+export function withTaken(
+  taken: FormFields,
+  {
+    chips,
+    filled,
+  }: {
+    /** What was on offer, so nothing the form held already. */
+    chips: Chips;
+    /** The form with what was picked. */
+    filled: FormFields;
+  },
+): FormFields {
+  const names = [...chips.titles, ...chips.otherTitles];
+  return {
+    title: names.includes(filled.title) ? filled.title : taken.title,
+    place: chips.places.includes(filled.place) ? filled.place : taken.place,
+    tags: [
+      ...taken.tags,
+      ...chips.tags
+        .map(({ tag }) => tag)
+        .filter((tag) => filled.tags.includes(tag)),
+    ],
+    description: chips.texts
+      .filter((text) => filled.description.includes(text))
+      .reduce(withText, taken.description),
+  };
+}
+
 /** The form with everything taken: the first name and the first place where there are several, and no swap of a name already taken. */
 export function withAll(form: FormFields, chips: Chips): FormFields {
   return {

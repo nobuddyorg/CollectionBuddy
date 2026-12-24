@@ -113,7 +113,7 @@ describe('the photo step where a photo may not be sent', () => {
     );
     renderForm();
     expect(await blocked()).toHaveTextContent(/Suggest still compares/);
-    expect(screen.queryByText(/the photo is not sent/)).toBeNull();
+    expect(screen.queryByText(/photo itself stays on this device/)).toBeNull();
 
     await press('Suggest');
 

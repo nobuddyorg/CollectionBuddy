@@ -147,6 +147,30 @@ test.describe('adding and removing entries', () => {
     }
   });
 
+  // Only a real browser makes a scrolling list a tab stop, so no unit test can see this.
+  test('goes from the tag field to Add on Tab, past a list of tags long enough to scroll', async ({
+    on,
+    page,
+  }) => {
+    const { catalogue, form } = on(page);
+    const tags = Array.from({ length: 8 }, (_, n) => `Medaille ${n}`);
+    await page.route('**/rest/v1/rpc/list_category_tags', (route) =>
+      route.fulfill({
+        json: tags.map((tag) => ({ tag, uses: 1 })),
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    );
+    await catalogue.do.openEntryForm();
+    await form.do.fill({ title: uniqueName('Kreuzer') });
+    await form.do.typeTag('med');
+    await expect(form.locators.tagOptions).toHaveText(tags);
+
+    await page.keyboard.press('Tab');
+
+    await expect(form.locators.buttons.submit).toBeFocused();
+    await expect(form.locators.tagOptions).toHaveCount(0);
+  });
+
   test('offers the tags the collection already has while typing one', async ({
     on,
     page,

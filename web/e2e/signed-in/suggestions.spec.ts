@@ -378,7 +378,9 @@ test.describe('suggestions from a photo', () => {
 
       await app.catalogue.do.openEntryForm();
       await suggestions.do.choosePhoto(photo);
-      await expect(suggestions()).toContainText('the photo is not sent');
+      await expect(suggestions()).toContainText(
+        'the photo itself stays on this device',
+      );
       await suggestions.do.suggest();
 
       await expect(suggestions.locators.chips.tags).toContainText(['Gelb'], {

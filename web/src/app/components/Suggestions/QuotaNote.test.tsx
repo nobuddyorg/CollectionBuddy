@@ -111,7 +111,7 @@ describe('a day used up', () => {
     inForm({ kind: 'spent', owner: 'account', startsAgain: MIDNIGHT }, true);
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Suggest still compares the photo with your entries, on this device.',
+      'Suggest still compares a numeric fingerprint of the photo with your entries.',
     );
   });
 

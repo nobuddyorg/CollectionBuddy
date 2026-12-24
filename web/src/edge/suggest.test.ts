@@ -130,7 +130,12 @@ describe('a suggestion', () => {
     const [[, count], [, model]] = fetch.mock.calls;
     expect(count).toMatchObject({
       method: 'POST',
-      headers: { authorization: SESSION, apikey: 'key-1' },
+      headers: {
+        authorization: SESSION,
+        apikey: 'key-1',
+        // Without it, PostgREST does not find the function.
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ cat_id: CATEGORY }),
     });
     expect(model.body).not.toContain(CATEGORY);
@@ -457,6 +462,8 @@ describe('a failed model', () => {
     ['its daily allocation used', 429, 'project_limit', failure(429, 3036)],
     ['no capacity', 502, 'no_answer', failure(429, 3040)],
     ['a refused token', 503, 'not_configured', failure(401, 10000)],
+    ['a token cut short', 503, 'not_configured', failure(400, 6003)],
+    ['an unknown model', 503, 'not_configured', failure(400, 5007)],
     ['a paid model', 503, 'not_configured', failure(403, 5035)],
     ['a retired model', 503, 'not_configured', failure(410, 5028)],
     ['a refused photograph', 502, 'no_answer', failure(400, 5004)],

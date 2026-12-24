@@ -23,20 +23,38 @@ describe('supabase client bootstrap', () => {
 
 describe('a request to Supabase', () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.resetModules();
   });
 
-  it('carries a limit, so a stalled upload cannot hang an import', async () => {
+  it('carries the upload’s limit, so a stalled photo cannot hang an import', async () => {
     const fetchStub = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('{}'));
     vi.stubGlobal('fetch', fetchStub);
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
     const { supabase } = await import('./supabase');
 
     await supabase.storage.from('item-images').upload('a', new Blob(['x']));
 
-    expect(fetchStub.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(300_000);
+    expect(fetchStub.mock.calls[0][1]?.signal).toBe(
+      timeout.mock.results[0].value,
+    );
+  });
+
+  it('ends a stalled read at the limit, without postgrest-js’s three repeats', async () => {
+    const fetchStub = vi
+      .fn<typeof fetch>()
+      .mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
+    vi.stubGlobal('fetch', fetchStub);
+    const { supabase } = await import('./supabase');
+
+    const { error } = await supabase.from('items').select();
+
+    expect(error?.message).toBe('AbortError: timed out');
+    expect(fetchStub).toHaveBeenCalledOnce();
   });
 });
 

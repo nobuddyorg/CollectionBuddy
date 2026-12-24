@@ -3,12 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SimilarEntry } from '../../data/fingerprints';
 import { listEntryTags } from '../../data/tags';
 import type { LookupResult } from '../Lookup/lookupResult';
-import type { LookupAnswer } from '../Lookup/lookupRuntime';
 import { suggestFromSimilar } from './suggestFromSimilar';
 
-const lookUp = vi.hoisted(() => vi.fn<() => Promise<LookupAnswer>>());
+const findLookalikes = vi.hoisted(() => vi.fn<() => Promise<LookupResult>>());
 vi.mock('../Lookup/load', () => ({
-  loadLookupRuntime: async () => ({ lookUp }),
+  loadLookupRuntime: async () => ({ findLookalikes }),
 }));
 const markLookupModelReady = vi.hoisted(() => vi.fn());
 vi.mock('../Lookup/modelPreload', () => ({ markLookupModelReady }));
@@ -34,7 +33,7 @@ const entry = (
 });
 
 const finds = (result: LookupResult) =>
-  lookUp.mockResolvedValue({ result, photoUrls: {} });
+  findLookalikes.mockResolvedValue(result);
 
 const suggest = () =>
   suggestFromSimilar({ photo, categoryId: 'coins' }, options);
@@ -74,7 +73,7 @@ describe('suggestFromSimilar', () => {
       place: 'Berlin',
       tags: ['empire', 'silver'],
     });
-    expect(lookUp).toHaveBeenCalledExactlyOnceWith(photo, options);
+    expect(findLookalikes).toHaveBeenCalledExactlyOnceWith(photo, options);
     expect(listEntryTags).toHaveBeenCalledExactlyOnceWith(['one', 'two']);
     expect(markLookupModelReady).toHaveBeenCalledOnce();
   });
@@ -89,14 +88,14 @@ describe('suggestFromSimilar', () => {
     expect(listEntryTags).toHaveBeenCalledExactlyOnceWith(['coin']);
   });
 
-  it('suggests nothing where the collection has nothing similar', async () => {
+  it('suggests nothing, and asks for no tags, where the collection has nothing similar', async () => {
     finds({ kind: 'nothing' });
     expect(await suggest()).toEqual(NOTHING);
 
     finds({ kind: 'similar', matches: [entry('stamp', 'Bonn', 'stamps')] });
     expect(await suggest()).toEqual(NOTHING);
 
-    expect(vi.mocked(listEntryTags).mock.calls).toEqual([[[]], [[]]]);
+    expect(listEntryTags).not.toHaveBeenCalled();
   });
 
   it('fails when the tags cannot be read', async () => {

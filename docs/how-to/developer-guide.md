@@ -809,6 +809,9 @@ npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset,
   `rls/photo-suggestions.spec.ts`.
 - CI runs all of these, and Opengrep, on a pull request that changes only
   `supabase/functions/**`.
+- The unit tests' coverage and `tsc` include the function. Prettier, ESLint,
+  Knip and Stryker run from `web/` and do not reach it; before a change, run
+  `npx prettier --config .prettierrc --check ../supabase/functions` there.
 
 ### Change it
 
@@ -855,7 +858,7 @@ one means. By what the app shows:
 - **Not available:** the function is not deployed (no call is listed then), the
   connection was lost, a secret is missing, or
   Cloudflare refused the token, the account or the model. The last is how a
-  retired model shows. Compare the secrets with [the steps
+  retired model shows. Compare the secrets, names and values, with [the steps
   below](#turn-on-photo-suggestions), then look for the model in Cloudflare's
   catalogue.
 - **The shared daily limit:** 600 were taken, or Cloudflare's allowance is used
@@ -888,9 +891,9 @@ a file. The change that added the function must be merged.
 
 1. In another tab open the [Supabase dashboard](https://supabase.com/dashboard)
    and the project, then **Edge Functions** → **Secrets**.
-2. Add a secret with the key `CLOUDFLARE_AI_TOKEN` and the token as its value.
-3. Add a second one, `CLOUDFLARE_ACCOUNT_ID`, with the account id. Choose
-   **Save**.
+2. Enter `CLOUDFLARE_AI_TOKEN` as the name (or key) and the token as the value.
+3. Choose **Add another**, enter `CLOUDFLARE_ACCOUNT_ID` and the account id,
+   then choose **Bulk save**. Saving one after the other works too.
 
 **3. Supabase: a token that may only deploy functions.**
 
@@ -918,18 +921,30 @@ a file. The change that added the function must be merged.
 1. **Actions** → **Deploy Pages** → **Run workflow** from `main`, and wait
    until it is green. In the job `deploy_function` there must be no notice
    that the token is not set.
+
+   If the run turns red at `deploy_function`, the Supabase token is most likely
+   wrong. The app stays as it is, but no update of it is published until this
+   is solved: make a new token as in step 3, put it in place of
+   `SUPABASE_FUNCTIONS_TOKEN` on GitHub and run **Deploy Pages** again. To
+   leave it for later, delete that secret and run **Deploy Pages** again.
 2. Open the app, tick **Suggestions from photos** in the account menu, add an
    entry with a photo and press **Suggest**. An answer takes a few seconds.
 
 If the app says suggestions are not available, check the two names in step 2
-letter by letter and wait a few minutes. More:
+letter by letter, and that the values are whole and not swapped: the account id
+is 32 characters, only 0–9 and a–f, and the token is the longer one. Supabase
+does not show a saved value again, so when in doubt enter both once more; for
+a token no longer at hand, create a new one as in step 1. Then wait a few
+minutes. More:
 [When suggestions stop working](#when-suggestions-stop-working).
 
 **To switch it all off:**
 
 1. Delete the secret `CLOUDFLARE_AI_TOKEN` in Supabase (**Edge Functions** →
-   **Secrets**), and the token in Cloudflare (**My Profile** → **API
-   Tokens**).
+   **Secrets**), and the token in Cloudflare
+   ([**API tokens**](https://dash.cloudflare.com/?to=/:account/settings/profile/api-tokens),
+   or profile icon → **Settings** → **User settings** → **API credentials** →
+   **API tokens**).
 2. Delete the secret `SUPABASE_FUNCTIONS_TOKEN` on GitHub (**Settings** →
    **Environments** → **production**), then revoke that token in Supabase under
    **Access Tokens**. Left in place, it expires after a year, and from then on
@@ -1306,8 +1321,10 @@ password, which Supabase replaces at once.
 - **Cloudflare token** (`CLOUDFLARE_AI_TOKEN`, an Edge Function secret in
   Supabase). It expires only if you set a date. Create a new one as in step 1 there, replace the
   value in Supabase, ask for a suggestion in the app, then delete the old token
-  in Cloudflare (My Profile → API Tokens). No deploy is needed, but a function
-  instance already running keeps the old token for a while.
+  in Cloudflare ([API tokens](https://dash.cloudflare.com/?to=/:account/settings/profile/api-tokens);
+  profile icon → Settings → User settings → API credentials → API tokens). No
+  deploy is needed, but a function instance already running keeps the old token
+  for a while.
 - **Google OAuth client secret** (Supabase Dashboard → Authentication →
   Sign In / Providers → Google). Google Cloud Console → APIs & Services →
   Credentials → the OAuth client → **Add secret**; the old secret stays
