@@ -12,7 +12,7 @@ import {
   answers,
   leaves,
   photo,
-  press,
+  ask,
   reads,
   readsSuggestion,
   renderForm,
@@ -53,7 +53,10 @@ describe('the photo step where a photo may not be sent', () => {
     renderForm();
 
     await waitFor(() =>
-      expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith('coins'),
+      expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith({
+        categoryId: 'coins',
+        photoId: undefined,
+      }),
     );
     expect(screen.queryByTestId('suggestions-blocked')).toBeNull();
   });
@@ -64,15 +67,15 @@ describe('the photo step where a photo may not be sent', () => {
     renderForm();
 
     expect(await blocked()).toHaveTextContent(
-      /^Suggestions are off in this collectionThe collection's owner has not turned on .* no photo is sent from here to the AI\.You can fill in the entry yourself/,
+      /^AI suggestions are off in this collectionThe collection's owner has not turned on .* no photo is sent from here to the AI\.You can fill in the entry yourself/,
     );
-    await press('Suggest');
+    await ask();
 
     expect(suggestButton()).toHaveAttribute('aria-disabled', 'true');
     expect(suggestButton()).toHaveFocus();
     expect(suggestButton()).toHaveAccessibleDescription(/no photo is sent/);
     expect(askForSuggestion).not.toHaveBeenCalled();
-    expect(screen.queryByText(/^Suggest sends/)).toBeNull();
+    expect(screen.queryByText(/^"AI suggestions" sends/)).toBeNull();
     expect(status()).toBeEmptyDOMElement();
   });
 
@@ -115,7 +118,7 @@ describe('the photo step where a photo may not be sent', () => {
     expect(await blocked()).toHaveTextContent(/Suggest still compares/);
     expect(screen.queryByText(/photo itself stays on this device/)).toBeNull();
 
-    await press('Suggest');
+    await ask();
 
     expect(await screen.findByTestId('suggestion-tag')).toBeVisible();
     expect(askForSuggestion).not.toHaveBeenCalled();
@@ -127,9 +130,9 @@ describe('the photo step where a photo may not be sent', () => {
     await screen.findByText(/87 of 150/);
     answers(readSuggestionPermission, 'owner_off');
 
-    await press('Suggest');
+    await ask();
 
-    expect(await blocked()).toHaveTextContent('Suggestions are off in this');
+    expect(await blocked()).toHaveTextContent('AI suggestions are off in this');
     expect(askForSuggestion).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -146,14 +149,14 @@ describe('the photo step where a photo may not be sent', () => {
       screen.getByTestId('suggestions-choose-photo'),
       photo,
     );
-    await screen.findByText(/^Suggest sends/);
-    await press('Suggest');
+    await screen.findByText(/^"AI suggestions" sends/);
+    await ask();
 
     expect(await screen.findByTestId('suggestion-title')).toBeVisible();
   });
 
   it.each([
-    ['off', /^Suggestions from photos are off.*turned them off.*yourself/],
+    ['off', /^AI suggestions from photos are off.*turned them off.*yourself/],
     [
       'no_access',
       /^No access to this collection.*cannot be saved here either\.$/,
@@ -165,11 +168,11 @@ describe('the photo step where a photo may not be sent', () => {
       reads({ kind: 'blocked', blocker });
       renderForm();
 
-      await press('Suggest');
+      await ask();
 
       expect(await blocked()).toHaveTextContent(text);
       expect(screen.queryByRole('alert')).toBeNull();
-      await press('Suggest');
+      await ask();
       expect(askForSuggestion).toHaveBeenCalledOnce();
     },
   );
@@ -184,14 +187,14 @@ describe('the photo step where a photo may not be sent', () => {
     });
     renderForm();
 
-    await press('Suggest');
+    await ask();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'There was no answer. Please try again.',
     );
     expect(askForSuggestion).not.toHaveBeenCalled();
 
     answers(readSuggestionPermission, 'allowed');
-    await press('Suggest');
+    await ask();
     expect(await screen.findByTestId('suggestion-title')).toBeVisible();
   });
 });

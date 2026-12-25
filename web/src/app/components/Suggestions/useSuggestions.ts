@@ -13,7 +13,8 @@ import { suggestFromSimilar } from './suggestFromSimilar';
 import { isBlocked, type PermissionControl } from './useSuggestionPermission';
 import type { QuotaControl } from './useSuggestionQuota';
 
-export type SourceFailure = SuggestionFailure | 'not_compared';
+export type SourceFailure =
+  SuggestionFailure | 'not_compared' | 'photo_not_loaded';
 
 export type SourceState =
   | { kind: 'idle' }
@@ -24,24 +25,36 @@ export type SourceState =
 /** `similar` compares on this device, `read` sends the photo to the model. */
 export type SuggestionSources = Record<'similar' | 'read', SourceState>;
 
+const NOT_LOADED: SourceState = {
+  kind: 'failed',
+  failure: 'photo_not_loaded',
+};
+
 const IDLE: SuggestionSources = {
   similar: { kind: 'idle' },
   read: { kind: 'idle' },
 };
 
-export type SuggestionRequest = SuggestionQuestion & {
+export type SuggestionRequest = Omit<SuggestionQuestion, 'photo'> & {
+  /** Called once per request, so a stored photo is fetched only when it is asked about. */
+  loadPhoto: () => Promise<File>;
+  /** The entry the photo belongs to; unset for a new one. */
+  entryId?: string;
   /** Which sources the person has turned on. */
   uses: Record<keyof SuggestionSources, boolean>;
 };
 
+/** The request with its photo loaded. */
+type LoadedRequest = SuggestionRequest & { photo: File };
+
 async function compareSimilar(
-  { photo, categoryId }: SuggestionRequest,
+  { photo, categoryId, entryId }: LoadedRequest,
   signal: AbortSignal,
   onProgress: (download: ModelDownload) => void,
 ): Promise<SourceState> {
   try {
     const suggestion = await suggestFromSimilar(
-      { photo, categoryId },
+      { photo, categoryId, entryId },
       { signal, onProgress },
     );
     return { kind: 'answered', suggestion };
@@ -58,7 +71,7 @@ export type Checks = { quota: QuotaControl; permission: PermissionControl };
 
 /** Sends the photo only while it may be and something is left today, both asked afresh: the last answers may be older than an owner's change of mind or the day's last suggestion. */
 async function readPhoto(
-  request: SuggestionRequest,
+  request: LoadedRequest,
   signal: AbortSignal,
   { quota: { refresh, markSpent }, permission: { check, markRefused } }: Checks,
 ): Promise<SourceState> {
@@ -105,15 +118,27 @@ export function useSuggestions(checks: Checks) {
   );
 
   const suggest = (request: SuggestionRequest) => {
+    const loading = request.loadPhoto();
+    loading.catch((error: unknown) =>
+      console.error('The photo to suggest from could not be loaded', error),
+    );
     const ask = (
       source: keyof SuggestionSources,
-      answer: (signal: AbortSignal) => Promise<SourceState>,
+      answer: (
+        loaded: LoadedRequest,
+        signal: AbortSignal,
+      ) => Promise<SourceState>,
     ): SourceState => {
       running.current[source].abort();
       const controller = new AbortController();
       running.current[source] = controller;
       if (!request.uses[source]) return IDLE[source];
-      void answer(controller.signal).then((state) => {
+      const answerOnceLoaded = (photo: File) =>
+        controller.signal.aborted
+          ? IDLE[source]
+          : answer({ ...request, photo }, controller.signal);
+      const answered = loading.then(answerOnceLoaded, () => NOT_LOADED);
+      void answered.then((state) => {
         if (running.current[source] !== controller) return;
         const outcome = controller.signal.aborted ? IDLE[source] : state;
         setSources((current) => ({ ...current, [source]: outcome }));
@@ -121,14 +146,14 @@ export function useSuggestions(checks: Checks) {
       return { kind: 'working', download: 'none' };
     };
     setSources({
-      similar: ask('similar', (signal) =>
-        compareSimilar(request, signal, (download) => {
+      similar: ask('similar', (loaded, signal) =>
+        compareSimilar(loaded, signal, (download) => {
           if (signal.aborted) return;
           const similar: SourceState = { kind: 'working', download };
           setSources((current) => ({ ...current, similar }));
         }),
       ),
-      read: ask('read', (signal) => readPhoto(request, signal, checks)),
+      read: ask('read', (loaded, signal) => readPhoto(loaded, signal, checks)),
     });
   };
 

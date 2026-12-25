@@ -19,7 +19,7 @@ const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
 const request = (
   uses: Partial<SuggestionRequest['uses']> = {},
 ): SuggestionRequest => ({
-  photo,
+  loadPhoto: async () => photo,
   categoryId: 'coins',
   collection: 'Coins',
   tags: ['Silver'],
@@ -112,7 +112,7 @@ describe('useSuggestions', () => {
     await start(result, asked);
     expect(result.current.sources).toEqual({ similar: WORKING, read: WORKING });
     expect(askForSuggestion).toHaveBeenCalledExactlyOnceWith(
-      asked,
+      { ...asked, photo },
       expect.any(AbortSignal),
     );
     expect(suggestFromSimilar).toHaveBeenCalledExactlyOnceWith(
@@ -207,6 +207,52 @@ describe('useSuggestions', () => {
     );
   });
 
+  it('loads the photo once per request, and leaves its own entry out of the comparison', async () => {
+    const loadPhoto = vi.fn(async () => photo);
+    const { result } = render();
+
+    await start(result, { ...request(), loadPhoto, entryId: 'entry-1' });
+
+    expect(loadPhoto).toHaveBeenCalledOnce();
+    expect(suggestFromSimilar).toHaveBeenCalledExactlyOnceWith(
+      { photo, categoryId: 'coins', entryId: 'entry-1' },
+      expect.anything(),
+    );
+  });
+
+  it('says of both sources that a photo would not load, asking neither', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = render();
+    const gone = new Error('not found');
+
+    await start(result, {
+      ...request(),
+      loadPhoto: () => Promise.reject(gone),
+    });
+
+    const failure = { kind: 'failed', failure: 'photo_not_loaded' };
+    expect(result.current.sources).toEqual({ similar: failure, read: failure });
+    expect(askForSuggestion).not.toHaveBeenCalled();
+    expect(suggestFromSimilar).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'The photo to suggest from could not be loaded',
+      gone,
+    );
+  });
+
+  it('asks neither source once left while the photo loads', async () => {
+    const loaded = Promise.withResolvers<File>();
+    const { result, unmount } = render();
+    await start(result, { ...request(), loadPhoto: () => loaded.promise });
+    expect(result.current.sources).toEqual({ similar: WORKING, read: WORKING });
+
+    unmount();
+    await act(async () => loaded.resolve(photo));
+
+    expect(permission.check).not.toHaveBeenCalled();
+    expect(suggestFromSimilar).not.toHaveBeenCalled();
+  });
+
   it('drops the last answers and abandons what still runs when asked again', async () => {
     const { result } = render();
     await start(result);
@@ -244,7 +290,7 @@ describe('useSuggestions', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it.each(['off', 'owner_off', 'no_access'] as const)(
+  it.each(['off', 'owner_off', 'adder_off', 'no_photo', 'no_access'] as const)(
     'sends no photo when it turns out to be refused (%s), and goes on comparing',
     async (blocker) => {
       permission.check.mockResolvedValue(blocker);

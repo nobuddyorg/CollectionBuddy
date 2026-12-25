@@ -3,7 +3,7 @@
 import type { SuggestionBlocker } from '../../data/suggestionOptIn';
 import { useI18n } from '../../i18n/useI18n';
 
-/** Why no photo is sent from this collection, whosever switch it is, and what still works. */
+/** Why no photo, or not this one, is sent, whosever switch it is, and what still works. */
 export function BlockedText({
   blocker,
   similar,
@@ -22,6 +22,14 @@ export function BlockedText({
       title: t('suggestions.owner_off'),
       reason: t('suggestions.owner_off_reason'),
     },
+    adder_off: {
+      title: t('suggestions.adder_off'),
+      reason: t('suggestions.adder_off_reason'),
+    },
+    no_photo: {
+      title: t('suggestions.no_photo'),
+      reason: t('suggestions.no_photo_reason'),
+    },
     no_access: {
       title: t('suggestions.no_access'),
       reason: t('suggestions.no_access_reason'),
@@ -34,7 +42,10 @@ export function BlockedText({
       {/* An entry cannot be saved there either, so nothing else is promised. */}
       {blocker !== 'no_access' && (
         <>
-          {similar && <p>{t('suggestions.still_compares')}</p>}
+          {/* Nor can this device read a photo that is gone. */}
+          {similar && blocker !== 'no_photo' && (
+            <p>{t('suggestions.still_compares')}</p>
+          )}
           <p>{t('suggestions.fill_in_yourself')}</p>
         </>
       )}

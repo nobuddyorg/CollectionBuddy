@@ -58,7 +58,7 @@ export default function ItemCreate({
         key={formKey}
         categoryId={categoryId}
         initial={EMPTY_ITEM_FORM_VALUES}
-        newEntry={{ categoryName, photos, onPhotosChange }}
+        photoSource={{ kind: 'new', categoryName, photos, onPhotosChange }}
         submitting={isCreating}
         submitLabel={t('item_create.add')}
         onSubmit={(values) => void handleCreate(values)}

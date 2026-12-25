@@ -50,7 +50,7 @@ export async function keepSwitchInPage(page: Page) {
     if (method === 'DELETE') optedIn.delete(accountIn(request.url()));
     return route.fulfill({ status: 204, headers: ANY_ORIGIN });
   });
-  await page.route('**/rest/v1/rpc/suggestion_blocker', (route) =>
+  await page.route('**/rest/v1/rpc/*suggestion_blocker', (route) =>
     route.fulfill({
       json: optedIn.size > 0 ? null : 'off',
       headers: ANY_ORIGIN,

@@ -12,7 +12,7 @@ import {
   freshCollector,
 } from './collectors';
 import { SEED } from './fixtures';
-import { itemPhoto, uniqueName } from './helpers';
+import { itemPhoto, PHOTO_ARRIVES, uniqueName } from './helpers';
 import { share } from './rls/helpers';
 import { answerSuggest, turnOnSuggestions } from './suggestionStubs';
 
@@ -177,6 +177,25 @@ test.describe('suggestions in a collection shared to edit', () => {
       ]);
       expect(asked).toEqual(['POST']);
 
+      await app.form.do.close();
+      await app.confirm.do.accept();
+
+      // An entry the owner made, with the photo the owner stored in it.
+      await ownerApp.categories.do.open(collection);
+      const owned = ownerApp.catalogue.card('Wappen');
+      await owned.do.uploadPhoto(photo);
+      await expect(owned.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+      await app.categories.do.open(collection);
+      await expect(app.catalogue.card('Wappen').locators.images).toBeVisible();
+      await app.catalogue.card('Wappen').do.edit();
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.chips.titles).toContainText([
+        'Reichsadler',
+      ]);
+      expect(asked).toEqual(['POST', 'POST']);
+
       // Off again behind the open form: asked afresh before the next photo leaves.
       const { error: offError } = await owner.client
         .from('suggestion_opt_ins')
@@ -186,11 +205,110 @@ test.describe('suggestions in a collection shared to edit', () => {
       await suggestions.do.suggest();
 
       await expect(suggestions.locators.blocked).toBeVisible();
-      expect(asked).toEqual(['POST']);
+      expect(asked).toEqual(['POST', 'POST']);
     } finally {
       await ownerDevice.close();
       await editorDevice.close();
       await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('send no photo an editor added until that editor has them on too, while the others go on working', async ({
+    on,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    const { origin } = new URL(baseURL!);
+    const owner = await newCollector('asking-owner');
+    const adder = await newCollector('adder');
+    const collection = uniqueName('Mitbringsel');
+    const categoryId = await newCollection(owner, collection);
+    await share({
+      token: owner.token,
+      categoryId,
+      invitedEmail: adder.email,
+      role: 'editor',
+    });
+    const { error } = await owner.client
+      .from('suggestion_opt_ins')
+      .insert({ user_id: owner.userId });
+    expect(error).toBeNull();
+    const [ownerDevice, adderDevice] = [
+      await deviceOf(browser, origin, owner),
+      await deviceOf(browser, origin, adder),
+    ];
+
+    try {
+      const page = await ownerDevice.newPage();
+      const adderPage = await adderDevice.newPage();
+      const asked = await answerSuggest(page, {
+        json: {
+          title: 'Reichsadler',
+          other_titles: [],
+          place: '',
+          tags: [],
+          text: '',
+        },
+      });
+      const photo = await itemPhoto(page, testInfo.outputPath('coin.png'));
+      // The owner's first, so it is the cover.
+      for (const [index, device] of [page, adderPage].entries()) {
+        const app = on(device);
+        await app.categories.do.open(collection);
+        const card = app.catalogue.card('Wappen');
+        await card.do.uploadPhoto(photo);
+        await expect(card.locators.images).toHaveCount(index + 1, {
+          timeout: PHOTO_ARRIVES,
+        });
+      }
+
+      const app = on(page);
+      const { suggestions } = app;
+      const { blocked, buttons, chips } = suggestions.locators;
+      await app.categories.do.open(collection);
+      await expect(app.catalogue.card('Wappen').locators.images).toHaveCount(2);
+      await app.catalogue.card('Wappen').do.edit();
+      await suggestions.do.chooseStoredPhoto(2);
+      await expect(blocked).toContainText('Someone else added it');
+      await expect(buttons.suggest).toHaveAttribute('aria-disabled', 'true');
+      await expectNoSeriousA11yViolations(page, testInfo);
+      // Forced, as Playwright waits for a button that says it is disabled.
+      await buttons.suggest.click({ force: true });
+      await expect(suggestions.locators.status).toBeEmpty();
+      expect(asked).toEqual([]);
+
+      // Turned by the owner it is a new file of theirs, and still the photo someone else added.
+      await app.form.do.cancel();
+      await app.catalogue.card('Wappen').do.openImage();
+      await app.viewer.do.next();
+      await app.viewer.do.rotate();
+      await app.viewer.do.rotateRight();
+      await app.viewer.do.applyRotation();
+      await app.viewer.do.saveSession();
+      await app.viewer.do.close();
+      await app.catalogue.card('Wappen').do.edit();
+      await suggestions.do.chooseStoredPhoto(2);
+      await expect(blocked).toContainText('Someone else added it');
+
+      await suggestions.do.chooseStoredPhoto(1);
+      await expect(blocked).toHaveCount(0);
+      await suggestions.do.suggest();
+      await expect(chips.titles).toContainText(['Reichsadler']);
+      expect(asked).toEqual(['POST']);
+
+      const { error: onError } = await adder.client
+        .from('suggestion_opt_ins')
+        .insert({ user_id: adder.userId });
+      expect(onError).toBeNull();
+      await suggestions.do.chooseStoredPhoto(2);
+      await expect(blocked).toHaveCount(0);
+      await suggestions.do.suggest();
+      await expect(chips.titles).toContainText(['Reichsadler']);
+      expect(asked).toEqual(['POST', 'POST']);
+    } finally {
+      await ownerDevice.close();
+      await adderDevice.close();
+      await removeAccounts([owner, adder]);
     }
   });
 });

@@ -24,6 +24,7 @@ import { PhotoSuggestions } from './PhotoSuggestions';
 import { suggestFromSimilar } from './suggestFromSimilar';
 import type { FormFields } from './suggestionChips';
 import { loadSwitch } from './suggestionSwitch';
+import type { PhotoSource, StoredPhoto } from './types';
 
 // Each test file mocks data/suggestionOptIn, data/suggestions, data/suggestionsLeft and suggestFromSimilar itself.
 export const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
@@ -53,24 +54,36 @@ export const EMPTY: FormFields = {
 /** Stands in for the form: it holds the fields and the photo, as ItemForm and its dialog do. */
 function Form({
   initialPhotos,
+  stored,
   initialFields,
   disabled,
 }: {
   initialPhotos: File[];
+  /** The photos of the entry being edited; none for a new one. */
+  stored?: StoredPhoto[];
   initialFields: FormFields;
   disabled: boolean;
 }) {
   const [photos, setPhotos] = useState(initialPhotos);
   const [fields, setFields] = useState(initialFields);
+  const source: PhotoSource = stored
+    ? {
+        kind: 'stored',
+        categoryName: 'Coins',
+        entryId: 'entry-1',
+        photos: stored,
+      }
+    : {
+        kind: 'new',
+        categoryName: 'Coins',
+        photos,
+        onPhotosChange: setPhotos,
+      };
   return (
     <>
       <PhotoSuggestions
         categoryId="coins"
-        newEntry={{
-          categoryName: 'Coins',
-          photos,
-          onPhotosChange: setPhotos,
-        }}
+        source={source}
         knownTags={['Silver']}
         form={fields}
         onFill={(filled) => setFields((current) => ({ ...current, ...filled }))}
@@ -94,17 +107,31 @@ function Form({
   );
 }
 
-export function renderForm({
+type FormSetup = {
+  photos?: File[];
+  stored?: StoredPhoto[];
+  fields?: FormFields;
+  disabled?: boolean;
+};
+
+/** The rendered tree, for a test that re-renders it with other stored photos. */
+export const formTree = ({
   photos = [photo],
+  stored,
   fields = EMPTY,
   disabled = false,
-}: { photos?: File[]; fields?: FormFields; disabled?: boolean } = {}) {
-  return render(
-    <I18nProvider>
-      <Form initialPhotos={photos} initialFields={fields} disabled={disabled} />
-    </I18nProvider>,
-  );
-}
+}: FormSetup = {}) => (
+  <I18nProvider>
+    <Form
+      initialPhotos={photos}
+      stored={stored}
+      initialFields={fields}
+      disabled={disabled}
+    />
+  </I18nProvider>
+);
+
+export const renderForm = (setup: FormSetup = {}) => render(formTree(setup));
 
 /** Known before the form opens, as after the menu showed it. */
 export const turnOnSuggestions = async () => {
@@ -114,8 +141,8 @@ export const turnOnSuggestions = async () => {
 export const turnOnLookup = () =>
   localStorage.setItem(LOOKUP_STORAGE_KEY, 'on');
 
-export const answers = <T,>(
-  read: (id: string) => Promise<ReadResult<T>>,
+export const answers = <Question, T>(
+  read: (question: Question) => Promise<ReadResult<T>>,
   data: T,
 ) => vi.mocked(read).mockResolvedValue({ data, error: null });
 export const reads = (outcome: SuggestionOutcome) =>
@@ -125,8 +152,9 @@ export const readsSuggestion = (parts: Suggestion) =>
 
 export const leaves = (left: SuggestionsLeft) =>
   vi.mocked(readSuggestionsLeft).mockResolvedValue({ data: left, error: null });
-export const suggestButton = () =>
-  screen.getByRole('button', { name: 'Suggest' });
+/** Whatever it is called, which depends on whether the model is asked. */
+export const suggestButton = () => screen.getByTestId('suggestions-suggest');
+export const ask = () => userEvent.click(suggestButton());
 
 export const fields = () =>
   JSON.parse(screen.getByTestId('fields').textContent) as FormFields;

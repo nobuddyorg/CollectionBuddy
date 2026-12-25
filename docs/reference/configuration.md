@@ -56,7 +56,7 @@ Without the first two the function answers 503 `not_configured`, and the app say
 | Collection name, tags sent | 200 characters; 100 tags of up to 100 characters, of these the most used ones that fit into 2 KiB as JSON | `request.ts` in the function |
 | Answer | 30 s for the model, 45 s for the app; 5 tags, 3 titles | `model.ts`, `data/suggestions.ts`; `prompt.ts` |
 | Reading or saving the switch, asking whether a photo may be sent | 10 s, then nothing is sent | `data/suggestionOptIn.ts` |
-| Reading what is left today | 5 s, then **Suggest** goes on without it | `data/suggestionsLeft.ts` |
+| Reading what is left today | 5 s, then the button goes on without it | `data/suggestionsLeft.ts` |
 
 The first two are numbers in SQL: a new migration replaces both functions together, or the app would announce another limit than the one enforced. `SUGGESTIONS_PER_DAY` in `data/suggestionsLeft.ts` repeats them for the texts and changes with them. The model is named once, in `model.ts` ([changing it](../how-to/developer-guide.md#change-the-model)).
 

@@ -1,14 +1,23 @@
+import { type Locator } from '@playwright/test';
+
 import { expect, test } from './test';
 
 import { expectLabelsToFit } from '../labelsFit';
 import { removeCategoryNamed } from './cleanup';
 import { itemPhoto, PHOTO_ARRIVES, uniqueName } from './helpers';
 import { turnOnLookup } from './lookupModel';
+import {
+  answerSuggest,
+  keepSwitchInPage,
+  turnOnSuggestions,
+} from './suggestionStubs';
 
 // German has the longest labels, on the narrowest phone in common use (a Galaxy S24's 360 CSS px).
 test.use({ locale: 'de-DE', viewport: { width: 360, height: 780 } });
 
 test.describe.configure({ timeout: 120_000 });
+
+const boxOf = async (element: Locator) => (await element.boundingBox())!;
 
 test.describe('on a phone, in German, every label fits its button', () => {
   let collection = '';
@@ -84,6 +93,73 @@ test.describe('on a phone, in German, every label fits its button', () => {
     await viewer.do.applyAdjustment();
 
     await expect(viewer.locators.session.undo).toBeEnabled();
+    await expectLabelsToFit(page);
+  });
+
+  test('in the suggestions for a new and an existing entry', async ({
+    on,
+    page,
+  }, testInfo) => {
+    const app = on(page);
+    const { suggestions } = app;
+    const title = uniqueName('Beschriftung');
+    const photo = await itemPhoto(page, testInfo.outputPath('labels.png'));
+    await keepSwitchInPage(page);
+    await answerSuggest(page, {
+      json: {
+        title: 'Kaiser Wilhelm II.',
+        other_titles: ['Reichsadler'],
+        place: 'Berlin',
+        tags: ['Silber', 'Kaiserreich'],
+        text: '5 MARK / 1913',
+      },
+    });
+    await turnOnSuggestions(app, page);
+    await app.catalogue.do.openEntryForm();
+    await suggestions.do.choosePhoto(photo);
+    await expect(suggestions.locators.buttons.suggest).toHaveText(
+      'KI-Vorschläge',
+    );
+    await expectLabelsToFit(page);
+    const { buttons, storedPhoto } = suggestions.locators;
+    const [ask, remove] = [
+      await boxOf(buttons.suggest),
+      await boxOf(buttons.removePhoto),
+    ];
+    expect(remove.x).toBeGreaterThan(ask.x + ask.width);
+    expect(remove.y).toBe(ask.y);
+    await page.setViewportSize({ width: 320, height: 780 });
+    await expectLabelsToFit(page);
+    await app.form.do.close();
+    await app.confirm.do.accept();
+
+    await app.catalogue.do.addEntry(title);
+    const card = app.catalogue.card(title);
+    await card.do.uploadPhoto(photo);
+    await expect(card.locators.images).toHaveCount(1, {
+      timeout: PHOTO_ARRIVES,
+    });
+    await card.do.edit();
+    // A small button right beside the photo it is about, still high enough to tap.
+    await page.setViewportSize({ width: 360, height: 780 });
+    const [shown, beside, panel] = [
+      await boxOf(storedPhoto),
+      await boxOf(buttons.suggest),
+      await boxOf(suggestions()),
+    ];
+    expect(beside.x).toBeGreaterThan(shown.x + shown.width);
+    expect(beside.y).toBeLessThan(shown.y + shown.height);
+    expect(beside.height).toBeGreaterThanOrEqual(44);
+    expect(beside.width).toBeLessThan(panel.width * 0.6);
+    await suggestions.do.suggest();
+    await expect(suggestions.locators.buttons.useAll).toHaveText(
+      'Nur Neues übernehmen',
+    );
+    await expectLabelsToFit(page);
+    await suggestions.do.useTitle('Reichsadler');
+    await expect(suggestions.locators.chips.previousTitle).toHaveText(
+      `${title} (wie bisher)`,
+    );
     await expectLabelsToFit(page);
   });
 });

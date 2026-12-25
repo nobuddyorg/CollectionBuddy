@@ -306,6 +306,20 @@ describe('lookUp', () => {
     });
   });
 
+  it('leaves the entry the photo belongs to out, which ends no search as a strong match', async () => {
+    answerLooks(
+      [entry(1, 0), entry(2, 0.4), entry(3, 0.5)],
+      [entry(1, 0.1), entry(3, 0.15)],
+    );
+
+    const result = await runtime.findLookalikes(photo, {
+      exceptEntryId: entry(1, 0).item_id,
+    });
+
+    expect(looksTaken()).toEqual([{}, { cropShare: 0.6 }]);
+    expect(result).toEqual({ kind: 'strong', matches: [entry(3, 0.15)] });
+  });
+
   it('looks no further where nothing is indexed to compare with', async () => {
     answerSimilar([]);
 

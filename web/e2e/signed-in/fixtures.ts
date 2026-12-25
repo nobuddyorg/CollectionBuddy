@@ -46,6 +46,7 @@ const BASELINE_ITEMS: SeedItem[] = [
   'Freisteller',
   'Unschärfe',
   'Kamerafach',
+  'Nachlese',
 ].map((category) => ({
   category,
   title: `${category}stück`,
@@ -113,6 +114,7 @@ export const SEED = {
     'Titelbilder',
     'Wiedererkennung',
     'Fundbüro',
+    'Nachlese',
   ],
   /** For entries.spec.ts. */
   scratchCategory: 'Werkstatt',
@@ -203,6 +205,8 @@ export const SEED = {
   },
   /** For suggestions.spec.ts, whose collector adds entries from their photo. */
   suggestionCategory: 'Fundbüro',
+  /** For stored-suggestions.spec.ts, whose entries get suggestions from photos they have. */
+  storedSuggestionCategory: 'Nachlese',
 
   // Oldest first; the list sorts newest first, so the last one here is the first card on the page.
   items: [

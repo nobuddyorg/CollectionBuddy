@@ -3,6 +3,7 @@
 import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
 import { DownloadBar, runningDownload } from '../Lookup/ModelDownload';
+import type { Progress } from './suggestionChips';
 import type {
   SourceFailure,
   SourceState,
@@ -18,6 +19,8 @@ function failureText(t: Translate, failure: SourceFailure): string {
   switch (failure) {
     case 'unavailable':
       return t('suggestions.unavailable');
+    case 'photo_not_loaded':
+      return t('suggestions.photo_not_loaded');
     case 'unreadable_photo':
       return t('suggestions.unreadable_photo');
     case 'not_compared':
@@ -30,19 +33,18 @@ function failureText(t: Translate, failure: SourceFailure): string {
 /** How asking for suggestions goes: under way, how many are left to pick from, none, and what failed. */
 export function SuggestionStatus({
   sources,
-  offered,
-  left,
+  progress,
 }: {
   sources: SuggestionSources;
-  /** Suggestions there were, whether or not the form took them; several names for a title are one. */
-  offered: number;
-  /** Suggestions the form has not taken yet. */
-  left: number;
+  progress: Progress;
 }) {
   const { t, tCount } = useI18n();
   const both = [sources.similar, sources.read];
-  const failures = both.flatMap((source) =>
-    source.kind === 'failed' ? [source.failure] : [],
+  // Once, where one photo that would not load failed both.
+  const failures = new Set(
+    both.flatMap((source) =>
+      source.kind === 'failed' ? [source.failure] : [],
+    ),
   );
   const answered = both.some(({ kind }) => kind === 'answered');
 
@@ -55,10 +57,18 @@ export function SuggestionStatus({
   const statusText = () => {
     if (download) return t('lookup.downloading');
     if (anyWorking(sources)) return t('suggestions.working');
-    if (left > 0) return tCount('suggestions.ready', { count: left });
-    if (offered > 0) return t('suggestions.all_used');
-    if (answered && failures.length === 0) return t('suggestions.nothing');
-    return '';
+    switch (progress.kind) {
+      case 'pick':
+        return tCount('suggestions.ready', { count: progress.count });
+      case 'replace':
+        return tCount('suggestions.replaces', { count: progress.count });
+      case 'used':
+        return t('suggestions.all_used');
+      case 'held':
+        return t('suggestions.nothing_new');
+      case 'nothing':
+        return answered && failures.size === 0 ? t('suggestions.nothing') : '';
+    }
   };
 
   return (
@@ -72,7 +82,7 @@ export function SuggestionStatus({
         {statusText()}
       </p>
       {download && <DownloadBar download={download} />}
-      {failures.map((failure) => (
+      {[...failures].map((failure) => (
         <p
           key={failure}
           role="alert"

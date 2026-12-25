@@ -52,7 +52,7 @@ describe.each([
       'en',
       /^87 of 600 photos left today for all accounts together\.$/,
     ],
-    ['account', 'de', /^Heute noch Vorschläge für 87 von 150 Fotos\.$/],
+    ['account', 'de', /^Heute noch für 87 von 150 Fotos\.$/],
     [
       'everyone',
       'de',

@@ -112,7 +112,7 @@ describe('readSuggestionPermission', () => {
   ])('reads %s as %s', async (blocker, permission) => {
     const asked = databaseAnswers(200, blocker);
 
-    expect(await readSuggestionPermission('coins')).toEqual({
+    expect(await readSuggestionPermission({ categoryId: 'coins' })).toEqual({
       data: permission,
       error: null,
     });
@@ -125,10 +125,25 @@ describe('readSuggestionPermission', () => {
     ]);
   });
 
+  it('asks about a stored photo by its id, which also names whoever added it', async () => {
+    const asked = databaseAnswers(200, 'adder_off');
+
+    expect(
+      await readSuggestionPermission({ categoryId: 'coins', photoId: 'front' }),
+    ).toEqual({ data: 'adder_off', error: null });
+    expect(asked).toMatchObject([
+      {
+        method: 'POST',
+        url: 'rpc/photo_suggestion_blocker',
+        body: { cat_id: 'coins', image_id: 'front' },
+      },
+    ]);
+  });
+
   it('never reads a failure as allowed', async () => {
     databaseAnswers(403, REFUSED);
 
-    expect(await readSuggestionPermission('coins')).toEqual({
+    expect(await readSuggestionPermission({ categoryId: 'coins' })).toEqual({
       data: null,
       error: expect.objectContaining(REFUSED) as unknown,
     });
@@ -140,7 +155,10 @@ describe('a database that stalls', () => {
     ['readSuggestionOptIn', readSuggestionOptIn],
     ['optIntoSuggestions', optIntoSuggestions],
     ['optOutOfSuggestions', optOutOfSuggestions],
-    ['readSuggestionPermission', readSuggestionPermission],
+    [
+      'readSuggestionPermission',
+      (categoryId: string) => readSuggestionPermission({ categoryId }),
+    ],
   ])('is given up on after ten seconds by %s', async (_, ask) => {
     const limit = new AbortController();
     const timeout = vi

@@ -134,11 +134,17 @@ export default function ItemList({
   const modalImages = modalState ? images[modalState.itemId] : [];
   // Its last photograph deleted: closed for good, or an Undo or a new upload would pop the viewer back open.
   if (modalState && modalImages.length === 0) setModalState(null);
-  const modalItemId = modalState?.itemId;
-  const modalNeedsSigning = modalImages.some((image) => !image.urlFull);
+  const editImages = editingItem
+    ? (images[editingItem.id] ?? EMPTY_IMAGES)
+    : EMPTY_IMAGES;
+  // The carousel and the edit form show every photograph, also those past the card's plates.
+  const fullyShownId = modalState?.itemId ?? editingItem?.id;
+  const needsSigning = [...modalImages, ...editImages].some(
+    (image) => !image.urlFull,
+  );
   useEffect(() => {
-    if (modalItemId && modalNeedsSigning) void signAllFor(modalItemId);
-  }, [modalItemId, modalNeedsSigning, signAllFor]);
+    if (fullyShownId && needsSigning) void signAllFor(fullyShownId);
+  }, [fullyShownId, needsSigning, signAllFor]);
   const modalItemTitle = modalState
     ? (items.find((item) => item.id === modalState.itemId)?.title ?? '')
     : '';
@@ -301,7 +307,9 @@ export default function ItemList({
       <EditItemModal
         open={editingItem !== null}
         categoryId={categoryId}
+        categoryName={categoryName}
         item={editingItem}
+        images={editImages}
         isSaving={isSaving}
         onOpenChange={closeEdit}
         onSubmit={(values) => void handleEditSubmit(values)}

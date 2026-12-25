@@ -33,7 +33,7 @@ function renderSetting() {
       </ToastProvider>
     </I18nProvider>,
   );
-  return screen.getByRole('checkbox', { name: 'Suggestions from photos' });
+  return screen.getByRole('checkbox', { name: 'AI suggestions from photos' });
 }
 
 /** The setting once the database has answered. */
@@ -66,7 +66,7 @@ describe('SuggestionSetting', () => {
 
     expect(toggle).not.toBeChecked();
     expect(toggle).toHaveAccessibleDescription(
-      /Only when you press Suggest are the photo, the collection's name and its tags sent to Cloudflare/,
+      /for new and for existing entries.* Only when you press AI suggestions are the photo, the collection's name and its tags sent to Cloudflare/,
     );
     expect(toggle).toHaveAccessibleDescription(
       /for your account on every device\..* both you and its owner need .* people you let edit your collections can send photos/,
@@ -77,7 +77,7 @@ describe('SuggestionSetting', () => {
     const user = userEvent.setup();
     renderSetting();
     const info = screen.getByRole('button', {
-      name: 'About suggestions from photos',
+      name: 'About AI suggestions from photos',
     });
     expect(info).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByTestId('suggestions-hint')).not.toBeVisible();

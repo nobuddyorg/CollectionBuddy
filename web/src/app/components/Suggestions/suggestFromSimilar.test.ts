@@ -78,6 +78,20 @@ describe('suggestFromSimilar', () => {
     expect(markLookupModelReady).toHaveBeenCalledOnce();
   });
 
+  it('leaves the entry the photo belongs to out of the comparison', async () => {
+    finds({ kind: 'nothing' });
+
+    await suggestFromSimilar(
+      { photo, categoryId: 'coins', entryId: 'own' },
+      options,
+    );
+
+    expect(findLookalikes).toHaveBeenCalledExactlyOnceWith(photo, {
+      ...options,
+      exceptEntryId: 'own',
+    });
+  });
+
   it('leaves entries of other collections out', async () => {
     finds({
       kind: 'similar',

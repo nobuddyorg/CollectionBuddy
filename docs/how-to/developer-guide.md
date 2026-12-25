@@ -139,7 +139,8 @@ the shape and the rules; the screens are:
   `do.load()` to open the app, `do.downloadExport()` for an archive on disk
 - `form` — the entry form, tag chips and the tags offered while typing, place
   autocomplete
-- `suggestions` — the new-entry form's photo and the suggestions from it
+- `suggestions` — the entry form's photo, a new or a stored one, and the
+  suggestions from it
 - `sharing` — the invite box; `row(email)` for a grant's role, expiry, revoke
 - `backgroundRemoval`, `blurReview` — the reviews a picked photo may open
   before it uploads
@@ -217,6 +218,7 @@ supabase test db
 | `100_unindexed_photographs_test.sql`           | What **Index now** is offered: photographs without a fingerprint that the caller may write to, 1,000 a page, with no write check on one already indexed; a grantee's email read once for all its grants    |
 | `105_own_photo_usage_test.sql`                 | The account menu's photo storage: the owner's photographs and an editor's on its entries, thumbnails included, and nothing towards the editor                                                              |
 | `110_photo_suggestions_test.sql`               | Photo suggestions: whose switches a photo needs and who learns of them, the daily limits, a new UTC day, what is left, who may write a switch or a count, and whose tags are shown                         |
+| `115_photo_adder_agrees_test.sql`              | A stored photo: who added it, also once someone else edited it, whose switches it needs, and who learns of theirs                                                                                          |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,
@@ -262,12 +264,13 @@ or `ERROR`: RLS disabled, a mutable `search_path`, an unindexed foreign key, a
 `SECURITY DEFINER` function the API roles can execute. CI runs it right after
 pgTAP. The script pins Splinter by commit and checksum and lists what it
 excuses, each with its reason: `unused_index`, which reads runtime statistics
-a freshly reset database does not have, and the eight deliberate
+a freshly reset database does not have, and the nine deliberate
 `SECURITY DEFINER` functions `authenticated` may call: `filter_category_entries`,
 `search_category_entries` (until its contract migration),
 `photo_upload_has_room`, `delete_own_account`, `take_suggestion`,
-`suggestion_blocker`, `suggestions_left` and `list_category_tags`. A new excuse is a design
-decision and goes into that list with its reason, never into a broader filter.
+`suggestion_blocker`, `photo_suggestion_blocker`, `suggestions_left` and
+`list_category_tags`. A new excuse is a design decision and goes into that list
+with its reason, never into a broader filter.
 
 ## Run mutation testing
 
@@ -756,7 +759,7 @@ for its thresholds.
 ## The suggest function
 
 [`supabase/functions/suggest/`](../../supabase/functions/suggest) reads a
-photo with a model at Cloudflare for the new-entry form
+photo with a model at Cloudflare for the entry form
 ([what it does](../reference/architecture.md#photo-suggestions),
 [why it exists](../explanation/design-decisions.md#why-photo-suggestions-need-a-server-part)).
 `index.ts` is the only file that touches the Deno runtime; the others are plain
@@ -801,13 +804,15 @@ npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset,
   logged, and that words on a photo, in a name or in a tag stay data.
 - `e2e/signed-in/suggest-function.spec.ts` asks the real local runtime
   without a session and without settings; `suggestions.spec.ts` covers the
-  journey in the app with a stand-in for the function, and
-  `shared-suggestions.spec.ts` the switch on two devices and in a shared
-  collection, with real accounts. Every other spec that turns suggestions on
+  journey in the app for a new entry with a stand-in for the function,
+  `stored-suggestions.spec.ts` that for an entry being edited, and
+  `shared-suggestions.spec.ts` the switch on two devices, in a shared
+  collection and for a photo someone else added, with real accounts. Every other spec that turns suggestions on
   keeps the switch in its page (`keepSwitchInPage()` in `suggestionStubs.ts`),
   or it would stay on for the seeded collector and the tests beside it.
-- The switches and the count are Postgres's: `110_photo_suggestions_test.sql` and
-  `rls/photo-suggestions.spec.ts`.
+- The switches and the count are Postgres's: `110_photo_suggestions_test.sql`,
+  `115_photo_adder_agrees_test.sql`, `rls/photo-suggestions.spec.ts` and
+  `rls/photo-adder.spec.ts`.
 - CI runs all of these, and Opengrep, on a pull request that changes only
   `supabase/functions/**`.
 - The unit tests' coverage and `tsc` include the function. Prettier, ESLint,
@@ -928,8 +933,9 @@ a file. The change that added the function must be merged.
    is solved: make a new token as in step 3, put it in place of
    `SUPABASE_FUNCTIONS_TOKEN` on GitHub and run **Deploy Pages** again. To
    leave it for later, delete that secret and run **Deploy Pages** again.
-2. Open the app, tick **Suggestions from photos** in the account menu, add an
-   entry with a photo and press **Suggest**. An answer takes a few seconds.
+2. Open the app, tick **AI suggestions from photos** in the account menu, edit
+   an entry with a photo and press **AI suggestions**. An answer takes a few
+   seconds.
 
 If the app says suggestions are not available, check the two names in step 2
 letter by letter, and that the values are whole and not swapped: the account id

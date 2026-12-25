@@ -151,6 +151,7 @@ from (values
   ('delete_own_account', array[]::text[]),
   ('own_photo_usage', array[]::text[]),
   ('suggestion_blocker', array['uuid']),
+  ('photo_suggestion_blocker', array['uuid', 'uuid']),
   ('take_suggestion', array['uuid']),
   ('suggestions_left', array[]::text[]),
   ('list_category_tags', array['uuid']),

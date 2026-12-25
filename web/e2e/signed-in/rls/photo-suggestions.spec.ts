@@ -1,51 +1,20 @@
 import { randomUUID } from 'node:crypto';
 
-import { adminApi, fileEntry, freshCollector } from '../collectors';
-import { SEED } from '../fixtures';
+import { fileEntry } from '../collectors';
 import { expect, test } from '../test';
 import { anonApi, apiAs, expiredWindow, share, unshare } from './helpers';
+import {
+  collectionsWithSwitchesOn,
+  newCollection,
+  newCollectors,
+  removeAccounts,
+  setSwitch,
+} from './suggestionAccounts';
 
 const ACCOUNT_LIMIT = 150;
 
-// New accounts each time: a count outlasts a run, and deleting the account is what takes it back.
-async function newCollectors() {
-  const collector = (role: string) =>
-    freshCollector(
-      `e2e-suggest-${role}-${randomUUID()}@collectionbuddy.test`,
-      SEED.accountDeletion.password,
-    );
-  return { owner: await collector('owner'), other: await collector('other') };
-}
-
-async function removeAccounts(accounts: { userId: string }[]) {
-  for (const { userId } of accounts) {
-    const { error } = await adminApi().auth.admin.deleteUser(userId);
-    if (error) throw error;
-  }
-}
-
 const takeSuggestion = (token: string, categoryId: string) =>
   apiAs(token).rpc('take_suggestion', { cat_id: categoryId });
-
-type Account = { token: string; userId: string };
-
-async function setSwitch({ token, userId }: Account, on: boolean) {
-  const optIns = apiAs(token).from('suggestion_opt_ins');
-  const { error } = on
-    ? await optIns.insert({ user_id: userId })
-    : await optIns.delete().eq('user_id', userId);
-  if (error) throw error;
-}
-
-async function newCollection({ token }: Account, name: string) {
-  const { data, error } = await apiAs(token)
-    .from('categories')
-    .insert({ name })
-    .select('id')
-    .single<{ id: string }>();
-  if (error) throw error;
-  return data.id;
-}
 
 /** What stands between `token` and sending a photo: as the app is told beforehand, and as the function is. */
 async function blockerFor(token: string, categoryId: string) {
@@ -69,16 +38,6 @@ async function readableCounts(token: string) {
     .select('user_id, used');
   if (error) throw error;
   return data;
-}
-
-/** A collection of each account's own, its switch on. */
-async function collectionsWithSwitchesOn(...accounts: Account[]) {
-  const ids: string[] = [];
-  for (const account of accounts) {
-    await setSwitch(account, true);
-    ids.push(await newCollection(account, 'suggestions'));
-  }
-  return ids;
 }
 
 test.describe('a photo from a shared collection', () => {

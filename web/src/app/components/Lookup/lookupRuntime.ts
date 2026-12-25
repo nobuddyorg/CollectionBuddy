@@ -100,6 +100,8 @@ async function signedPhotos(
 }
 
 type LookupOptions = {
+  /** An entry left out as if it were not indexed: the one `photo` belongs to. */
+  exceptEntryId?: string;
   onProgress?: (progress: DownloadProgress) => void;
   signal?: AbortSignal;
 };
@@ -125,7 +127,11 @@ async function nearestEntries(
     for (const view of VIEWS) {
       const fingerprint = await fingerprinter.fingerprint(photo, view);
       options.signal?.throwIfAborted();
-      nearest = mergeNearest(nearest, await findNearest(fingerprint));
+      const found = await findNearest(fingerprint);
+      nearest = mergeNearest(
+        nearest,
+        found.filter(({ item_id }) => item_id !== options.exceptEntryId),
+      );
       if (nearest.length === 0) break;
       if (lookupResultOf(nearest).kind === 'strong') break;
     }

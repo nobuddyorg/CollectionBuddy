@@ -1,4 +1,4 @@
-// Generated from the migrations in supabase/migrations/ (0001-0049).
+// Generated from the migrations in supabase/migrations/ (0001-0050).
 //
 // Regenerate after a schema change, against a local stack:
 //   supabase start
@@ -117,6 +117,7 @@ export type Database = {
       };
       images: {
         Row: {
+          added_by: string | null;
           created_at: string;
           id: string;
           item_id: string;
@@ -128,6 +129,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          added_by?: string | null;
           created_at?: string;
           id?: string;
           item_id: string;
@@ -138,6 +140,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          added_by?: string | null;
           created_at?: string;
           id?: string;
           item_id?: string;
@@ -388,6 +391,10 @@ export type Database = {
           photo_count: number;
           used_bytes: number;
         }[];
+      };
+      photo_suggestion_blocker: {
+        Args: { cat_id: string; image_id: string };
+        Returns: string;
       };
       photo_upload_has_room: {
         Args: Record<PropertyKey, never>;

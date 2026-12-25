@@ -12,6 +12,7 @@ import {
   renderList,
   resetHookMocks,
 } from './index.test-support';
+import { LOOKUP_STORAGE_KEY } from '../Lookup/useLookupPreference';
 import type { ImageEntry } from './types';
 import type { useItems } from './useItems';
 import type { useItemImages } from './useItemImages';
@@ -161,6 +162,38 @@ describe('the catalogue grid', () => {
     await userEvent.click(screen.getByAltText('Seated Dime, image 1'));
 
     expect(images.signAllFor).toHaveBeenCalledWith('item-1');
+  });
+
+  it('signs them for the edit form too, which lets any of them be read for suggestions', async () => {
+    const images = imagesState({
+      images: {
+        'item-1': [PHOTO, { id: 'img-9', pathFull: 'uid/item-1/z.webp' }],
+      },
+    });
+    useItemImagesMock.mockReturnValue(images);
+    renderList();
+    await heroLoads();
+
+    await userEvent.click(screen.getByTestId('edit-entry'));
+
+    expect(images.signAllFor).toHaveBeenCalledWith('item-1');
+  });
+
+  it('offers suggestions in the edit form from the photos the entry has by then', async () => {
+    localStorage.setItem(LOOKUP_STORAGE_KEY, 'on');
+    const { rerender } = renderList();
+    await heroLoads();
+    await userEvent.click(screen.getByTestId('edit-entry'));
+    expect(await screen.findByTestId('suggestions-stored-photo')).toBeVisible();
+
+    const back = { ...PHOTO, id: 'img-9' };
+    useItemImagesMock.mockReturnValue(
+      imagesState({ images: { 'item-1': [PHOTO, back] } }),
+    );
+    rerender(listTree());
+
+    expect(screen.getAllByTestId('suggestions-photo-choice')).toHaveLength(2);
+    localStorage.removeItem(LOOKUP_STORAGE_KEY);
   });
 
   it('asks for no top-up when every photograph is already signed', async () => {

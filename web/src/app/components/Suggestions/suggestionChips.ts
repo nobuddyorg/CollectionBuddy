@@ -1,6 +1,7 @@
 import type { Suggestion } from '../../data/suggestions';
 import { MAX_DESCRIPTION_LENGTH, MAX_TAGS } from '../../lib/textLimits';
 import { storedSpelling } from '../ItemForm/tagMatches';
+import type { ReplacedValues } from './replacedValues';
 
 type SuggestedTag = {
   tag: string;
@@ -8,15 +9,27 @@ type SuggestedTag = {
   isNew: boolean;
 };
 
-/** What is on offer for the form, each part a chip of its own. */
-export type Chips = {
-  /** Names to choose from, best first, while the form has taken none. */
+/** Everything suggested, whether or not the form has it. */
+export type Offer = {
+  /** Best first. */
   titles: string[];
-  /** Names to swap to once it has. */
-  otherTitles: string[];
   places: string[];
   tags: SuggestedTag[];
   texts: string[];
+};
+
+/** What the form has a use for, each part a chip of its own; its titles and places are for a form without one. */
+export type Chips = Offer & {
+  /** Names that would replace a title of the form's own. */
+  replacingTitles: string[];
+  /** Names to swap to once a suggested one was taken. */
+  otherTitles: string[];
+  /** The same for places. */
+  replacingPlaces: string[];
+  otherPlaces: string[];
+  /** The title and the place a tap replaced, to go back to; each empty for none. */
+  previousTitle: string;
+  previousPlace: string;
 };
 
 /** The form's fields a chip can fill. */
@@ -100,7 +113,7 @@ export function mergeSuggestions({
   /** The collection's name, which says what kind of thing it holds. */
   collection: string;
   knownTags: string[];
-}): Chips {
+}): Offer {
   const all = [...similar, ...read];
   const known = [...knownTags, ...similar.flatMap(({ tags }) => tags)];
   const tags = distinct(
@@ -111,7 +124,6 @@ export function mergeSuggestions({
   );
   return {
     titles: namesOf(all, { collection, tags }),
-    otherTitles: [],
     places: distinct(all.map(({ place }) => place)),
     tags: tags
       .slice(0, MAX_TAG_CHIPS)
@@ -126,41 +138,117 @@ export function withText(description: string, text: string): string {
   return written ? `${written}\n\n${text}` : text;
 }
 
-/** The names on offer besides the form's own, to choose from or, once one was taken, to swap to. */
-function namesLeft(
-  { titles, otherTitles }: Chips,
-  title: string,
-): Pick<Chips, 'titles' | 'otherTitles'> {
-  if (titles.length > 0 && !isAmong(title, titles)) {
-    return { titles, otherTitles: [] };
-  }
-  return {
-    titles: [],
-    otherTitles: [...titles, ...otherTitles].filter(
-      (name) => fold(name) !== fold(title),
-    ),
-  };
+/** The values besides the form's own for a field that takes one: to fill it, to replace what it has, or to swap to once one was taken. */
+function sortedByUse(
+  values: string[],
+  { own, taken, previous }: { own: string; taken: string; previous: string },
+): Record<'filling' | 'replacing' | 'swapping', string[]> {
+  const others = values.filter(
+    (value) => !isAmong(value, [own, taken, previous]),
+  );
+  const sorted = { filling: [], replacing: [], swapping: [] };
+  if (taken) return { ...sorted, swapping: others };
+  if (own.trim()) return { ...sorted, replacing: others };
+  return { ...sorted, filling: others };
 }
 
-/** The chips the form has a use for: a place it took answers for every other, a name can still be swapped, and a text needs room. */
-export function chipsLeft(chips: Chips, form: FormFields): Chips {
+/** The value a tap replaced, unless the form has it again. */
+const toGoBackTo = (before: string, own: string) =>
+  isAmong(before, [own]) ? '' : before;
+
+/** What is left of the offer for the form: nothing it has or took, and a text only where there is room. */
+export function chipsLeft(
+  offered: Offer,
+  {
+    form,
+    taken,
+    replaced,
+  }: { form: FormFields; taken: FormFields; replaced: ReplacedValues },
+): Chips {
+  const previousTitle = toGoBackTo(replaced.title.before, form.title);
+  const previousPlace = toGoBackTo(replaced.place.before, form.place);
+  const titles = sortedByUse(offered.titles, {
+    own: form.title,
+    taken: taken.title,
+    previous: previousTitle,
+  });
+  const places = sortedByUse(offered.places, {
+    own: form.place,
+    taken: taken.place,
+    previous: previousPlace,
+  });
   return {
-    ...namesLeft(chips, form.title),
-    places: isAmong(form.place, chips.places) ? [] : chips.places,
-    tags: chips.tags
-      .filter(({ tag }) => !isAmong(tag, form.tags))
+    titles: titles.filling,
+    replacingTitles: titles.replacing,
+    otherTitles: titles.swapping,
+    places: places.filling,
+    replacingPlaces: places.replacing,
+    otherPlaces: places.swapping,
+    previousTitle,
+    previousPlace,
+    tags: offered.tags
+      .filter(({ tag }) => !isAmong(tag, [...form.tags, ...taken.tags]))
       .slice(0, MAX_TAGS - form.tags.length),
-    texts: chips.texts.filter(
+    texts: offered.texts.filter(
       (text) =>
         !form.description.includes(text) &&
+        !taken.description.includes(text) &&
         withText(form.description, text).length <= MAX_DESCRIPTION_LENGTH,
     ),
   };
 }
 
-/** How much there is to take: the names are one choice, and nothing any more once one of them is taken. */
-export const countToTake = ({ titles, places, tags, texts }: Chips): number =>
-  Math.min(titles.length, 1) + places.length + tags.length + texts.length;
+/** Several values for a field that takes one are one choice. */
+const countChoice = (values: string[]) => Math.min(values.length, 1);
+
+/** How much there is to take without replacing anything. */
+export const countToTake = ({ titles, places, tags, texts }: Offer): number =>
+  countChoice(titles) + countChoice(places) + tags.length + texts.length;
+
+/** How much would replace a title or a place of the form's own. */
+export const countToReplace = ({
+  replacingTitles,
+  replacingPlaces,
+}: Chips): number =>
+  countChoice(replacingTitles) + countChoice(replacingPlaces);
+
+/** How far picking has come: how many are left, all of them or only ones that replace, or why none is. */
+export type Progress =
+  | { kind: 'pick' | 'replace'; count: number }
+  | { kind: 'used' | 'held' | 'nothing' };
+
+export function progressOf({
+  offered,
+  chips,
+  taken,
+}: {
+  offered: Offer;
+  /** What is left of it. */
+  chips: Chips;
+  taken: FormFields;
+}): Progress {
+  const toTake = countToTake(chips);
+  const toReplace = countToReplace(chips);
+  if (toTake > 0) return { kind: 'pick', count: toTake + toReplace };
+  if (toReplace > 0) return { kind: 'replace', count: toReplace };
+  if (countToTake(offered) === 0) return { kind: 'nothing' };
+  const tookAny =
+    taken.title || taken.place || taken.description || taken.tags.length > 0;
+  return { kind: tookAny ? 'used' : 'held' };
+}
+
+/** The name taken last; none once the one before it is back, so all are on offer again. */
+function takenName(
+  filled: string,
+  {
+    names,
+    previous,
+    taken,
+  }: { names: string[]; previous: string; taken: string },
+): string {
+  if (names.includes(filled)) return filled;
+  return filled !== '' && filled === previous ? '' : taken;
+}
 
 /** What was taken so far and now is, each as suggested, so a correction in the form does not bring it back. */
 export function withTaken(
@@ -175,10 +263,27 @@ export function withTaken(
     filled: FormFields;
   },
 ): FormFields {
-  const names = [...chips.titles, ...chips.otherTitles];
+  const names = [
+    ...chips.titles,
+    ...chips.replacingTitles,
+    ...chips.otherTitles,
+  ];
+  const places = [
+    ...chips.places,
+    ...chips.replacingPlaces,
+    ...chips.otherPlaces,
+  ];
   return {
-    title: names.includes(filled.title) ? filled.title : taken.title,
-    place: chips.places.includes(filled.place) ? filled.place : taken.place,
+    title: takenName(filled.title, {
+      names,
+      previous: chips.previousTitle,
+      taken: taken.title,
+    }),
+    place: takenName(filled.place, {
+      names: places,
+      previous: chips.previousPlace,
+      taken: taken.place,
+    }),
     tags: [
       ...taken.tags,
       ...chips.tags
@@ -191,7 +296,7 @@ export function withTaken(
   };
 }
 
-/** The form with everything taken: the first name and the first place where there are several, and no swap of a name already taken. */
+/** The form with everything taken that replaces nothing: the first name and the first place where there are several. */
 export function withAll(form: FormFields, chips: Chips): FormFields {
   return {
     title: chips.titles.at(0) ?? form.title,

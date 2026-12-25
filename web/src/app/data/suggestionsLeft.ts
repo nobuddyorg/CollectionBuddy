@@ -6,7 +6,7 @@ export const SUGGESTIONS_PER_DAY = { account: 150, everyone: 600 };
 
 export type SuggestionsLeft = { account: number; everyone: number };
 
-// Suggest waits for this count, so one that stalls must not hold it up for the client's own two minutes.
+// Asking the model waits for this count, so one that stalls must not hold it up for the client's own two minutes.
 const TIMEOUT_MS = 5_000;
 
 /** Whose day a count is: the account's own, or the one all accounts share. */
