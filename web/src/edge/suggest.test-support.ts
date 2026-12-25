@@ -78,6 +78,7 @@ export function suggestFunction({
         response_format: unknown;
         chat_template_kwargs: unknown;
         temperature: unknown;
+        frequency_penalty: unknown;
         max_completion_tokens: unknown;
       };
     },

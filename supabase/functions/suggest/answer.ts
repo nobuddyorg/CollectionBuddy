@@ -50,9 +50,15 @@ const sureOf = ({ value, confidence }: Field) =>
 
 const folded = (text: string) => text.trim().toLowerCase();
 
+// How the model says that it has no further tag; it must not cost the rest of the answer.
+const isBlankTag = (tag: unknown) =>
+  isObject(tag) && typeof tag.value === 'string' && !tag.value.trim();
+
 function checkTags(tags: unknown): Field[] {
   if (!Array.isArray(tags) || tags.length > MAX_SUGGESTED_TAGS) throw invalid();
-  const fields = tags.map((tag) => checkField(tag, MAX_LENGTH.tag));
+  const fields = tags
+    .filter((tag) => !isBlankTag(tag))
+    .map((tag) => checkField(tag, MAX_LENGTH.tag));
   if (fields.some(({ value }) => value === null)) throw invalid();
   return fields;
 }

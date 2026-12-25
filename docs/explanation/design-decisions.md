@@ -317,7 +317,7 @@ Measured on 24 December 2026 through Workers AI, on 10 photos from museum collec
 | Qwen 3.8 27B | 19 of 19 | 68 | about 145 |
 | Moondream 3.1 9B | 0 of 10, each one empty | — | — |
 
-- **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs about 10 neurons, and the median answer takes about two seconds.
+- **Gemma 4 for its price.** The other two that answered cost five to eight times as much, which would leave everyone together 145 to 235 photos a day. With the prompt as it stands today, which is longer, a photo costs about 12 neurons, and the median answer takes about two seconds.
 - **And no worse at names.** On the owner's eight medals, with today's prompt, two judges who did not know the model gave its names 8.0 of 10, Qwen's 7.6, Mistral's 7.0 and Moondream 3.1's 2.9 (24 December 2026). Qwen and Mistral were better at tags and places. Eight photos are too few to call the first two apart, so the price decides.
 - **Llama was not tried.** The acceptable use policies of [Llama 3.2](https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/USE_POLICY.md) and [Llama 4](https://github.com/meta-llama/llama-models/blob/main/models/llama4/USE_POLICY.md) grant no rights to the multimodal models to licensees in the EU.
 - **Unsure means nothing.** The model rates each value, and under one half it is dropped. That loses a right place now and then, and it is the cheaper mistake.
@@ -340,6 +340,25 @@ A medal with a stork and a coat of arms can be filed under either, and only its 
 - **The rest is done in code.** The prompt already says not to repeat the kind of thing, and "Medaille U-Boot …" came back all the same in three runs of four. The app takes that word off, by the comparison it uses for tags, and drops a name that repeats a tag. Where what is left would start with a small letter it is a fragment, so "Medaille mit Adler" stays whole; capitalising "mit Adler" would make it no better a name.
 - **No confidence for the others.** They are offered beside a title the model is sure of, or not at all.
 
+## Why the model chooses tags before it looks at the existing ones
+
+A silver medal of Lichtenstein Castle was offered one tag, "schwarz", because its collection already had that tag; in a new collection the same photo got better ones. The prompt then said to use an existing tag wherever one fits and to add a new one only if none does, and the model took one that half fitted and stopped. Now it finds motif, material and country on the photo first and fills up to five with a wider kind, a detail or a theme; the existing tags only settle how a word is spelled. Five, because the person picks: a tag too many costs a glance, a missing one has to be typed.
+
+Measured on 25 December 2026 on ten photos the owner took or picked, with a short list of existing tags, "schwarz" among them; one typical run each:
+
+| Photo | Before | Now |
+| --- | --- | --- |
+| Lichtenstein Castle | Schloss | Schloss, Silber, Deutschland, Gebäude, Architektur |
+| Krimml Waterfalls | Wasserfall | Wasserfall, Gold, Österreich, Natur, Landschaft |
+| Strasbourg Cathedral | Kathedrale | Kathedrale, Gold, Frankreich, Architektur, Sakralbau |
+| Stork of Alsace | Tier | Storch, Gold, Vogel, Wappen |
+
+- **The examples are in the answer's language.** The model copies their spelling: with English ones, German tags came back as "silber".
+- **"Gold" means the colour.** A photo cannot tell gilding from gold, and a collector who filters by it wants what looks golden. It is a suggestion to tap, not an appraisal.
+- **It varies from run to run.** Four come instead of five now and then, mostly without the country, and an item the model cannot make out still gets a wrong tag or none.
+- **A small penalty on repetition keeps a worn inscription from running away.** With the longer prompt, a museum's Byzantine coin made the model repeat one character until the answer was cut off, in 5 runs of 8; with the earlier prompt in none of 8, and with `frequency_penalty` 0.3 in none of 12. The inscriptions of the other photos were read as before.
+- **A blank tag is dropped, not the answer.** The model sometimes ends its list with one, and a strict check used to throw away the rest with it.
+
 ## Why a photo leaves a shared collection only with both switches on
 
 An editor's photo goes to Cloudflare with the name and tags of a collection that is someone else's. The editor can agree to their photo being sent, not to the owner's words. So both have to have **Suggestions from photos** on, and the owner's switch is their consent for every collection they let someone edit.
@@ -353,7 +372,7 @@ An editor's photo goes to Cloudflare with the name and tags of a collection that
 
 Without a limit, one account could use up the free day for everyone. The function could not keep a count itself: it runs in many short-lived copies that share no memory. A row in Postgres is shared, and there the count is taken by the caller's verified identity, as every other ceiling is ([above](#why-quotas-are-counted-in-the-database)).
 
-- **150 a day for an account, 600 for everyone.** At about 10 neurons, 600 photos take a little over 6,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. Cloudflare counts tokens, not photos, so the function leaves out tags past 2 KiB: a hundred short ones fit, while a hundred of 600 bytes would have let about 18 requests empty the day for everyone. The days are UTC days, as Cloudflare's are.
+- **150 a day for an account, 600 for everyone.** At about 12 neurons, 600 photos take a little over 7,000 of the 10,000 free ones, so the app's own message comes before Cloudflare's refusal, with room for a dearer prompt. Cloudflare counts tokens, not photos, so the function leaves out tags past 2 KiB: a hundred short ones fit, while a hundred of 600 bytes would have let about 18 requests empty the day for everyone. The days are UTC days, as Cloudflare's are.
 - **Counted before the model is asked.** An answer that fails has still used one, since the attempt cost neurons all the same. A refused call counts nothing, whether a switch or the limit refused it.
 - **What is left is shown before a photo is sent.** `suggestions_left()` answers for the interface, so nobody sends a photo only to be refused; `take_suggestion()` remains the check. It shows what all accounts have left only once that is less than the caller's own rest: with few accounts, the exact total minus one's own use would be what one known person did. A failed read never reopens a day known to be used up.
 - **One row per account, no history.** The row is overwritten on the next day of use and goes with the account. So someone who deletes their account and signs in again starts from zero, and the shared total shrinks by what they had used: 600 is a brake, not a wall. The wall is Cloudflare's free plan, which refuses rather than bills. **On a paid plan that would no longer hold**, and the total would need a count of its own that no deletion touches.
