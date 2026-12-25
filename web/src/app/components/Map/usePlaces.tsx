@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   listCategoryPlaces,
   updateItemsPlace,
@@ -91,6 +91,8 @@ export function usePlaces({
   const [unplaced, setUnplaced] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState({});
+  const reload = useCallback(() => setAttempt({}), []);
   const lang = photonLang(language);
 
   useEffect(() => {
@@ -171,7 +173,7 @@ export function usePlaces({
       cancelled = true;
       controller.abort();
     };
-  }, [categoryId, search, enabled, canEdit, lang]);
+  }, [categoryId, search, enabled, canEdit, lang, attempt]);
 
-  return { places, unplaced, loading, error };
+  return { places, unplaced, loading, error, reload };
 }

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n/useI18n';
 import type { ItemLite, ImageEntry } from './types';
 import { Actions, AddPhotoPlate } from './Actions';
 import { ImageGrid } from './ImageGrid';
+import { ItemDescription } from './ItemDescription';
 import { CaptionSkeleton } from './Skeleton';
 import { labelClasses } from '../ui/labelClasses';
 import type { PairLayout } from '../../data/categories';
@@ -131,30 +132,23 @@ function ItemCardComponent({
             {item.title}
           </h3>
 
-          {item.description && (
-            <p
-              data-testid="item-card-description"
-              className="text-sm leading-relaxed text-muted-foreground line-clamp-2 whitespace-pre-line"
-            >
-              {item.description}
-            </p>
-          )}
+          {item.description && <ItemDescription text={item.description} />}
 
           {(item.place || !!item.tags.length) && (
             <div className="flex flex-col gap-2 border-t border-border pt-2.5 mt-0.5">
               {item.place && (
                 <div
                   data-testid="item-card-place"
-                  className={labelClasses('truncate')}
+                  className={labelClasses('line-clamp-2 break-words')}
                 >
                   {item.place}
                 </div>
               )}
 
               {!!item.tags.length && (
-                <div className="flex flex-wrap gap-1">
+                <div className="-my-1 flex flex-wrap gap-x-2 sm:my-0 sm:gap-1">
                   {item.tags.map((tag) => (
-                    // 24px tall around the chip: WCAG 2.2's minimum target, without growing the chip itself.
+                    // Taller than the chip it holds, more so under a thumb, without growing the chip itself.
                     <button
                       key={tag}
                       type="button"
@@ -162,7 +156,7 @@ function ItemCardComponent({
                       onClick={() => onSelectTag(tag)}
                       title={t('item_list.tag_filter_show', { tag })}
                       aria-label={t('item_list.tag_filter_show', { tag })}
-                      className="group/tag inline-flex min-h-6 items-center"
+                      className="group/tag inline-flex min-h-8 items-center sm:min-h-6"
                     >
                       <span className="tag-chip group-hover/tag:underline">
                         {tag}

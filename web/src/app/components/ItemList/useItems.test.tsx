@@ -79,9 +79,9 @@ describe('useItems', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.items).toEqual([]);
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load entries. Please try again.',
-    );
+    expect(
+      screen.getByText('Could not load entries. Please try again.'),
+    ).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith('load items', listError);
     consoleError.mockRestore();
   });

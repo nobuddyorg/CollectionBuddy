@@ -117,7 +117,7 @@ describe('useImportCategory', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '1 of 3 photographs could not be imported.',
+      '1 of 3 photos could not be imported.',
     );
   });
 
@@ -136,7 +136,7 @@ describe('useImportCategory', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '15 of 20 photographs were not imported: the limit of 512 MiB or 10,000 photographs is reached.',
+      '15 of 20 photos were not imported: the limit of 512 MiB or 10,000 photos is reached.',
     );
   });
 

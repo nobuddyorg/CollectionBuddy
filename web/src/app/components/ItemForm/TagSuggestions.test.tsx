@@ -14,7 +14,12 @@ function Harness({ initial, known }: { initial: string[]; known: string[] }) {
   const [tags, setTags] = useState(initial);
   return (
     <>
-      <TagsInput tags={tags} setTags={setTags} knownTags={known} />
+      <TagsInput
+        tags={tags}
+        setTags={setTags}
+        onTypedTagChange={() => {}}
+        knownTags={known}
+      />
       <input data-testid="next-field" />
     </>
   );
@@ -293,7 +298,12 @@ describe('TagSuggestions', () => {
     const setTags = vi.fn();
     const field = (tags: string[]) => (
       <I18nProvider>
-        <TagsInput tags={tags} setTags={setTags} knownTags={KNOWN} />
+        <TagsInput
+          tags={tags}
+          setTags={setTags}
+          onTypedTagChange={() => {}}
+          knownTags={KNOWN}
+        />
       </I18nProvider>
     );
     const { rerender } = render(field([]));

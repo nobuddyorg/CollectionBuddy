@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import { downloadPercent } from '../BackgroundRemoval/downloadPercent';
 import { buttonClasses } from '../ui/buttonClasses';
+import { PROGRESS_BAR } from '../ui/progressClasses';
 import { StatusSpinner } from '../ui/Spinner';
 import type { Backfill, BackfillState } from './useBackfill';
 import { useKeptFocus } from './useKeptFocus';
@@ -76,7 +77,7 @@ function Indexing({
             })}
       </p>
       <progress
-        className="w-full"
+        className={PROGRESS_BAR}
         max={progress.total}
         value={progress.indexed + progress.failed}
         aria-label={t('lookup.index_label')}

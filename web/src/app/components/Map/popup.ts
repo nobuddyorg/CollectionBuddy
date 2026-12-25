@@ -17,7 +17,8 @@ export const popupContent = ({
   const element = document.createElement('div');
 
   const heading = document.createElement('p');
-  heading.className = 'font-display text-sm font-bold';
+  heading.className =
+    'pr-5 font-display text-sm font-bold wrap-anywhere pointer-coarse:pr-8';
   heading.textContent = popupText;
   element.appendChild(heading);
 

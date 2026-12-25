@@ -66,6 +66,32 @@ test.describe('adding and removing entries', () => {
     }
   });
 
+  test('shows the whole of a long description on request', async ({
+    on,
+    page,
+  }) => {
+    const title = uniqueName('Gedenktaler');
+    const lines = Array.from({ length: 6 }, (_, line) => `Line ${line + 1}`);
+    try {
+      await on(page).catalogue.do.addEntry(title, lines.join('\n'));
+      const { description, descriptionToggle } =
+        on(page).catalogue.card(title).locators;
+      const cut = (await description.boundingBox())!.height;
+
+      await descriptionToggle.click();
+      await expect
+        .poll(async () => (await description.boundingBox())!.height)
+        .toBeCloseTo(cut * 3, -1);
+
+      await descriptionToggle.click();
+      await expect
+        .poll(async () => (await description.boundingBox())!.height)
+        .toBe(cut);
+    } finally {
+      await removeEntriesTitled(title);
+    }
+  });
+
   test('finds a new entry by searching for it', async ({ on, page }) => {
     const title = uniqueName('Dublone');
     try {
@@ -114,13 +140,14 @@ test.describe('adding and removing entries', () => {
     }
   });
 
-  test('shows every tag on offer inside the window, and a click on Add beside them saves', async ({
+  test('shows every tag on offer inside the window, and a click on Save beside them saves', async ({
     on,
     page,
   }) => {
     const { catalogue, form } = on(page);
     const title = uniqueName('Kreuzer');
-    const tags = Array.from({ length: 5 }, (_, n) => `Medaille ${n}`);
+    // As many as the empty form has room for; more of them scroll.
+    const tags = Array.from({ length: 4 }, (_, n) => `Medaille ${n}`);
     await page.route('**/rest/v1/rpc/list_category_tags', (route) =>
       route.fulfill({
         json: tags.map((tag) => ({ tag, uses: 1 })),
@@ -148,7 +175,7 @@ test.describe('adding and removing entries', () => {
   });
 
   // Only a real browser makes a scrolling list a tab stop, so no unit test can see this.
-  test('goes from the tag field to Add on Tab, past a list of tags long enough to scroll', async ({
+  test('goes from the tag field to the buttons on Tab, past a list of tags long enough to scroll', async ({
     on,
     page,
   }) => {
@@ -167,7 +194,7 @@ test.describe('adding and removing entries', () => {
 
     await page.keyboard.press('Tab');
 
-    await expect(form.locators.buttons.submit).toBeFocused();
+    await expect(form.locators.buttons.cancel).toBeFocused();
     await expect(form.locators.tagOptions).toHaveCount(0);
   });
 

@@ -5,6 +5,7 @@ import { useId } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import { keepsWholePhoto } from '../../lib/manualCropFrame';
 import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
+import { CHECKBOX } from '../ui/checkboxClasses';
 import { Spinner } from '../ui/Spinner';
 import type { ManualCrop, ManualCropApi } from './useManualCrop';
 
@@ -37,7 +38,11 @@ export function ManualCropControls({
       className="absolute inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mx-auto max-w-md space-y-2 rounded-sm bg-card/95 p-3 shadow-lg ring-1 ring-control-border/60 outline-none"
     >
       <p data-testid="manual-crop-hint" className="min-h-11 text-sm">
-        {t('item_list.crop_by_hand_hint')}
+        {t('item_list.crop_by_hand_hint')}{' '}
+        {/* Not on a phone, which has no such keys and needs the room for the photo. */}
+        <span className="hidden pointer-fine:inline">
+          {t('item_list.crop_by_hand_keys')}
+        </span>
       </p>
       <label
         htmlFor={lockId}
@@ -50,7 +55,7 @@ export function ManualCropControls({
           checked={crop.locked}
           onChange={actions.toggleLock}
           disabled={applying}
-          className="h-5 w-5"
+          className={CHECKBOX}
         />
         {t('item_list.crop_lock_aspect')}
       </label>
@@ -60,7 +65,7 @@ export function ManualCropControls({
           data-testid="manual-crop-cancel"
           onClick={actions.cancel}
           disabled={applying}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('w-full')}
         >
           {t('common.cancel')}
         </button>
@@ -72,7 +77,7 @@ export function ManualCropControls({
           aria-busy={applying}
           className={filledButtonClasses(
             'primary',
-            'flex w-full items-center justify-center gap-2 disabled:opacity-60',
+            'flex w-full items-center justify-center gap-2',
           )}
         >
           {applying && <Spinner size="sm" />}

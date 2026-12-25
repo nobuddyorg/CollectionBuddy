@@ -4,6 +4,7 @@ import { useRef } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
 import Icon, { IconType } from '../Icon';
+import { fieldClasses } from '../ui/fieldClasses';
 
 export function SearchInput({
   value,
@@ -34,7 +35,7 @@ export function SearchInput({
         onChange={(event) => onChange(event.target.value)}
         aria-label={t('item_list.search_placeholder')}
         placeholder={t('item_list.search_placeholder')}
-        className="w-full min-h-11 rounded-sm bg-card text-card-foreground py-2 pl-9 pr-10 ring-1 ring-inset ring-control-border focus:ring-foreground placeholder:text-muted-foreground"
+        className={fieldClasses('pl-9 pr-11')}
       />
       {/* The only clear button: the browser's own is suppressed in globals.css. */}
       {value && (
@@ -42,14 +43,10 @@ export function SearchInput({
           type="button"
           data-testid="search-clear"
           onClick={clear}
-          // -mr-2 only: -mt-2 would double the vertical shift -translate-y-1/2 already applies.
-          className="absolute right-3 top-1/2 -translate-y-1/2 p-2 -mr-2 inline-flex items-center justify-center"
+          className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center"
           aria-label={t('item_list.search_clear')}
         >
-          <Icon
-            icon={IconType.Close}
-            className="h-5 w-5 text-muted-foreground hover:text-foreground"
-          />
+          <Icon icon={IconType.Close} className="h-5 w-5" />
         </button>
       )}
     </div>

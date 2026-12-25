@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { ConfirmProvider } from '../Confirm/ConfirmProvider';
+import { leavingIsHeld } from '../../lib/useBeforeUnloadGuard.test-support';
 import { EditItemModal } from './EditItemModal';
 import { item } from './item.test-support';
 
@@ -44,6 +45,17 @@ describe('EditItemModal — discarding unsaved changes', () => {
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByText('Discard your changes?')).not.toBeInTheDocument();
+  });
+
+  it('makes the browser ask before leaving once a field has been edited', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const title = await screen.findByTestId('item-title');
+    expect(leavingIsHeld()).toBe(false);
+
+    await user.type(title, '!');
+
+    expect(leavingIsHeld()).toBe(true);
   });
 
   it('asks for confirmation on Escape once a field has been edited, and does not close yet', async () => {

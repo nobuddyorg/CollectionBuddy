@@ -108,7 +108,7 @@ describe('useItemImages deleteImage', () => {
       void result.current.deleteImage('item-1', image);
     });
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      'Delete this photograph?',
+      'Delete this photo?',
     );
     await userEvent.click(await screen.findByTestId('confirm-cancel'));
 
@@ -168,7 +168,7 @@ describe('useItemImages deleteImage', () => {
     expect(deleteImageRow).not.toHaveBeenCalled();
     expect(result.current.images['item-1']).toEqual([image]);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not delete this image. Please try again.',
+      'Could not delete this photo. Please try again.',
     );
     expect(consoleErrorSpy).toHaveBeenCalledWith('delete image', removeError);
   });
@@ -191,7 +191,7 @@ describe('useItemImages deleteImage', () => {
     expect(removeImageObjects).toHaveBeenCalledWith(['uid/item-1/img-1.webp']);
     expect(result.current.images['item-1']).toEqual([image]);
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not delete this image. Please try again.',
+      'Could not delete this photo. Please try again.',
     );
     expect(consoleErrorSpy).toHaveBeenCalledWith('delete image', rowError);
   });
@@ -223,7 +223,7 @@ describe('useItemImages deleteImage', () => {
     await acceptConfirmation();
 
     expect(await screen.findByTestId('toast')).toHaveTextContent(
-      'Image deleted.',
+      'Photo deleted.',
     );
   });
 

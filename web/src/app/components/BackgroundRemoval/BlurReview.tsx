@@ -2,7 +2,11 @@
 
 import type { RefObject } from 'react';
 import { useI18n } from '../../i18n/useI18n';
-import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
+import {
+  buttonClasses,
+  filledButtonClasses,
+  WRAPPING_BUTTON_ROW,
+} from '../ui/buttonClasses';
 import { BlurWarning, Preview, usePreviewFrame } from './PhotoPreview';
 import type { CutoutChoice } from './useBackgroundRemovalUpload';
 
@@ -30,7 +34,7 @@ export function BlurReview({
         />
       </div>
       <BlurWarning />
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={WRAPPING_BUTTON_ROW}>
         <button
           type="button"
           data-testid="blur-skip"

@@ -7,6 +7,7 @@ import CenteredModal from '../CenteredModal';
 import { EMPTY_ITEM_FORM_VALUES, ItemFormValues } from '../ItemForm/types';
 import { loadItemForm } from '../ItemForm/load';
 import { useI18n } from '../../i18n/useI18n';
+import { useBeforeUnloadGuard } from '../../lib/useBeforeUnloadGuard';
 import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
 import type { ImageEntry, ItemLite } from './types';
 
@@ -49,6 +50,9 @@ export function EditItemModal({
   const { t } = useI18n();
   const [isDirty, setIsDirty] = useState(false);
 
+  // Fills a phone's screen like a page, where Back would drop everything unasked.
+  useBeforeUnloadGuard(open && isDirty);
+
   const close = useCallback(() => onOpenChange(false), [onOpenChange]);
   const discard = useCallback(() => setIsDirty(false), []);
   const guardedClose = useGuardedModalClose({
@@ -62,6 +66,7 @@ export function EditItemModal({
       open={open}
       onOpenChange={guardedClose}
       title={t('item_list.edit_item')}
+      size="full-on-phone"
     >
       {/* No scroll anchoring here: useSteadyField does it, and twice would jump. */}
       <section className="relative [overflow-anchor:none]">

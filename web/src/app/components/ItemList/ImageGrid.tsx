@@ -201,7 +201,7 @@ export function ImageGrid({
         // No backdrop blur: it costs a backdrop root the browser must re-snapshot on every scroll.
         'bg-black/60 text-white hover:bg-black/80',
         'opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100',
-        'disabled:opacity-60 transition',
+        'disabled:opacity-40 transition',
         small ? 'w-7 h-7' : 'w-8 h-8',
       ].join(' ')}
     >
@@ -283,7 +283,8 @@ export function ImageGrid({
           ) : undefined
         }
       >
-        {!readOnly && deleteButton({ image, small })}
+        {/* Not beside "+N", where it would read as taking off all of those. */}
+        {!readOnly && !overflowCount && deleteButton({ image, small })}
       </Plate>
     );
   };

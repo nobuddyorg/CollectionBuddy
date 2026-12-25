@@ -75,7 +75,7 @@ describe('ModalImage', () => {
   it('names the photograph with the entry title and its position', () => {
     renderModal({ images: [photo('a'), photo('b')], index: 1 });
     expect(screen.getByRole('img')).toHaveAccessibleName(
-      'Blue Mauritius, image 2',
+      'Blue Mauritius, photo 2',
     );
   });
 
@@ -216,7 +216,7 @@ describe('ModalImage', () => {
         index: 1,
       });
       await userEvent.click(
-        screen.getByRole('button', { name: 'Delete image' }),
+        screen.getByRole('button', { name: 'Delete photo' }),
       );
       expect(onDelete).toHaveBeenCalledWith(photo('b'));
     });
@@ -224,14 +224,14 @@ describe('ModalImage', () => {
     it('disables delete while the entry is busy', () => {
       renderModal({ busy: true });
       expect(
-        screen.getByRole('button', { name: 'Delete image' }),
+        screen.getByRole('button', { name: 'Delete photo' }),
       ).toBeDisabled();
     });
 
     it('does not close the modal when delete is clicked', async () => {
       const { onClose } = renderModal();
       await userEvent.click(
-        screen.getByRole('button', { name: 'Delete image' }),
+        screen.getByRole('button', { name: 'Delete photo' }),
       );
       expect(onClose).not.toHaveBeenCalled();
     });
@@ -243,12 +243,12 @@ describe('ModalImage', () => {
         index: 1,
       });
       expect(screen.getByRole('img')).toHaveAccessibleName(
-        'Blue Mauritius, image 2',
+        'Blue Mauritius, photo 2',
       );
 
       rerender({ images: [photo('a')], index: 1 });
       expect(screen.getByRole('img')).toHaveAccessibleName(
-        'Blue Mauritius, image 1',
+        'Blue Mauritius, photo 1',
       );
     });
   });
@@ -258,10 +258,10 @@ describe('ModalImage', () => {
     it('shows no previous/next controls', () => {
       renderModal({ images: [photo('a')], index: 0 });
       expect(
-        screen.queryByRole('button', { name: 'Previous image' }),
+        screen.queryByRole('button', { name: 'Previous photo' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('button', { name: 'Next image' }),
+        screen.queryByRole('button', { name: 'Next photo' }),
       ).not.toBeInTheDocument();
     });
 
@@ -305,28 +305,28 @@ describe('ModalImage', () => {
     // Hidden on touch screens, the buttons would leave swiping as the only way to page.
     it('keeps the previous/next buttons visible regardless of pointer type', () => {
       renderModal({ images, index: 1 });
-      const previous = screen.getByRole('button', { name: 'Previous image' });
-      const next = screen.getByRole('button', { name: 'Next image' });
+      const previous = screen.getByRole('button', { name: 'Previous photo' });
+      const next = screen.getByRole('button', { name: 'Next photo' });
       expect(previous.className).not.toMatch(/hidden|hover:hover/);
       expect(next.className).not.toMatch(/hidden|hover:hover/);
     });
 
     it('advances to the next photograph', async () => {
       const { onIndexChange } = renderModal({ images, index: 0 });
-      await userEvent.click(screen.getByRole('button', { name: 'Next image' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Next photo' }));
       expect(onIndexChange).toHaveBeenCalledWith(1);
     });
 
     it('cycles from the last photograph back to the first', async () => {
       const { onIndexChange } = renderModal({ images, index: 2 });
-      await userEvent.click(screen.getByRole('button', { name: 'Next image' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Next photo' }));
       expect(onIndexChange).toHaveBeenCalledWith(0);
     });
 
     it('goes back to the previous photograph', async () => {
       const { onIndexChange } = renderModal({ images, index: 1 });
       await userEvent.click(
-        screen.getByRole('button', { name: 'Previous image' }),
+        screen.getByRole('button', { name: 'Previous photo' }),
       );
       expect(onIndexChange).toHaveBeenCalledWith(0);
     });
@@ -334,14 +334,14 @@ describe('ModalImage', () => {
     it('cycles from the first photograph back to the last', async () => {
       const { onIndexChange } = renderModal({ images, index: 0 });
       await userEvent.click(
-        screen.getByRole('button', { name: 'Previous image' }),
+        screen.getByRole('button', { name: 'Previous photo' }),
       );
       expect(onIndexChange).toHaveBeenCalledWith(2);
     });
 
     it('does not close the modal when navigating', async () => {
       const { onClose } = renderModal({ images, index: 0 });
-      await userEvent.click(screen.getByRole('button', { name: 'Next image' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Next photo' }));
       expect(onClose).not.toHaveBeenCalled();
     });
 
@@ -389,7 +389,7 @@ describe('ModalImage', () => {
       ];
       renderModal({ images: many, index: 5 });
       expect(screen.getByRole('img')).toHaveAccessibleName(
-        'Blue Mauritius, image 6',
+        'Blue Mauritius, photo 6',
       );
     });
 

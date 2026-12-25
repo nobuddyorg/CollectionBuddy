@@ -72,7 +72,7 @@ describe('CategorySelect with a shared category', () => {
     await openPanel();
 
     expect(
-      screen.queryByRole('group', { name: 'Entries with two photographs' }),
+      screen.queryByRole('group', { name: 'Entries with two photos' }),
     ).not.toBeInTheDocument();
   });
 
@@ -123,7 +123,9 @@ describe('CategorySelect with a shared category', () => {
       categories: categories({ categories: sharedCategories, deleteCategory }),
     });
     await openPanel();
-    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Leave collection' }),
+    );
 
     expect(
       await screen.findByText(

@@ -98,7 +98,7 @@ export function ViewerTools({
   );
 
   return (
-    <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10 flex gap-1">
+    <div className="absolute top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-10 flex h-12 items-center gap-1">
       {/* The only delete control for photographs past the strip; trash, not a second X beside Close. */}
       {tool({
         testId: 'delete-image',
@@ -176,7 +176,7 @@ export function ViewerTools({
 }
 
 const TOOL_CLASSES =
-  'w-11 h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted disabled:opacity-60 transition-colors';
+  'w-11 h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted disabled:opacity-40 transition-colors';
 
 const EDIT_CLASSES =
-  'min-h-11 flex items-center gap-3 rounded-sm px-3 text-left text-sm text-foreground hover:bg-muted disabled:opacity-60 transition-colors';
+  'min-h-11 flex items-center gap-3 rounded-sm px-3 text-left text-sm text-foreground hover:bg-muted disabled:opacity-40 transition-colors';

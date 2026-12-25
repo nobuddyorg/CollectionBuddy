@@ -34,7 +34,8 @@ export function CategoryInput({
           }
         }
       }}
-      className={fieldClasses('min-w-0')}
+      // Up to the last column, so + ends where the row above does.
+      className={fieldClasses('col-span-2 min-w-0')}
     />
   );
 }

@@ -8,6 +8,7 @@ import { PHOTO_BACKDROPS, usePhotoBackdrop } from '../../lib/usePhotoBackdrop';
 import type { MenuProps } from './types';
 import { CloseButton } from '../ui/CloseButton';
 import { labelClasses } from '../ui/labelClasses';
+import { SegmentedButtons } from '../ui/SegmentedButtons';
 import { WindowHeader, WINDOW_TITLE } from '../ui/WindowHeader';
 import { BackgroundRemovalSetting } from '../BackgroundRemoval/BackgroundRemovalSetting';
 import { LookupSetting } from '../Lookup/LookupSetting';
@@ -18,48 +19,25 @@ import { PhotoStorage } from './PhotoStorage';
 const MENU_ITEM =
   'w-full text-left px-3 min-h-11 flex items-center rounded-sm text-sm transition-colors';
 
-function SegmentedControl<T extends string>({
+function SegmentedSetting<T extends string>({
   label,
-  value,
-  options,
-  labels,
-  onChange,
-  testIdPrefix,
+  ...choice
 }: {
   label: string;
-  value: T;
-  options: readonly T[];
-  labels: Record<T, string>;
-  onChange: (value: T) => void;
-  testIdPrefix: string;
-}) {
+} & Omit<
+  React.ComponentProps<typeof SegmentedButtons<T>>,
+  'size' | 'aria-label'
+>) {
   return (
     // Beside its caption on a phone, so the menu needs no scrolling; the caption goes above wherever both do not fit, and in the dropdown.
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-1.5 sm:block sm:space-y-1.5 sm:py-2">
       <span className="block w-30 text-sm sm:w-auto">{label}</span>
-      {/* Equal segments: language names are never translated, so their width cannot be budgeted. */}
-      <div
-        role="group"
+      <SegmentedButtons
+        {...choice}
         aria-label={label}
-        className="flex min-w-48 flex-1 rounded-lg border overflow-hidden"
-      >
-        {options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            data-testid={`${testIdPrefix}-${option}`}
-            aria-pressed={value === option}
-            onClick={() => onChange(option)}
-            className={`flex-1 px-1 sm:px-2.5 min-h-9 text-xs transition-colors focus-visible:-outline-offset-2 focus-visible:outline-current ${
-              value === option
-                ? 'bg-primary text-primary-foreground'
-                : 'hover:bg-muted'
-            }`}
-          >
-            {labels[option]}
-          </button>
-        ))}
-      </div>
+        size="sm"
+        className="min-w-48 flex-1"
+      />
     </div>
   );
 }
@@ -95,7 +73,11 @@ export default function Menu({
             {t('header.account_menu')}
           </div>
         }
-        detail={<div className={labelClasses('truncate')}>{user.email}</div>}
+        detail={
+          <div className="truncate text-xs text-muted-foreground">
+            {user.email}
+          </div>
+        }
       >
         <CloseButton
           testId="close-user-menu"
@@ -110,7 +92,7 @@ export default function Menu({
       {/* Two columns where a dropdown has the width, so a laptop window shows it all without scrolling. */}
       <div className="contents sm:grid sm:grid-cols-2">
         <div className="contents sm:block">
-          <SegmentedControl
+          <SegmentedSetting
             label={t('header.language')}
             value={language}
             options={['de', 'en']}
@@ -121,7 +103,7 @@ export default function Menu({
             onChange={setLanguage}
             testIdPrefix="lang"
           />
-          <SegmentedControl
+          <SegmentedSetting
             label={t('header.theme')}
             value={preference}
             options={THEME_PREFERENCES}
@@ -133,7 +115,7 @@ export default function Menu({
             onChange={setThemePreference}
             testIdPrefix="theme"
           />
-          <SegmentedControl
+          <SegmentedSetting
             label={t('header.photo_backdrop')}
             value={backdrop}
             options={PHOTO_BACKDROPS}
@@ -157,7 +139,8 @@ export default function Menu({
 
       <div className="border-t sm:my-1" />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3">
+      {/* Equal halves, unless the longest label needs more of a very narrow phone. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)] sm:grid-cols-3">
         <button
           type="button"
           data-testid="open-help"
@@ -166,8 +149,11 @@ export default function Menu({
           className={`${MENU_ITEM} gap-3 hover:bg-muted`}
         >
           {t('header.help')}
-          {/* Hidden from the name: aria-keyshortcuts already announces it. */}
-          <kbd aria-hidden="true" className={labelClasses()}>
+          {/* Not on a phone, which has no such key; hidden from the name, as aria-keyshortcuts already announces it. */}
+          <kbd
+            aria-hidden="true"
+            className={labelClasses('hidden pointer-fine:inline')}
+          >
             {t('header.help_shortcut')}
           </kbd>
         </button>

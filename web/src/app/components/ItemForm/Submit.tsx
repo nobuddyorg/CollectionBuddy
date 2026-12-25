@@ -19,7 +19,7 @@ export function Submit({
       aria-busy={submitting}
       className={filledButtonClasses(
         'primary',
-        'disabled:opacity-50 transition-opacity flex items-center justify-center gap-2',
+        'transition-opacity flex items-center justify-center gap-2',
       )}
     >
       {submitting && <Spinner size="sm" />}

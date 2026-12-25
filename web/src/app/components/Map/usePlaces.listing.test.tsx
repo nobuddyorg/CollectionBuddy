@@ -215,4 +215,25 @@ describe('usePlaces listing', () => {
 
     expect(renderCount).toBe(countAfterMount);
   });
+
+  it('lists the places again on reload, after a failure', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    vi.mocked(listCategoryPlaces)
+      .mockResolvedValueOnce({ data: null, error: new Error('offline') })
+      .mockResolvedValueOnce({
+        data: [group('Cologne', { place_lat: 50.94, place_lng: 6.96 })],
+        error: null,
+      });
+    const { result } = renderUsePlaces();
+    await act(async () => {});
+    expect(result.current.error).toBe(true);
+
+    await act(async () => result.current.reload());
+
+    expect(result.current.error).toBe(false);
+    expect(result.current.places).toHaveLength(1);
+    consoleError.mockRestore();
+  });
 });

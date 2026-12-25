@@ -28,7 +28,7 @@ export function PhotoPager({
         title={t('item_list.previous_image')}
         aria-label={t('item_list.previous_image')}
       >
-        <Icon icon={IconType.ChevronLeft} className="w-4 h-4" />
+        <Icon icon={IconType.ChevronLeft} className="w-5 h-5" />
       </button>
 
       <span
@@ -45,7 +45,7 @@ export function PhotoPager({
         title={t('item_list.next_image')}
         aria-label={t('item_list.next_image')}
       >
-        <Icon icon={IconType.ChevronRight} className="w-4 h-4" />
+        <Icon icon={IconType.ChevronRight} className="w-5 h-5" />
       </button>
     </div>
   );

@@ -94,6 +94,37 @@ describe('ItemForm submission', () => {
     expect(title).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('saves a tag that was typed but never confirmed, and counts it as a change', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listCategoryTags).mockResolvedValue({
+      data: ['Silver'],
+      error: null,
+    });
+    const onSubmit = vi.fn();
+    const onDirtyChange = vi.fn();
+    render(
+      <I18nProvider>
+        <ItemForm
+          categoryId="cat-1"
+          initial={{ ...EMPTY_ITEM_FORM_VALUES, title: 'Dime', tags: ['usa'] }}
+          photoSource={NO_PHOTOS}
+          submitLabel="Save"
+          onSubmit={onSubmit}
+          onDirtyChange={onDirtyChange}
+        />
+      </I18nProvider>,
+    );
+    onDirtyChange.mockClear();
+
+    await user.type(screen.getByTestId('item-tags'), 'silver');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ tags: ['usa', 'Silver'] }),
+    );
+  });
+
   // An entry edited without touching its place must keep the coordinates it already had.
   it('carries the coordinates of an untouched place through a save', async () => {
     const user = userEvent.setup();

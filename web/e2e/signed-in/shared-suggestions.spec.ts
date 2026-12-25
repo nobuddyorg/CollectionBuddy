@@ -255,8 +255,11 @@ test.describe('suggestions in a collection shared to edit', () => {
       const asked = await answerSuggest(page, { json: {} });
       await app.categories.do.open(collection);
       await expect(app.catalogue.card('Wappen').locators.images).toBeVisible();
+      // Asked on opening too: an answer from after the revocation would name it before anything is pressed.
+      const permitted = page.waitForResponse('**/rpc/suggestion_blocker');
       await app.catalogue.card('Wappen').do.edit();
       await expect(app.suggestions()).toContainText('to Cloudflare');
+      await (await permitted).finished();
       await unshare(owner.token, shareId);
       const refused = page.waitForResponse(
         (response) =>

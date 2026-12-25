@@ -71,15 +71,15 @@ describe('ItemList image carousel', () => {
     const user = userEvent.setup();
     renderList();
 
-    await user.click(screen.getByAltText('Item 1, image 1'));
-    const dialog = screen.getByRole('dialog', { name: 'Full size image' });
+    await user.click(screen.getByAltText('Item 1, photo 1'));
+    const dialog = screen.getByRole('dialog', { name: 'Full size photo' });
     expect(dialog).toBeVisible();
 
     await user.click(
-      within(dialog).getByRole('button', { name: 'Next image' }),
+      within(dialog).getByRole('button', { name: 'Next photo' }),
     );
     await user.click(
-      within(dialog).getByRole('button', { name: 'Delete image' }),
+      within(dialog).getByRole('button', { name: 'Delete photo' }),
     );
     expect(deleteImage).toHaveBeenCalledWith(
       '1',
@@ -100,7 +100,7 @@ describe('ItemList image carousel', () => {
     useItemImagesMock.mockReturnValue(withPhoto);
     const user = userEvent.setup();
     const view = renderList();
-    await user.click(screen.getByAltText('Item 1, image 1'));
+    await user.click(screen.getByAltText('Item 1, photo 1'));
     expect(screen.getByRole('dialog')).toBeVisible();
 
     useItemImagesMock.mockReturnValue({

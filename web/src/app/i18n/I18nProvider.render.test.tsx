@@ -237,7 +237,7 @@ describe('I18nProvider', () => {
         count: 2,
       }),
     ).toBe(
-      'Delete "Coins"? Its 2 entries and all their photographs will be permanently deleted.',
+      'Delete "Coins"? Its 2 entries and all their photos will be permanently deleted.',
     );
   });
 

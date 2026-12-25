@@ -10,6 +10,7 @@ import type { CategoryShareSummary, ShareRole } from '../../data/shares';
 import { GhostIconButton, TOUCH_ICON_BOX } from './Buttons';
 import { isShareExpired } from './shareExpiry';
 import type { UseShares } from './useShares';
+import { CHECKBOX } from '../ui/checkboxClasses';
 import { labelClasses } from '../ui/labelClasses';
 
 export function ShareList({ shares }: { shares: UseShares }) {
@@ -34,7 +35,7 @@ export function ShareList({ shares }: { shares: UseShares }) {
         const message = t('category_select.share_editor_confirm', {
           email: share.invited_email,
         });
-        if (!(await confirm(message))) return;
+        if (!(await confirm(message, { tone: 'primary' }))) return;
       }
       await updateShareRole(share.id, role);
     },
@@ -52,7 +53,7 @@ export function ShareList({ shares }: { shares: UseShares }) {
           void onToggleRole(share, event.target.checked ? 'editor' : 'viewer')
         }
         disabled={isUpdatingRole || isLoading}
-        className="h-4 w-4 rounded-sm ring-1 ring-inset ring-control-border accent-foreground"
+        className={CHECKBOX}
       />
       {t('category_select.share_can_edit')}
     </label>
@@ -74,7 +75,10 @@ export function ShareList({ shares }: { shares: UseShares }) {
   return (
     <>
       {!isLoading && list.length === 0 && (
-        <p data-testid="share-list-empty" className={labelClasses()}>
+        <p
+          data-testid="share-list-empty"
+          className="text-xs text-muted-foreground"
+        >
           {t('category_select.share_list_empty')}
         </p>
       )}
@@ -101,8 +105,7 @@ export function ShareList({ shares }: { shares: UseShares }) {
               <li
                 key={share.id}
                 data-testid="share-row"
-                // ml-4, not pl-4, so the divide-y border indents too; padding does not move a border.
-                className="ml-4 flex flex-col gap-1.5 py-2 text-sm sm:flex-row sm:items-center sm:gap-2"
+                className="flex flex-col gap-1.5 py-2 text-sm sm:flex-row sm:items-center sm:gap-2"
               >
                 <div className="flex min-w-0 items-center gap-1.5 sm:flex-1">
                   <span
@@ -130,7 +133,7 @@ export function ShareList({ shares }: { shares: UseShares }) {
                   </span>
 
                   <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-                    {roleCheckbox(share, 'hidden items-center gap-1.5 sm:flex')}
+                    {roleCheckbox(share, 'hidden items-center gap-2 sm:flex')}
                     <GhostIconButton
                       testId="share-edit-access"
                       onClick={() => setRoleModalShareId(share.id)}
@@ -188,7 +191,11 @@ function RoleModal({
       onOpenChange={onOpenChange}
       title={share?.invited_email ?? ''}
     >
-      {share && renderCheckbox(share, 'flex items-center gap-1.5')}
+      {share &&
+        renderCheckbox(
+          share,
+          'flex min-h-11 cursor-pointer items-center gap-2 text-sm',
+        )}
     </CenteredModal>
   );
 }

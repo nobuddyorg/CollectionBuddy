@@ -94,7 +94,7 @@ describe('ImageGrid', () => {
     renderGrid([photo('a')]);
     const images = screen.getAllByRole('img');
     expect(images).toHaveLength(1);
-    expect(images[0]).toHaveAccessibleName('Blue Mauritius, image 1');
+    expect(images[0]).toHaveAccessibleName('Blue Mauritius, photo 1');
     expect(images[0]).toHaveClass('aspect-4/3');
   });
 
@@ -121,7 +121,7 @@ describe('ImageGrid', () => {
   it('keeps the full-size delete control on a pair despite sourcing it from the thumbnail', () => {
     renderGrid([photo('a'), photo('b')]);
     for (const button of screen.getAllByRole('button', {
-      name: 'Delete image',
+      name: 'Delete photo',
     })) {
       expect(button.className).toContain('w-8');
       expect(button.className).not.toContain('w-7');
@@ -149,8 +149,8 @@ describe('ImageGrid', () => {
     renderGrid([photo('a'), photo('b'), photo('c')]);
     const images = screen.getAllByRole('img');
     expect(images).toHaveLength(3);
-    expect(images[1]).toHaveAccessibleName('Blue Mauritius, image 2');
-    expect(images[2]).toHaveAccessibleName('Blue Mauritius, image 3');
+    expect(images[1]).toHaveAccessibleName('Blue Mauritius, photo 2');
+    expect(images[2]).toHaveAccessibleName('Blue Mauritius, photo 3');
   });
 
   it('caps the contact strip at four thumbnails', () => {
@@ -185,6 +185,10 @@ describe('ImageGrid', () => {
         photo('f'),
       ]);
       expect(screen.getByText('+2')).toBeInTheDocument();
+      // The badged cell has none: there it would read as deleting all it stands for.
+      expect(
+        screen.getAllByRole('button', { name: 'Delete photo' }),
+      ).toHaveLength(4);
     });
 
     it('grows the count as more photographs are added past the limit', () => {
@@ -363,20 +367,20 @@ describe('ImageGrid', () => {
     const onDelete = vi.fn();
     const images = [photo('a')];
     renderGrid(images, { onDelete });
-    await userEvent.click(screen.getByRole('button', { name: 'Delete image' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
     expect(onDelete).toHaveBeenCalledWith(images[0]);
   });
 
   it('disables delete while the item is busy', () => {
     renderGrid([photo('a')], { busy: true });
-    expect(screen.getByRole('button', { name: 'Delete image' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Delete photo' })).toBeDisabled();
   });
 
   describe('while a photograph is uploading', () => {
     it('stands a placeholder in for it', () => {
       renderGrid([], { pending: 1 });
       const pending = screen.getByRole('status');
-      expect(pending).toHaveAccessibleName('Uploading image…');
+      expect(pending).toHaveAccessibleName('Uploading photo…');
       expect(pending).toHaveClass('img-skeleton');
       expect(pending).toHaveClass('aspect-4/3');
     });
@@ -403,7 +407,7 @@ describe('ImageGrid', () => {
       renderGrid([], { pending: 1, loading: true });
       expect(screen.getAllByRole('status')).toHaveLength(1);
       expect(screen.getByRole('status')).toHaveAccessibleName(
-        'Uploading image…',
+        'Uploading photo…',
       );
     });
   });

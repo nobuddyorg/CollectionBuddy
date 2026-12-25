@@ -92,9 +92,39 @@ describe('useCategories', () => {
         await expect(result.current.reload()).resolves.toEqual([]);
       });
 
-      expect(await screen.findByRole('alert')).toBeVisible();
+      // Only spoken: the page's own message stands in the collections' place.
+      expect(
+        screen.getByText(/^Could not load collections/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
       expect(result.current.categories).toEqual([]);
       expect(result.current.isLoading).toBe(false);
+      consoleError.mockRestore();
+    });
+
+    it('shows a failed refresh as a toast, as the collections on screen say nothing of it', async () => {
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => {});
+      vi.mocked(listCategories)
+        .mockResolvedValueOnce({ data: [COINS], error: null } as never)
+        .mockResolvedValueOnce({
+          data: null,
+          error: new Error('rls'),
+        } as never);
+
+      const { result } = renderHook(() => useCategories(), { wrapper });
+      await act(async () => {
+        await result.current.reload();
+      });
+      await act(async () => {
+        await result.current.reload();
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not load collections',
+      );
+      expect(result.current.categories).toEqual([COINS]);
       consoleError.mockRestore();
     });
 
@@ -323,7 +353,7 @@ describe('useCategories', () => {
       });
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Could not change how photographs are shown.',
+        'Could not change how photos are shown.',
       );
       expect(result.current.categories).toEqual([COINS, STAMPS]);
       expect(result.current.isSavingPairLayout).toBe(false);

@@ -6,11 +6,9 @@ import { useI18n } from '../../i18n/useI18n';
 import { usePasskeySupport } from '../../lib/usePasskeySupport';
 import Icon, { IconType } from '../Icon';
 import { iconButtonClasses } from '../ui/IconButton';
+import { InfoToggle, MENU_ICON_BUTTON } from '../ui/InfoToggle';
 import { StatusSpinner } from '../ui/Spinner';
 import { usePasskeys } from './usePasskeys';
-
-const ROW_BUTTON =
-  'flex h-9 w-9 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted transition-colors disabled:opacity-60';
 
 /** Passkey sign-in, confirmed by fingerprint, face or screen lock: saves one for this account and lists the saved ones, so a lost device can be removed. */
 export function PasskeySetting() {
@@ -36,7 +34,7 @@ export function PasskeySetting() {
             onClick={() => void add()}
             aria-label={t('passkeys.add')}
             title={t('passkeys.add')}
-            className={ROW_BUTTON}
+            className={MENU_ICON_BUTTON}
           >
             <Icon
               icon={IconType.Fingerprint}
@@ -45,17 +43,13 @@ export function PasskeySetting() {
             />
           </button>
         )}
-        <button
-          type="button"
-          data-testid="passkey-info"
-          aria-label={t('passkeys.info_label')}
-          aria-expanded={hintOpen}
-          aria-controls={hintId}
-          onClick={() => setHintOpen((open) => !open)}
-          className={ROW_BUTTON}
-        >
-          <Icon icon={IconType.Info} className="h-4 w-4" aria-hidden="true" />
-        </button>
+        <InfoToggle
+          testId="passkey-info"
+          label={t('passkeys.info_label')}
+          hintId={hintId}
+          open={hintOpen}
+          onToggle={() => setHintOpen((open) => !open)}
+        />
       </div>
       {!hasSaved && (
         <p

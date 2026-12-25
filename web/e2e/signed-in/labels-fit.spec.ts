@@ -17,6 +17,14 @@ test.use({ locale: 'de-DE', viewport: { width: 360, height: 780 } });
 
 test.describe.configure({ timeout: 120_000 });
 
+/** Where a field's text begins, which its padding decides. */
+const textStartOf = (field: Locator) =>
+  field.evaluate(
+    (element) =>
+      element.getBoundingClientRect().left +
+      parseFloat(getComputedStyle(element).paddingLeft),
+  );
+
 const boxOf = async (element: Locator) => (await element.boundingBox())!;
 
 test.describe('on a phone, in German, every label fits its button', () => {
@@ -46,11 +54,25 @@ test.describe('on a phone, in German, every label fits its button', () => {
 
     await app.catalogue.do.openEntryForm();
     await expectLabelsToFit(page);
-    await page.keyboard.press('Escape');
+    const { title, description, place, tags } = app.form.locators.inputs;
+    const textStarts = await Promise.all(
+      [title, description, place, tags].map(textStartOf),
+    );
+    expect(new Set(textStarts).size).toBe(1);
+    const [cancel, submit] = [
+      await boxOf(app.form.locators.buttons.cancel),
+      await boxOf(app.form.locators.buttons.submit),
+    ];
+    expect(cancel.y).toBe(submit.y);
+    expect(cancel.height).toBe(submit.height);
+    await app.form.do.cancel();
 
     await app.account.do.open();
     await app.account.do.toggleBackgroundRemoval();
     await expectLabelsToFit(page);
+    await page.setViewportSize({ width: 320, height: 780 });
+    await expectLabelsToFit(page);
+    await page.setViewportSize({ width: 360, height: 780 });
     await app.account.do.close();
 
     await turnOnLookup(app, page);

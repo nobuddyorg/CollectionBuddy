@@ -31,7 +31,7 @@ describe('HelpDialog', () => {
     const dialog = screen.getByRole('dialog', { name: 'Help' });
     const titles = [
       'Collections',
-      'Entries and photographs',
+      'Entries and photos',
       'Search and map',
       'Sharing',
       'Import and export',

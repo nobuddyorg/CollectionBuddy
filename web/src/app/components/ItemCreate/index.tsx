@@ -17,6 +17,7 @@ export default function ItemCreate({
   categoryId,
   categoryName,
   onCreated,
+  onCancel,
   onDirtyChange,
   photos,
   onPhotosChange,
@@ -38,7 +39,7 @@ export default function ItemCreate({
 
   return (
     // No scroll anchoring here: useSteadyField does it, and twice would jump.
-    <section className="relative sm:p-5 space-y-3 [overflow-anchor:none]">
+    <section className="relative space-y-3 [overflow-anchor:none]">
       {photos.map((photo) => (
         <figure key={photo.name} className="flex items-center gap-3">
           <div className="h-16 w-16 shrink-0 overflow-hidden rounded-sm bg-muted">
@@ -60,8 +61,9 @@ export default function ItemCreate({
         initial={EMPTY_ITEM_FORM_VALUES}
         photoSource={{ kind: 'new', categoryName, photos, onPhotosChange }}
         submitting={isCreating}
-        submitLabel={t('item_create.add')}
+        submitLabel={t('common.save')}
         onSubmit={(values) => void handleCreate(values)}
+        onCancel={onCancel}
         onDirtyChange={onDirtyChange}
       />
     </section>

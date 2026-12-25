@@ -334,6 +334,7 @@ export default function ItemList({
           categoryId={categoryId}
           categoryName={categoryName}
           onCreated={createForm.handleCreated}
+          onCancel={createForm.guardedClose}
           photos={createForm.photos}
           onPhotosChange={createForm.setPhotos}
           onDirtyChange={createForm.setDirty}

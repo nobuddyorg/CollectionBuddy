@@ -47,6 +47,7 @@ function placesState(overrides: Partial<ReturnType<typeof usePlaces>> = {}) {
     unplaced: 0,
     loading: false,
     error: false,
+    reload: vi.fn(),
     ...overrides,
   });
 }
@@ -114,17 +115,33 @@ describe('MapModal', () => {
     expect(screen.queryByTestId('map')).not.toBeInTheDocument();
   });
 
+  it('offers to load the places again, and keeps the focus in the dialog once it did', async () => {
+    const reload = vi.fn();
+    placesState({ error: true, reload });
+    const { rerender } = render(<Modal />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(reload).toHaveBeenCalledOnce();
+
+    placesState({ loading: true });
+    rerender(<Modal />);
+    expect(screen.getByRole('dialog')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+    expect(document.body).not.toHaveFocus();
+  });
+
   // "No places yet" would read as "never placed anything" when a search is what emptied the map.
   it('says the search emptied the map, not the collection', () => {
     renderModal({ search: 'zzz' });
 
-    expect(screen.getByText('No locations match your search.')).toBeVisible();
+    expect(screen.getByText('No locations match your search')).toBeVisible();
   });
 
   it('says the collection has no places when nothing is being searched for', () => {
     renderModal({ search: '' });
 
-    expect(screen.getByText('No locations to show yet.')).toBeVisible();
+    expect(screen.getByText('No locations to show yet')).toBeVisible();
   });
 
   it('draws a pin per place, counting the entries only where there is more than one', async () => {
@@ -228,7 +245,7 @@ describe('MapModal', () => {
   });
 
   it.each([
-    ['nothing to show', 0, 'No locations to show yet.'],
+    ['nothing to show', 0, 'No locations to show yet'],
     ['only places it cannot pin', 1, '1 place has no location'],
   ])(
     'says %s in a status region that was there before the answer, so it is read out',

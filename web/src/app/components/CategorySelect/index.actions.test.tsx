@@ -160,7 +160,7 @@ describe('the category panel', () => {
 
       expect(
         await screen.findByText(
-          'Delete "Coins"? Its 40 entries and all their photographs will be permanently deleted.',
+          'Delete "Coins"? Its 40 entries and all their photos will be permanently deleted.',
         ),
       ).toBeVisible();
     });
@@ -188,7 +188,7 @@ describe('the category panel', () => {
 
       expect(
         await screen.findByText(
-          'Delete "Coins"? Its entries and all their photographs will be permanently deleted.',
+          'Delete "Coins"? Its entries and all their photos will be permanently deleted.',
         ),
       ).toBeVisible();
     });

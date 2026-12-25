@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchingTags, storedSpelling } from './tagMatches';
+import { MAX_TAGS } from '../../lib/textLimits';
+import { matchingTags, storedSpelling, withTypedTag } from './tagMatches';
 
 const match = (typed: string, known: string[], taken: string[] = []) =>
   matchingTags({ typed, known, taken });
@@ -95,5 +96,28 @@ describe('storedSpelling', () => {
 
   it('keeps a tag the collection does not have, accents included', () => {
     expect(storedSpelling('Munze', ['Münze'])).toBe('Munze');
+  });
+});
+
+describe('withTypedTag', () => {
+  it('adds the tag after the ones there', () => {
+    expect(withTypedTag(['gold'], 'silver')).toEqual(['gold', 'silver']);
+  });
+
+  it.each([
+    ['nothing is typed', ['gold'], ''],
+    ['it is there already', ['gold', 'silver'], 'silver'],
+    [
+      'the entry has as many as it may',
+      Array.from({ length: MAX_TAGS }, (_, index) => `tag${index}`),
+      'silver',
+    ],
+  ])('hands back the very same tags where %s', (_, tags, typed) => {
+    expect(withTypedTag(tags, typed)).toBe(tags);
+  });
+
+  it('fills the last free place', () => {
+    const tags = Array.from({ length: MAX_TAGS - 1 }, (_, n) => `tag${n}`);
+    expect(withTypedTag(tags, 'silver')).toHaveLength(MAX_TAGS);
   });
 });

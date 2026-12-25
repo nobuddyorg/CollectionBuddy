@@ -60,6 +60,7 @@ export function useExportCategory() {
               t('category_select.export_large_confirm', {
                 size: formatExportBytes(totalBytes, locale),
               }),
+              { tone: 'primary' },
             ),
         });
         downloadBlob(result.blob, result.filename);

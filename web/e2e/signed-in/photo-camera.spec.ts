@@ -40,7 +40,7 @@ test.describe('on a touch device', () => {
     await on(page).categories.do.open(SEED.cameraCategory);
   });
 
-  test('an empty entry offers Take photo and Choose from files', async ({
+  test('an empty entry offers Take photo and Choose photo', async ({
     on,
     page,
   }) => {

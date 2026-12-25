@@ -95,6 +95,8 @@ describe('useItems when its load is cancelled', () => {
       expect.objectContaining({ categoryId: 'cat2' }),
     );
     expect(consoleError.mock.calls).toEqual([['load items', realError]]);
-    expect(await screen.findAllByRole('alert')).toHaveLength(1);
+    expect(
+      screen.getAllByText('Could not load entries. Please try again.'),
+    ).toHaveLength(1);
   });
 });

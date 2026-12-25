@@ -165,7 +165,7 @@ describe('ItemList photo lookup', () => {
     await user.click(await screen.findByText('add as new'));
     expect(await screen.findByTestId('item-create-photo')).toBeVisible();
     await user.type(await screen.findByTestId('item-title'), 'Sixpence');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(uploadImage).toHaveBeenCalledOnce());
     const [[, entries]] = vi.mocked(createItemsInCategory).mock.calls;
@@ -180,7 +180,7 @@ describe('ItemList photo lookup', () => {
 
     await user.click(screen.getByTestId('new-entry'));
     await user.type(await screen.findByTestId('item-title'), 'Florin');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(createItemsInCategory).toHaveBeenCalledOnce());
     expect(screen.queryByTestId('item-create-photo')).toBeNull();
@@ -221,7 +221,7 @@ describe('ItemList photo lookup', () => {
     expect(screen.queryByTestId('item-create-photo')).toBeNull();
     await user.upload(screen.getByTestId('suggestions-choose-photo'), other);
     await user.type(screen.getByTestId('item-title'), 'Medal');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(uploadImage).toHaveBeenCalledOnce());
     expect(uploadImage).toHaveBeenCalledWith(

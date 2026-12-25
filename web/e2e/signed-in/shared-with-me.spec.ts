@@ -127,7 +127,7 @@ test.describe('the map of a collection shared with you', () => {
 
       // Nothing to pin, so no map is drawn: the catalogue's button alone opens the dialog.
       await app.catalogue.do.openMap();
-      await expect(app.map.locators.texts.unplaced).toHaveText(
+      await expect(app.map.locators.texts.unplaced).toContainText(
         '1 place has no location and is not shown',
       );
       await expect(app.map.locators.pins).toHaveCount(0);

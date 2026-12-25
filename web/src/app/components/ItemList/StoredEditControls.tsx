@@ -77,7 +77,7 @@ export function StoredEditControls({
           data-testid="edit-crop-by-hand"
           onClick={cropByHand.start}
           disabled={busy || !cropByHand.ready}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('w-full')}
         >
           {t('item_list.crop_by_hand_instead')}
         </button>
@@ -87,7 +87,7 @@ export function StoredEditControls({
           type="button"
           data-testid="edit-cancel"
           onClick={actions.cancel}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('w-full')}
         >
           {t('common.cancel')}
         </button>
@@ -96,10 +96,7 @@ export function StoredEditControls({
           data-testid="edit-apply"
           onClick={actions.apply}
           disabled={busy || edit.kind !== 'ready'}
-          className={filledButtonClasses(
-            'primary',
-            'w-full disabled:opacity-60',
-          )}
+          className={filledButtonClasses('primary', 'w-full')}
         >
           {t('item_list.apply_edit')}
         </button>

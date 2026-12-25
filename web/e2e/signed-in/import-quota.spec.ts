@@ -186,7 +186,7 @@ test.describe('importing into a full photo quota', () => {
       { timeout: 60_000 },
     );
     await expect(app.toast.locators.alert).toContainText(
-      `${PHOTOS} of ${PHOTOS} photographs were not imported: the limit of 512 MiB or 10,000 photographs is reached. Delete some to make room.`,
+      `${PHOTOS} of ${PHOTOS} photos were not imported: the limit of 512 MiB or 10,000 photos is reached. Delete some to make room.`,
     );
     // Full size and thumbnail of the photographs already in flight, none after.
     expect(uploads.length).toBeLessThanOrEqual(IN_FLIGHT * 2);

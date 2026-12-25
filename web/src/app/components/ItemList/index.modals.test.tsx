@@ -57,7 +57,7 @@ describe('ItemList create flow', () => {
     renderList();
     await user.click(screen.getByTestId('new-entry'));
     await user.type(await screen.findByTestId('item-title'), 'Roman coin');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
   }
 
   it('reloads the current page when a new entry is created from page 1', async () => {
@@ -110,7 +110,7 @@ describe('ItemList create flow', () => {
     renderList();
     await user.click(screen.getByTestId('new-entry'));
     await user.type(await screen.findByTestId('item-title'), 'First');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(screen.getByTestId('dialog-close'));
     await user.click(await screen.findByTestId('confirm-accept'));
 
@@ -135,7 +135,7 @@ describe('ItemList map modal', () => {
     await user.click(screen.getByTestId('open-map'));
 
     expect(
-      await screen.findByRole('dialog', { name: 'Map of Collectibles' }),
+      await screen.findByRole('dialog', { name: 'Map of entries' }),
     ).toBeVisible();
   });
 });

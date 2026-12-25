@@ -19,7 +19,7 @@ export default function LoadError({ testId, title, busy, onRetry }: Props) {
   const headingId = `${testId}-title`;
 
   return (
-    // Not a live region: the error toast already announced the failure; this is what stays once it has gone.
+    // Not a live region: whoever loads announces the failure, as this can stand there before it is read out.
     <EmptyState
       symbol="⚠️"
       title={title}

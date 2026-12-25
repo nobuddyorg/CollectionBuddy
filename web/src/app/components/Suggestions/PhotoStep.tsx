@@ -107,7 +107,7 @@ export function PhotoStep({
   };
 
   return (
-    <div ref={step} tabIndex={-1} className="space-y-2 outline-none">
+    <div ref={step} tabIndex={-1} className="flex flex-col gap-2 outline-none">
       <div
         className={`items-center gap-x-3 gap-y-1 ${thumbnail ? 'grid grid-cols-[auto_minmax(0,1fr)]' : 'flex flex-wrap'}`}
       >
@@ -125,7 +125,7 @@ export function PhotoStep({
             aria-describedby={noteId}
             onClick={askOnce}
             className={buttonClasses(
-              'flex items-center gap-2 whitespace-nowrap aria-disabled:opacity-50',
+              'flex items-center gap-2 whitespace-nowrap',
             )}
           >
             {working && <Spinner size="sm" />}
@@ -152,7 +152,9 @@ export function PhotoStep({
         {note && (
           // Why nothing is sent takes the whole width; what is left fits beside or under the button.
           <div
-            className={stopped ? 'col-span-full basis-full' : 'min-w-36 flex-1'}
+            className={
+              stopped ? 'col-span-full mt-1 basis-full' : 'min-w-36 flex-1'
+            }
           >
             {note}
           </div>

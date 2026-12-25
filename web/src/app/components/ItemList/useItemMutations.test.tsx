@@ -79,7 +79,7 @@ describe('useItemMutations removeItem', () => {
 
     expect(
       await screen.findByText(
-        'Delete this entry? It and every one of its photographs will be permanently deleted.',
+        'Delete this entry? It and every one of its photos will be permanently deleted.',
       ),
     ).toBeInTheDocument();
 

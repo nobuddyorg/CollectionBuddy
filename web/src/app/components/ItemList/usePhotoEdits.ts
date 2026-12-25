@@ -134,16 +134,20 @@ export function bottomReserve(
   sessionState: SessionState,
 ): string {
   if (adjustDraft.kind === 'adjusting') {
+    return 'pb-[calc(18rem+env(safe-area-inset-bottom))] sm:pb-[calc(14.5rem+env(safe-area-inset-bottom))]';
+  }
+  if (crop.kind === 'framing') {
+    // Half a corner handle more than the panel: one at the photo's edge must stay in reach.
     return 'pb-[calc(14rem+env(safe-area-inset-bottom))]';
   }
-  if (draft.kind === 'editing' || crop.kind === 'framing') {
+  if (draft.kind === 'editing') {
     return 'pb-[calc(12rem+env(safe-area-inset-bottom))]';
   }
   if (edit.kind !== 'closed') {
     return 'pb-[calc(9rem+env(safe-area-inset-bottom))]';
   }
   if (sessionState.kind !== 'closed') {
-    return 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]';
+    return 'pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-[calc(6.5rem+env(safe-area-inset-bottom))]';
   }
   return 'pb-[calc(3.5rem+env(safe-area-inset-bottom))]';
 }

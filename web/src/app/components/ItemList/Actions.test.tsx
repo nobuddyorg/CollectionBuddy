@@ -39,7 +39,7 @@ describe('Actions', () => {
     const { input } = renderActions();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete entry' })).toBeVisible();
-    expect(screen.getByLabelText('Add image')).toBe(input);
+    expect(screen.getByLabelText('Add photo')).toBe(input);
   });
 
   it('carries the upload control alongside edit and delete', () => {
@@ -51,7 +51,7 @@ describe('Actions', () => {
   // Spelled-out labels overflow the card in German, so each control is an icon with a title.
   it('gives each control a title so the icon is not the only cue', () => {
     renderActions();
-    expect(screen.getByTitle('Add image')).toBeInTheDocument();
+    expect(screen.getByTitle('Add photo')).toBeInTheDocument();
     expect(screen.getByTitle('Edit')).toBeInTheDocument();
     expect(screen.getByTitle('Delete entry')).toBeInTheDocument();
   });
@@ -112,25 +112,25 @@ describe('Actions', () => {
   it('offers no camera where there is none to open', () => {
     renderActions();
     expect(screen.queryByTestId('take-photo')).toBeNull();
-    expect(screen.getByLabelText('Add image')).toBeInTheDocument();
+    expect(screen.getByLabelText('Add photo')).toBeInTheDocument();
   });
 
   describe('on a touch device', () => {
     beforeEach(() => stubCoarsePointer(true));
     afterEach(() => vi.restoreAllMocks());
 
-    it('offers Take photo and Choose from files as two explicit choices', () => {
+    it('offers Take photo and Choose photo as two explicit choices', () => {
       renderActions();
 
       const camera = screen.getByTestId<HTMLInputElement>('take-photo');
       expect(camera).toBe(screen.getByLabelText('Take photo'));
       expect(camera).toHaveAttribute('accept', 'image/*');
       expect(camera).toHaveAttribute('capture', 'environment');
-      expect(screen.getByLabelText('Choose from files')).toBe(
+      expect(screen.getByLabelText('Choose photo')).toBe(
         screen.getByTestId('upload-photo'),
       );
       expect(screen.getByTitle('Take photo')).toBeInTheDocument();
-      expect(screen.getByTitle('Choose from files')).toBeInTheDocument();
+      expect(screen.getByTitle('Choose photo')).toBeInTheDocument();
     });
 
     it('takes one shot at a time, handed over like any picked photo', async () => {
@@ -144,6 +144,14 @@ describe('Actions', () => {
 
       expect(onUpload).toHaveBeenCalledTimes(2);
       expect(onUpload).toHaveBeenLastCalledWith([shot]);
+    });
+
+    it('stands before the file picker, as on a card without a photo', () => {
+      const { input } = renderActions();
+
+      expect(
+        screen.getByTestId('take-photo').compareDocumentPosition(input),
+      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
 
     it('blocks the camera while an upload is in flight', () => {
@@ -196,16 +204,15 @@ describe('AddPhotoPlate', () => {
 
   it('names the empty condition as well as the way out of it', () => {
     renderPlate();
-    expect(screen.getByText('No images')).toBeVisible();
-    expect(screen.getByText('Add image')).toBeVisible();
+    expect(screen.getByText('No photos')).toBeVisible();
+    expect(screen.getByText('Add photo')).toBeVisible();
   });
 
-  // Inside the plate: the card clips an outline outside it.
-  it('shows the file picker’s keyboard focus inside the plate', () => {
+  it('shows the file picker’s keyboard focus on its button', () => {
     const { input } = renderPlate();
     expect(input.closest('label')).toHaveClass(
       'has-focus-visible:outline-2',
-      'has-focus-visible:-outline-offset-4',
+      'has-focus-visible:outline-offset-2',
     );
   });
 
@@ -246,14 +253,14 @@ describe('AddPhotoPlate', () => {
     beforeEach(() => stubCoarsePointer(true));
     afterEach(() => vi.restoreAllMocks());
 
-    it('offers Take photo beside Choose from files', async () => {
+    it('offers Take photo beside Choose photo', async () => {
       const { props, input } = renderPlate();
       const camera = screen.getByTestId<HTMLInputElement>('take-photo');
       const shot = new File(['x'], 'IMG_1.jpg', { type: 'image/jpeg' });
 
-      expect(screen.getByText('Choose from files')).toBeVisible();
+      expect(screen.getByText('Choose photo')).toBeVisible();
       expect(screen.getByText('Take photo')).toBeVisible();
-      expect(screen.queryByText('Add image')).toBeNull();
+      expect(screen.queryByText('Add photo')).toBeNull();
       expect(camera).toHaveAttribute('capture', 'environment');
       expect(camera).not.toHaveAttribute('multiple');
       expect(camera).not.toHaveAttribute('capture', 'user');
@@ -261,6 +268,16 @@ describe('AddPhotoPlate', () => {
 
       await userEvent.upload(camera, shot);
       expect(props.onUpload).toHaveBeenCalledExactlyOnceWith([shot]);
+    });
+
+    // Laid out by order and gap, not by position: the two once lay on top of each other.
+    it('puts the camera first, as the lookup and the entry form do', () => {
+      renderPlate();
+      expect(
+        screen
+          .getAllByText(/photo$/)
+          .map((button) => button.closest('label')?.textContent),
+      ).toEqual(['Take photo', 'Choose photo']);
     });
 
     it('keeps the camera outside the file label, which holds one control', () => {
@@ -282,7 +299,7 @@ describe('AddPhotoPlate', () => {
           <AddPhotoPlate onUpload={vi.fn()} busy={false} readOnly />
         </I18nProvider>,
       );
-      expect(screen.getByText('No images')).toBeVisible();
+      expect(screen.getByText('No photos')).toBeVisible();
       expect(screen.queryByTestId('take-photo')).toBeNull();
       expect(screen.queryByTestId('upload-photo')).toBeNull();
     });

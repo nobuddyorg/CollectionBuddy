@@ -1,3 +1,5 @@
+import { type Locator } from '@playwright/test';
+
 import { expect, test } from './test';
 
 import { themeAttribute } from '../helpers';
@@ -5,6 +7,17 @@ import { keepSwitchInPage } from './suggestionStubs';
 
 // The only place either is changed; the signed-out specs seed that storage.
 test.use({ locale: 'en-GB' });
+
+/** Where the menu's settings end on the right: one place, or some of them stick out of the column. */
+async function rightEdgesIn(settings: Locator) {
+  const edges = await settings.evaluateAll((elements) =>
+    elements.map((element) =>
+      Math.round(element.getBoundingClientRect().right),
+    ),
+  );
+  expect(edges.length).toBeGreaterThan(6);
+  return [...new Set(edges)];
+}
 
 test.describe('the account menu', () => {
   test.beforeEach(async ({ on, page }) => {
@@ -158,6 +171,9 @@ test.describe('the account menu', () => {
       await account.do.toggleSuggestions();
       await expect(account.locators.suggestions.quota).toContainText(shown);
       await expect(account.locators.passkeys.saved).toHaveCount(2);
+      expect(await rightEdgesIn(account.locators.rightEdge)).toEqual([
+        360 - 16,
+      ]);
 
       await expect(account.locators.buttons.deleteAccount).toBeInViewport({
         ratio: 1,

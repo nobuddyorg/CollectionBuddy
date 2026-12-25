@@ -147,12 +147,16 @@ describe('ItemList on a shared category', () => {
     renderList({ canEdit: false });
     expect(screen.getByTestId('new-entry')).toBeVisible();
     expect(screen.getByTestId('new-entry')).toBeDisabled();
+    expect(screen.getByTestId('new-entry-unavailable')).toHaveTextContent(
+      /don't have permission to add entries/,
+    );
   });
 
   it('shows an enabled New entry button for an owned or editor-shared category', () => {
     renderList({ canEdit: true });
     expect(screen.getByTestId('new-entry')).toBeVisible();
     expect(screen.getByTestId('new-entry')).toBeEnabled();
+    expect(screen.queryByTestId('new-entry-unavailable')).toBeNull();
   });
 
   it('offers no edit, delete, or upload control on an entry', () => {
@@ -160,8 +164,8 @@ describe('ItemList on a shared category', () => {
     expect(screen.queryByTestId('edit-entry')).not.toBeInTheDocument();
     expect(screen.queryByTestId('delete-entry')).not.toBeInTheDocument();
     expect(screen.queryByTestId('upload-photo')).not.toBeInTheDocument();
-    expect(screen.queryByText('Add image')).not.toBeInTheDocument();
-    expect(screen.getAllByText('No images').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Add photo')).not.toBeInTheDocument();
+    expect(screen.getAllByText('No photos').length).toBeGreaterThan(0);
   });
 
   it('still shows those controls for an owned or editor-shared category', () => {

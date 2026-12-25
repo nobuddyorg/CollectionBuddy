@@ -266,7 +266,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                       data-testid="toast-action"
                       onClick={() => undo(entry.id)}
                       aria-keyshortcuts="Control+Z Meta+Z"
-                      className="shrink-0 -my-1 px-1 py-1 text-sm font-medium underline underline-offset-2 focus-visible:outline-current"
+                      // As tall as the message box, whose padding it reaches into, so the box stays as it is.
+                      className="shrink-0 -my-3 min-h-11 px-1 text-sm font-medium underline underline-offset-2 focus-visible:outline-current"
                     >
                       {t('common.undo')}
                     </button>
@@ -282,10 +283,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   type="button"
                   data-testid="toast-close"
                   onClick={() => expire(entry.id)}
-                  className="shrink-0 -m-1 p-1 focus-visible:outline-current"
+                  className="-my-3 -mr-3 -ml-2 flex h-11 w-11 shrink-0 items-center justify-center focus-visible:-outline-offset-4 focus-visible:outline-current"
                   aria-label={t('common.close')}
                 >
-                  <Icon icon={IconType.Close} className="w-4 h-4" />
+                  <Icon icon={IconType.Close} className="w-6 h-6" />
                 </button>
               </div>
             ))}

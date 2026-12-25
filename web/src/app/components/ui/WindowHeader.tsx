@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-export const WINDOW_TITLE = 'font-display text-base';
+// Wraps, down to a long address without a space: the title says what the window changes.
+export const WINDOW_TITLE = 'font-display text-base wrap-anywhere';
 
 /** The bar on top of every window: its title, what it is about, and the button that closes it. */
 export function WindowHeader({

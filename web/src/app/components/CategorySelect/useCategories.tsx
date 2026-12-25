@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import { restoreAt } from '../../lib/optimistic';
 import { useRequestSequence } from '../../lib/useRequestSequence';
+import { useSyncedRef } from '../../lib/useSyncedRef';
 import { useToast } from '../Toast/ToastProvider';
 import { isQuotaExceeded } from '../../data/quota';
 import {
@@ -66,6 +67,7 @@ export function useCategories() {
   const { t } = useI18n();
   const toast = useToast();
   const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const shownCategories = useSyncedRef(categories);
   // Starts true: an initial false flashed the "no categories" state before the first fetch.
   const [isLoading, setIsLoading] = useState(true);
   // Kept apart from an empty list: a failed load must not read as a collector who has no collections.
@@ -94,17 +96,20 @@ export function useCategories() {
       }
       return list;
     } catch (error) {
-      // Logged even for a superseded request; only the toast is gated.
+      // Logged even for a superseded request; only the message is gated.
       console.error(error);
       if (isCurrent(mySequence)) {
         setLoadFailed(true);
-        toast.error(t('category_select.load_error'));
+        const message = t('category_select.load_error');
+        // Only spoken where there is nothing on screen: the page says so in the collections' place, and that stays.
+        if (shownCategories.current.length > 0) toast.error(message);
+        else toast.announce(message);
       }
       return [];
     } finally {
       if (isCurrent(mySequence)) setIsLoading(false);
     }
-  }, [t, toast, next, isCurrent]);
+  }, [t, toast, next, isCurrent, shownCategories]);
 
   const createCategory = useCallback(
     async (name: string) => {

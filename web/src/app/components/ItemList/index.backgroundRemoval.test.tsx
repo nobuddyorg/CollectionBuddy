@@ -227,17 +227,17 @@ describe('ItemList background removal', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
     await userEvent.click(screen.getByRole('button', { name: 'Edit photo' }));
     await userEvent.click(
-      within(screen.getByRole('dialog', { name: 'Full size image' })).getByRole(
+      within(screen.getByRole('dialog', { name: 'Full size photo' })).getByRole(
         'button',
         { name: 'Remove background' },
       ),
     );
 
     // The viewer stays open: the cut-out shows in the photo's place, under the panel's Apply, then the session's Save.
-    const viewer = screen.getByRole('dialog', { name: 'Full size image' });
+    const viewer = screen.getByRole('dialog', { name: 'Full size photo' });
     expect(downloadImageObject).toHaveBeenCalledWith('1/1.webp');
     const apply = within(viewer).getByRole('button', { name: 'Apply' });
     await vi.waitFor(() => expect(apply).toBeEnabled());
@@ -269,7 +269,7 @@ describe('ItemList background removal', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
 
     expect(
       screen.queryByRole('button', { name: 'Remove background' }),

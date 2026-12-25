@@ -1,9 +1,9 @@
 import type { Viewport } from 'next';
-import { Archivo, IBM_Plex_Mono, Inter } from 'next/font/google';
 
 import './globals.css';
 import { ConfirmProvider } from './components/Confirm/ConfirmProvider';
 import { ToastProvider } from './components/Toast/ToastProvider';
+import { FONT_VARIABLES } from './fonts';
 import de from './i18n/de.json';
 import { I18nProvider } from './i18n/I18nProvider';
 import { withBasePath } from './lib/env';
@@ -14,22 +14,6 @@ import { SupabaseWarmup } from './SupabaseWarmup';
 // Only a model served from another origin (docs/reference/configuration.md) adds to connect-src; a path on this site adds nothing.
 const modelPath = process.env.NEXT_PUBLIC_SEGMENTATION_MODEL_PATH ?? '';
 const MODEL_ORIGIN = URL.canParse(modelPath) ? new URL(modelPath).origin : '';
-
-// No weights for the variable fonts: naming them makes next/font preload a file per weight.
-const displayFont = Archivo({
-  subsets: ['latin'],
-  variable: '--font-display-family',
-});
-const bodyFont = Inter({
-  subsets: ['latin'],
-  variable: '--font-body-family',
-});
-// IBM Plex Mono has no variable version on Google Fonts, so its one weight must be named.
-const labelFont = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['400'],
-  variable: '--font-label-family',
-});
 
 // Hand-written head tags, not Next's `metadata` export, which duplicates each tag on hydration here.
 const THEME_COLORS = [
@@ -73,7 +57,7 @@ export default function RootLayout({
   return (
     <html
       lang="de"
-      className={`${displayFont.variable} ${bodyFont.variable} ${labelFont.variable}`}
+      className={FONT_VARIABLES}
       // The pre-paint script writes data-theme before React sees it, so server and client markup differ.
       suppressHydrationWarning
     >

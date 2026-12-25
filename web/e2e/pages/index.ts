@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test';
 
 import { initAccountMenu } from './account-menu';
-import { initAppError } from './app-error';
+import { initAppError, initNotFound } from './app-error';
 import { initCatalogue } from './catalogue';
 import { initCategoryPanel } from './category-panel';
 import { initBackgroundRemovalReview } from './background-removal';
@@ -45,6 +45,9 @@ export function createPageTree(page: Page) {
     },
     get form() {
       return initEntryForm(page);
+    },
+    get notFound() {
+      return initNotFound(page);
     },
     get help() {
       return initHelp(page);

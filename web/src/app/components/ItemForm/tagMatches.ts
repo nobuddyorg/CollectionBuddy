@@ -1,3 +1,5 @@
+import { MAX_TAGS } from '../../lib/textLimits';
+
 const MAX_MATCHES = 8;
 
 const WORD = /[\p{L}\p{N}]+/gu;
@@ -40,4 +42,10 @@ export function storedSpelling(tag: string, known: string[]): string {
   if (known.includes(tag)) return tag;
   const lowerCased = tag.toLowerCase();
   return known.find((stored) => stored.toLowerCase() === lowerCased) ?? tag;
+}
+
+/** `tags` with one more, unless it is empty, there already or past the limit. */
+export function withTypedTag(tags: string[], typed: string): string[] {
+  if (!typed || tags.includes(typed) || tags.length >= MAX_TAGS) return tags;
+  return [...tags, typed];
 }

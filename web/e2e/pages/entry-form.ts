@@ -49,7 +49,6 @@ export function initEntryForm(page: Page): EntryForm {
   const locators = {
     buttons: {
       cancel: page.getByTestId('item-cancel'),
-      // The creation form has no Cancel of its own; only the modal's close.
       close: page.getByTestId('dialog-close'),
       submit: page.getByTestId('item-submit'),
     },

@@ -18,6 +18,7 @@ import { useEntryFocus } from './useEntryFocus';
 import { ItemListSkeleton } from './components/ItemList/Skeleton';
 import LoadError from './components/LoadError';
 import LoadingOverlay from './components/LoadingOverlay';
+import { buttonClasses } from './components/ui/buttonClasses';
 import { labelClasses } from './components/ui/labelClasses';
 import { catalogueViewFor } from './catalogueView';
 import { canEditCategory } from './data/categories';
@@ -152,7 +153,7 @@ export default function Page() {
               type="button"
               data-testid="empty-open-help"
               onClick={help.show}
-              className="min-h-11 px-3 font-label text-xs text-foreground underline underline-offset-4"
+              className={buttonClasses('text-foreground')}
             >
               {t('page.open_help')}
             </button>

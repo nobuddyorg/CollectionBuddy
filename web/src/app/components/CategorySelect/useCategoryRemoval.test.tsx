@@ -88,7 +88,7 @@ describe('useCategoryRemoval deleting a category you own', () => {
 
     expect(
       await screen.findByText(
-        'Delete "Coins"? Its entries and all their photographs will be permanently deleted.',
+        'Delete "Coins"? Its entries and all their photos will be permanently deleted.',
       ),
     ).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(countError);
@@ -119,7 +119,7 @@ describe('useCategoryRemoval deleting a category you own', () => {
 
     expect(
       await screen.findByText(
-        'Delete "Coins"? Its entries and all their photographs will be permanently deleted.',
+        'Delete "Coins"? Its entries and all their photos will be permanently deleted.',
       ),
     ).toBeInTheDocument();
   });
@@ -135,7 +135,7 @@ describe('useCategoryRemoval deleting a category you own', () => {
 
     expect(
       await screen.findByText(
-        'Delete "Coins"? Its 3 entries and all their photographs will be permanently deleted.',
+        'Delete "Coins"? Its 3 entries and all their photos will be permanently deleted.',
       ),
     ).toBeInTheDocument();
   });
@@ -151,7 +151,7 @@ describe('useCategoryRemoval deleting a category you own', () => {
 
     expect(
       await screen.findByText(
-        'Delete "Coins"? Its one entry and all its photographs will be permanently deleted.',
+        'Delete "Coins"? Its one entry and all its photos will be permanently deleted.',
       ),
     ).toBeInTheDocument();
   });

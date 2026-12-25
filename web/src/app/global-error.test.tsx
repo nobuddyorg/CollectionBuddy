@@ -6,6 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GlobalError from './global-error';
 
+// next/font's functions exist only at build time.
+vi.mock('next/font/google', () => ({
+  Archivo: () => ({ variable: 'display' }),
+  Inter: () => ({ variable: 'body' }),
+  IBM_Plex_Mono: () => ({ variable: 'label' }),
+}));
+
 describe('GlobalError', () => {
   let reload: ReturnType<typeof vi.fn>;
 
@@ -45,7 +52,9 @@ describe('GlobalError', () => {
 
     const html = renderToString(<GlobalError />);
 
-    expect(html).toContain('<html lang="de" data-theme="light">');
+    expect(html).toContain(
+      '<html lang="de" class="display body label" data-theme="light">',
+    );
     expect(html).toContain('Das hat nicht geklappt');
   });
 

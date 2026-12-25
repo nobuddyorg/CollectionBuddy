@@ -142,13 +142,13 @@ describe('CategorySelect import', () => {
   describe('while an import is running', () => {
     it('disables the import button and shows its progress message', async () => {
       vi.mocked(useImportCategory).mockReturnValue(
-        importState({ isImporting: true, message: 'Photographs 3 of 9…' }),
+        importState({ isImporting: true, message: 'Photos 3 of 9…' }),
       );
       renderSelect();
       await openPanel();
 
       expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
-      expect(screen.getByText('Photographs 3 of 9…')).toBeVisible();
+      expect(screen.getByText('Photos 3 of 9…')).toBeVisible();
     });
 
     it('cancels the running import from its Cancel button', async () => {
@@ -156,7 +156,7 @@ describe('CategorySelect import', () => {
       vi.mocked(useImportCategory).mockReturnValue(
         importState({
           isImporting: true,
-          message: 'Photographs 3 of 9…',
+          message: 'Photos 3 of 9…',
           cancelImport,
         }),
       );

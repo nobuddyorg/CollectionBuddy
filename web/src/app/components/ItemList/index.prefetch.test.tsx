@@ -54,7 +54,7 @@ describe('ItemList prefetch failures', () => {
 
   it('swallows a failed prefetch of the map chunk', async () => {
     renderList();
-    fireEvent.focus(screen.getByRole('button', { name: 'Open Map' }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Open map' }));
     await flushMicrotasks();
 
     expect(onUnhandledRejection).not.toHaveBeenCalled();

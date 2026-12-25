@@ -88,15 +88,15 @@ const CURRENT_LOCATION_STROKE = '#b91c1c';
 const CURRENT_LOCATION_FILL = '#ef4444';
 const CURRENT_LOCATION_PANE_Z_INDEX = '650'; // Between Leaflet's marker (600) and popup (700) panes.
 
-// A 25x41 icon rises above its anchor, and the top must also clear the map's 36px controls.
+// A 25x41 icon rises above its anchor, and must stay clear of the zoom buttons, which reach lowest on a touch screen.
 const MARKER_ICON_HEIGHT = 41;
 const MARKER_ICON_HALF_WIDTH = 13;
-const CONTROLS_BOTTOM_EDGE = 44;
+const CONTROLS_BOTTOM_EDGE = 104;
 
 const FIT_OPTIONS: FitBoundsOptions = {
   paddingTopLeft: [
     MARKER_ICON_HALF_WIDTH,
-    Math.max(MARKER_ICON_HEIGHT, CONTROLS_BOTTOM_EDGE),
+    MARKER_ICON_HEIGHT + CONTROLS_BOTTOM_EDGE,
   ],
   paddingBottomRight: [MARKER_ICON_HALF_WIDTH, 8],
   maxZoom: FIT_MAX_ZOOM,

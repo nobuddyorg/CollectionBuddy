@@ -89,9 +89,11 @@ describe('useItems load failure', () => {
 
     renderHook(() => useItems('cat1', 'denar', 9), { wrapper });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Search failed. Please try again.',
-    );
+    expect(
+      await screen.findByText('Search failed. Please try again.'),
+    ).toBeInTheDocument();
+    // Only spoken: the list's own message stands in the entries' place.
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('clears the failure once a retry answers', async () => {
@@ -130,6 +132,21 @@ describe('useItems load failure', () => {
     expect(result.current).toMatchObject({ total: 20, page: 2, totalPages: 3 });
   });
 
+  it('only speaks of the failure on the way back to a page no longer on screen', async () => {
+    listItemsMock.mockResolvedValueOnce(PAGE_ONE).mockResolvedValue(FAILED);
+    const { result } = renderHook(() => useItems('cat1', '', 9), { wrapper });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    act(() => result.current.setPage(2));
+    await waitFor(() => expect(result.current.loadFailed).toBe(true));
+
+    act(() => result.current.setPage(1));
+    await waitFor(() => expect(listItemsMock).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.items).toEqual([]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows none of the whole collection when a search of it fails', async () => {
     listItemsMock.mockResolvedValueOnce(PAGE_ONE).mockResolvedValue(FAILED);
     const { result, rerender } = renderHook(
@@ -153,6 +170,24 @@ describe('useItems load failure', () => {
 
     expect(result.current.loadFailed).toBe(true);
     expect(result.current.items.map((entry) => entry.id)).toEqual(['coin']);
+    // The entries on screen say nothing of it.
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load entries. Please try again.',
+    );
+    expect(consoleError).toHaveBeenCalledWith('load items', FAILED.error);
+  });
+
+  it('only speaks of a failed refresh where the list was empty', async () => {
+    listItemsMock
+      .mockResolvedValueOnce({ data: [], count: 0, error: null })
+      .mockResolvedValue(FAILED);
+    const { result } = renderHook(() => useItems('cat1', '', 9), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(() => result.current.reload({ silent: true }));
+
+    expect(result.current.loadFailed).toBe(true);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   // A superseded load answers with an AbortError, which is not a failure the collector should see.

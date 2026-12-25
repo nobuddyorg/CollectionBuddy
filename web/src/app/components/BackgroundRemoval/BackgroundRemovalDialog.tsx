@@ -49,7 +49,7 @@ export function BackgroundRemovalDialog({
       {pending && pending.position.total > 1 && (
         <p
           data-testid="cutout-progress"
-          className="text-sm text-muted-foreground"
+          className="mb-3 text-sm text-muted-foreground"
         >
           {t('background_removal.progress', {
             current: pending.position.current,

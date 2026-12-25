@@ -179,7 +179,7 @@ WebKit's canvas has no WebP encoder: `toBlob`, `toDataURL` and `OffscreenCanvas.
 
 ## Why Take photo is offered on touch screens only
 
-Take photo is a second file input with `capture="environment"`, so the phone's own camera app opens and the app never asks for camera permission or runs `getUserMedia`. Desktop browsers ignore `capture` and would open the file picker twice, so the control shows only where `(pointer: coarse)` matches (`lib/useCameraCapture.ts`; prerendered as absent), and there the file input is relabelled Choose from files. The camera input has no `multiple`: one shot per tap, repeatable from the card without reopening anything. A laptop with a touch screen and a mouse reports a fine pointer and gets no camera control.
+Take photo is a second file input with `capture="environment"`, so the phone's own camera app opens and the app never asks for camera permission or runs `getUserMedia`. Desktop browsers ignore `capture` and would open the file picker twice, so the control shows only where `(pointer: coarse)` matches (`lib/useCameraCapture.ts`; prerendered as absent), and there the file input is relabelled Choose photo. The camera input has no `multiple`: one shot per tap, repeatable from the card without reopening anything. A laptop with a touch screen and a mouse reports a fine pointer and gets no camera control.
 
 ## Why a photo loses its background in place, by a new row
 

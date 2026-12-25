@@ -2,7 +2,12 @@
 
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/useI18n';
-import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
+import {
+  buttonClasses,
+  filledButtonClasses,
+  WRAPPING_BUTTON_ROW,
+} from '../ui/buttonClasses';
+import { PROGRESS_BAR } from '../ui/progressClasses';
 import { Spinner } from '../ui/Spinner';
 import type { Sharpness } from '../../lib/photoSharpness';
 import { BlurWarning, Preview, usePreviewFrame } from './PhotoPreview';
@@ -16,7 +21,8 @@ function DownloadProgress({ job }: { job: CutoutJob }) {
   const known = job.total > 0;
   return (
     <progress
-      className="w-full accent-primary"
+      // Its own movement is gone with its looks.
+      className={`${PROGRESS_BAR} indeterminate:animate-pulse`}
       aria-label={t('background_removal.download_label')}
       value={known ? Math.min(job.loaded, job.total) : undefined}
       max={known ? job.total : undefined}
@@ -91,7 +97,7 @@ export default function CutoutReview({
       <DownloadProgress job={job} />
       {sharpness === 'blurry' && <BlurWarning />}
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className={WRAPPING_BUTTON_ROW}>
         {sharpness === 'blurry' && (
           <button
             type="button"
@@ -122,7 +128,7 @@ export default function CutoutReview({
           }
           className={filledButtonClasses(
             'primary',
-            'disabled:opacity-40 disabled:cursor-not-allowed transition-opacity',
+            'disabled:cursor-not-allowed transition-opacity',
           )}
         >
           {t('background_removal.use_cutout')}
