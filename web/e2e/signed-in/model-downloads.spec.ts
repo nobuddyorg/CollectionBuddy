@@ -3,12 +3,14 @@ import { resolve } from 'node:path';
 
 import { type Page } from '@playwright/test';
 
+import { test as tolerantTest } from '../fixture';
 import { expect, test } from './test';
 
 import { SEED } from './fixtures';
 import type { PageTree } from '../pages';
 
 test.use({ locale: 'en-GB' });
+tolerantTest.use({ locale: 'en-GB' });
 
 // Any model will do: these tests download it and look it up, and never run it.
 const STAND_IN = readFileSync(
@@ -61,16 +63,13 @@ async function expectBothDownloaded(app: PageTree) {
 }
 
 test.describe('the on-device models in the account menu', () => {
-  test.beforeEach(async ({ on, page }) => {
-    await on(page).categories.do.open(SEED.cutoutCategory);
-  });
-
   // The ready state lives in page memory; the models themselves live in Cache Storage, which a reload keeps.
   test('are still known to be downloaded after a reload', async ({
     on,
     page,
   }) => {
     const app = on(page);
+    await app.categories.do.open(SEED.cutoutCategory);
     const requests = await serveStandInModels(page);
     await downloadBothModels(app);
 
@@ -81,20 +80,22 @@ test.describe('the on-device models in the account menu', () => {
     expect(requests).toHaveLength(2);
   });
 
-  test('are still known to be downloaded on a page a new version was released under', async ({
-    on,
-    page,
-  }) => {
-    const app = on(page);
-    const requests = await serveStandInModels(page);
-    await downloadBothModels(app);
-    await page.reload();
-    await expect(app.account.locators.buttons.open).toBeVisible();
+  // Not './test': the browser logs every file the release took away, down to the menu's prefetched privacy page.
+  tolerantTest(
+    'are still known to be downloaded on a page a new version was released under',
+    async ({ on, page }) => {
+      const app = on(page);
+      await app.categories.do.open(SEED.cutoutCategory);
+      const requests = await serveStandInModels(page);
+      await downloadBothModels(app);
+      await page.reload();
+      await expect(app.account.locators.buttons.open).toBeVisible();
 
-    await releaseNewVersion(page);
-    await app.account.do.open();
+      await releaseNewVersion(page);
+      await app.account.do.open();
 
-    await expectBothDownloaded(app);
-    expect(requests).toHaveLength(2);
-  });
+      await expectBothDownloaded(app);
+      expect(requests).toHaveLength(2);
+    },
+  );
 });
