@@ -2,7 +2,8 @@
 
 import { useId, useRef } from 'react';
 import { useI18n } from '../../i18n/useI18n';
-import Icon, { IconType } from '../Icon';
+import { CloseButton } from '../ui/CloseButton';
+import { WindowHeader, WINDOW_TITLE } from '../ui/WindowHeader';
 import type { ModalSize } from './types';
 import { useFocusTrap } from './useFocusTrap';
 
@@ -74,19 +75,19 @@ export function Dialog({
         className={`bg-card text-card-foreground ring-1 ring-border shadow-2xl w-full flex flex-col overflow-hidden ${LAYOUT[size].panel}`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b">
-          <h3 id={titleId} className="font-display text-base">
-            {title}
-          </h3>
-          <button
-            data-testid="dialog-close"
-            className="w-9 h-9 flex items-center justify-center rounded-md hover:bg-card-foreground/10"
+        <WindowHeader
+          title={
+            <h3 id={titleId} className={WINDOW_TITLE}>
+              {title}
+            </h3>
+          }
+        >
+          <CloseButton
+            testId="dialog-close"
+            label={t('common.close')}
             onClick={onClose}
-            aria-label={t('common.close')}
-          >
-            <Icon icon={IconType.Close} className="w-5 h-5" />
-          </button>
-        </div>
+          />
+        </WindowHeader>
         <div className={LAYOUT[size].body}>
           {description && (
             <p
