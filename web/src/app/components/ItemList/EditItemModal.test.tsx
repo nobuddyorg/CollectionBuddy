@@ -21,7 +21,9 @@ function renderModal(onOpenChange = vi.fn()) {
         <EditItemModal
           open
           categoryId="cat-1"
+          categoryName="Coins"
           item={ITEM}
+          images={[]}
           isSaving={false}
           onOpenChange={onOpenChange}
           onSubmit={vi.fn()}

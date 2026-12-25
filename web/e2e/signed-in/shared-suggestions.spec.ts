@@ -12,8 +12,8 @@ import {
   freshCollector,
 } from './collectors';
 import { SEED } from './fixtures';
-import { itemPhoto, uniqueName } from './helpers';
-import { share } from './rls/helpers';
+import { itemPhoto, PHOTO_ARRIVES, uniqueName } from './helpers';
+import { share, unshare } from './rls/helpers';
 import { answerSuggest, turnOnSuggestions } from './suggestionStubs';
 
 test.use({ locale: 'en-GB' });
@@ -177,6 +177,25 @@ test.describe('suggestions in a collection shared to edit', () => {
       ]);
       expect(asked).toEqual(['POST']);
 
+      await app.form.do.close();
+      await app.confirm.do.accept();
+
+      // An entry the owner made, with the photo the owner stored in it.
+      await ownerApp.categories.do.open(collection);
+      const owned = ownerApp.catalogue.card('Wappen');
+      await owned.do.uploadPhoto(photo);
+      await expect(owned.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+      await app.categories.do.open(collection);
+      await expect(app.catalogue.card('Wappen').locators.images).toBeVisible();
+      await app.catalogue.card('Wappen').do.edit();
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.chips.titles).toContainText([
+        'Reichsadler',
+      ]);
+      expect(asked).toEqual(['POST', 'POST']);
+
       // Off again behind the open form: asked afresh before the next photo leaves.
       const { error: offError } = await owner.client
         .from('suggestion_opt_ins')
@@ -186,7 +205,162 @@ test.describe('suggestions in a collection shared to edit', () => {
       await suggestions.do.suggest();
 
       await expect(suggestions.locators.blocked).toBeVisible();
+      expect(asked).toEqual(['POST', 'POST']);
+    } finally {
+      await ownerDevice.close();
+      await editorDevice.close();
+      await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('say that access ended while the form was open, not that the photo is gone', async ({
+    on,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    const owner = await newCollector('revoking-owner');
+    const editor = await newCollector('former-editor');
+    const collection = uniqueName('Leihgabe');
+    const categoryId = await newCollection(owner, collection);
+    const shareId = await share({
+      token: owner.token,
+      categoryId,
+      invitedEmail: editor.email,
+      role: 'editor',
+    });
+    for (const { client, userId } of [owner, editor]) {
+      const { error } = await client
+        .from('suggestion_opt_ins')
+        .insert({ user_id: userId });
+      expect(error).toBeNull();
+    }
+    const { origin } = new URL(baseURL!);
+    const ownerDevice = await deviceOf(browser, origin, owner);
+    const editorDevice = await deviceOf(browser, origin, editor);
+
+    try {
+      const ownerPage = await ownerDevice.newPage();
+      const ownerApp = on(ownerPage);
+      const photo = await itemPhoto(ownerPage, testInfo.outputPath('coin.png'));
+      await ownerApp.categories.do.open(collection);
+      const owned = ownerApp.catalogue.card('Wappen');
+      await owned.do.uploadPhoto(photo);
+      await expect(owned.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+
+      const page = await editorDevice.newPage();
+      const app = on(page);
+      const { locators, do: act } = app.suggestions;
+      const asked = await answerSuggest(page, { json: {} });
+      await app.categories.do.open(collection);
+      await expect(app.catalogue.card('Wappen').locators.images).toBeVisible();
+      await app.catalogue.card('Wappen').do.edit();
+      await expect(app.suggestions()).toContainText('to Cloudflare');
+      await unshare(owner.token, shareId);
+      const refused = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          response.url().includes('/storage/v1/object/') &&
+          !response.ok(),
+      );
+      await act.suggest();
+
+      await refused;
+      await expect(locators.blocked).toContainText('you may no longer edit it');
+      await expect(locators.failures).toHaveCount(0);
+      expect(asked).toEqual([]);
+    } finally {
+      await ownerDevice.close();
+      await editorDevice.close();
+      await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('send a photo an editor added as the setting of the owner says, whatever that of the editor', async ({
+    on,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    const { origin } = new URL(baseURL!);
+    const owner = await newCollector('asking-owner');
+    const editor = await newCollector('adding-editor');
+    const collection = uniqueName('Mitbringsel');
+    const categoryId = await newCollection(owner, collection);
+    await share({
+      token: owner.token,
+      categoryId,
+      invitedEmail: editor.email,
+      role: 'editor',
+    });
+    const { error } = await owner.client
+      .from('suggestion_opt_ins')
+      .insert({ user_id: owner.userId });
+    expect(error).toBeNull();
+    const [ownerDevice, editorDevice] = [
+      await deviceOf(browser, origin, owner),
+      await deviceOf(browser, origin, editor),
+    ];
+
+    try {
+      const answer = {
+        json: {
+          title: 'Reichsadler',
+          other_titles: [],
+          place: '',
+          tags: [],
+          text: '',
+        },
+      };
+      const editorPage = await editorDevice.newPage();
+      const editorApp = on(editorPage);
+      const editorAsked = await answerSuggest(editorPage, answer);
+      const photo = await itemPhoto(
+        editorPage,
+        testInfo.outputPath('coin.png'),
+      );
+      await editorApp.categories.do.open(collection);
+      const card = editorApp.catalogue.card('Wappen');
+      await card.do.uploadPhoto(photo);
+      await expect(card.locators.images).toBeVisible({
+        timeout: PHOTO_ARRIVES,
+      });
+
+      const page = await ownerDevice.newPage();
+      const app = on(page);
+      const { suggestions } = app;
+      const asked = await answerSuggest(page, answer);
+      await app.categories.do.open(collection);
+      await expect(app.catalogue.card('Wappen').locators.images).toBeVisible();
+      await app.catalogue.card('Wappen').do.edit();
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.chips.titles).toContainText([
+        'Reichsadler',
+      ]);
       expect(asked).toEqual(['POST']);
+
+      // Now the other way round: the editor's on, the owner's off.
+      const { error: onError } = await editor.client
+        .from('suggestion_opt_ins')
+        .insert({ user_id: editor.userId });
+      expect(onError).toBeNull();
+      const { error: offError } = await owner.client
+        .from('suggestion_opt_ins')
+        .delete()
+        .eq('user_id', owner.userId);
+      expect(offError).toBeNull();
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.blocked).toBeVisible();
+      expect(asked).toEqual(['POST']);
+
+      await editorApp.categories.do.open(collection);
+      await card.do.edit();
+      const { blocked, buttons } = editorApp.suggestions.locators;
+      await expect(blocked).toContainText(
+        "The collection's owner has not turned on",
+      );
+      await expect(buttons.suggest).toHaveAttribute('aria-disabled', 'true');
+      expect(editorAsked).toEqual([]);
     } finally {
       await ownerDevice.close();
       await editorDevice.close();

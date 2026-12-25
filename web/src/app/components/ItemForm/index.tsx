@@ -22,7 +22,7 @@ const LABEL = 'block text-xs font-medium text-muted-foreground';
 export default function ItemForm({
   categoryId,
   initial,
-  newEntry,
+  photoSource,
   submitting = false,
   submitLabel,
   onSubmit,
@@ -41,6 +41,10 @@ export default function ItemForm({
     initial.place_lat != null && initial.place_lng != null
       ? { lat: initial.place_lat, lng: initial.place_lng }
       : null,
+  );
+  // Positions of places a suggestion replaced, so going back to one keeps it pinned where it was.
+  const [replacedPins, setReplacedPins] = useState(
+    () => new Map<string, Coordinates>(),
   );
   const [tags, setTags] = useState<string[]>(initial.tags);
   const [titleTouched, setTitleTouched] = useState(false);
@@ -99,23 +103,27 @@ export default function ItemForm({
   const fill = (fields: Partial<FormFields>) => {
     if (fields.title !== undefined) setTitle(fields.title);
     if (fields.description !== undefined) setDescription(fields.description);
-    // Without coordinates, so the save looks them up as for a typed place.
-    if (fields.place !== undefined) handlePlaceChange(fields.place, null);
+    // "Use all" names the place already there too, whose position is not to be lost.
+    if (fields.place !== undefined && fields.place !== place) {
+      if (placeCoords) {
+        setReplacedPins(new Map(replacedPins).set(place, placeCoords));
+      }
+      // Without coordinates for a new one, so the save looks them up as for a typed place.
+      handlePlaceChange(fields.place, replacedPins.get(fields.place) ?? null);
+    }
     if (fields.tags !== undefined) setTags(fields.tags);
   };
 
   return (
     <form className="space-y-3" onSubmit={handleSubmit} noValidate>
-      {newEntry && (
-        <PhotoSuggestions
-          categoryId={categoryId}
-          newEntry={newEntry}
-          knownTags={categoryTags}
-          form={{ title, description, place, tags }}
-          onFill={fill}
-          disabled={submitting}
-        />
-      )}
+      <PhotoSuggestions
+        categoryId={categoryId}
+        source={photoSource}
+        knownTags={categoryTags}
+        form={{ title, description, place, tags }}
+        onFill={fill}
+        disabled={submitting}
+      />
       {/* Desktop placement is done by the grid, not DOM order, so the phone column reads in source order. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-3">
         <div className="space-y-1">

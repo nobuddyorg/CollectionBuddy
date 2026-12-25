@@ -6,7 +6,7 @@ export type SuggestionBlocker = 'off' | 'owner_off' | 'no_access';
 
 export type SuggestionPermission = 'allowed' | SuggestionBlocker;
 
-// The switch and the Suggest button wait for these, so one that stalls must not hold them up for the client's own two minutes.
+// The switch and asking the model wait for these, so one that stalls must not hold them up for the client's own two minutes.
 const TIMEOUT_MS = 10_000;
 
 const optIns = () => supabase.from('suggestion_opt_ins');

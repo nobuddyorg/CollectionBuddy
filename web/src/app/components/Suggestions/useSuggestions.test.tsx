@@ -19,7 +19,7 @@ const photo = new File(['jpeg'], 'coin.jpg', { type: 'image/jpeg' });
 const request = (
   uses: Partial<SuggestionRequest['uses']> = {},
 ): SuggestionRequest => ({
-  photo,
+  loadPhoto: async () => photo,
   categoryId: 'coins',
   collection: 'Coins',
   tags: ['Silver'],
@@ -112,7 +112,7 @@ describe('useSuggestions', () => {
     await start(result, asked);
     expect(result.current.sources).toEqual({ similar: WORKING, read: WORKING });
     expect(askForSuggestion).toHaveBeenCalledExactlyOnceWith(
-      asked,
+      { ...asked, photo },
       expect.any(AbortSignal),
     );
     expect(suggestFromSimilar).toHaveBeenCalledExactlyOnceWith(
@@ -205,6 +205,92 @@ describe('useSuggestions', () => {
       'Asking for a suggestion failed',
       broken,
     );
+  });
+
+  it('loads the photo once per request, and leaves its own entry out of the comparison', async () => {
+    const loadPhoto = vi.fn(async () => photo);
+    const { result } = render();
+
+    await start(result, { ...request(), loadPhoto, entryId: 'entry-1' });
+
+    expect(loadPhoto).toHaveBeenCalledOnce();
+    expect(suggestFromSimilar).toHaveBeenCalledExactlyOnceWith(
+      { photo, categoryId: 'coins', entryId: 'entry-1' },
+      expect.anything(),
+    );
+  });
+
+  it('says of both sources that a photo would not load, asking neither', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = render();
+    const gone = new Error('not found');
+
+    await start(result, {
+      ...request(),
+      loadPhoto: () => Promise.reject(gone),
+    });
+
+    const failure = { kind: 'failed', failure: 'photo_not_loaded' };
+    expect(result.current.sources).toEqual({ similar: failure, read: failure });
+    expect(askForSuggestion).not.toHaveBeenCalled();
+    expect(suggestFromSimilar).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      'The photo to suggest from could not be loaded',
+      gone,
+    );
+  });
+
+  it.each([
+    ['asked afresh', { read: true }, 'unknown', 'no_access'],
+    ['known already', { read: false }, 'no_access', 'unknown'],
+  ] as const)(
+    'leaves a photo kept back with the access to the message about that (%s)',
+    async (_, uses, known, answer) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      permission.check.mockResolvedValue(answer);
+      const { result } = renderHook(() =>
+        useSuggestions({
+          quota,
+          permission: { ...permission, permission: known },
+        }),
+      );
+
+      await start(result, {
+        ...request(uses),
+        loadPhoto: () => Promise.reject(new Error('not found')),
+      });
+
+      expect(permission.check).toHaveBeenCalledTimes(uses.read ? 1 : 0);
+      expect(result.current.sources).toEqual({ similar: IDLE, read: IDLE });
+      expect(askForSuggestion).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still says that a photo would not load where only a switch is off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    permission.check.mockResolvedValue('owner_off');
+    const { result } = render();
+
+    await start(result, {
+      ...request(),
+      loadPhoto: () => Promise.reject(new Error('not found')),
+    });
+
+    const failure = { kind: 'failed', failure: 'photo_not_loaded' };
+    expect(result.current.sources).toEqual({ similar: failure, read: failure });
+  });
+
+  it('asks neither source once left while the photo loads', async () => {
+    const loaded = Promise.withResolvers<File>();
+    const { result, unmount } = render();
+    await start(result, { ...request(), loadPhoto: () => loaded.promise });
+    expect(result.current.sources).toEqual({ similar: WORKING, read: WORKING });
+
+    unmount();
+    await act(async () => loaded.resolve(photo));
+
+    expect(permission.check).not.toHaveBeenCalled();
+    expect(suggestFromSimilar).not.toHaveBeenCalled();
   });
 
   it('drops the last answers and abandons what still runs when asked again', async () => {

@@ -94,8 +94,9 @@ can be granted access, and it is read-only until you say otherwise.
   list. They still cannot rename it, delete it, or share it; those stay with
   you, as does taking edit access away again. They can get
   [suggestions from a photo](#get-suggestions-from-a-photo) there only while you
-  have **Suggestions from photos** on as well; the category's name and up to 100
-  of its tags then go to Cloudflare with their photo.
+  have **AI suggestions from photos** on as well; the category's name and up to
+  100 of its tags then go to Cloudflare with the photo, a new one or one already
+  stored there.
 - **Expiry**: access ends at the end of the chosen day. Blank means no expiry.
 - **Revoke**: trash icon beside the email in the shared-with list, confirm.
   Access ends at once. **Undo** in the confirmation shares it again with the
@@ -159,57 +160,81 @@ fields a line break becomes a space.
 
 ### Get suggestions from a photo
 
-With **Suggestions from photos** ticked in the user menu, a new item can take
-its photo right away, above the title: **Take photo** (on a phone or tablet) or
-**Choose photo**. **Suggest** then reads it and offers a title, or up to three
-to choose from, a place, tags and the text on the item, which goes into the
-description. An answer takes a
-few seconds.
+With **AI suggestions from photos** ticked in the user menu, press
+**AI suggestions**, above the title in the item's form. An AI model reads the
+photo and offers a title, or up to three to choose from, a place, tags and the
+text on the item, which goes into the description. An answer takes a few
+seconds.
 
+- **A new item** can take its photo right there: **Take photo** (on a phone or
+  tablet) or **Choose photo**. It uploads with the item when you save.
+  **Remove photo** lets you choose another.
+- **An item you already have** offers the same once you edit it, if it has a
+  photo. The form shows the photo that is read: the cover, or with several
+  photos the one you choose, such as the back of a coin. This never changes or
+  deletes a stored photo.
 - **You pick.** Each suggestion is a button that fills its field when you press
-  it; **Use all** takes them all, and replaces a title or a place you had
-  typed. What you have taken is not offered again when you correct it. A tag
-  marked **new** is one your collection does not have yet. Nothing
+  it. Under **Add**, marked with a plus sign, is what replaces nothing: tags,
+  the text, and a title or a place the item does not have yet. **Use all** takes
+  all of it at once. What you have taken is not offered again when you correct
+  it. A tag marked **(new)** is one your collection does not have yet. Nothing
   is stored before you save, and you can change every field as usual. Check
   years and names: the model can be wrong.
+- **Replacing.** A title or a place the item already has, or you have typed, is
+  replaced only when you press a suggestion under **Replace title** or **Replace
+  place**. After **Now:** the box shows what the field has at the moment, and
+  below that, each with an arrow, what it could have instead. Changed your mind?
+  The earlier title or place stays in the same box, marked **(as before)**, until
+  you close the form. While something would be replaced, **Use all** reads **Add
+  only what is new** and leaves the title and the place alone.
 - **Several titles.** Where an item could be named after more than one thing on
   it, such as the stork or the coat of arms on the same medal, the titles stand
-  together in one box, the best one first. Press the one you want; the others
-  stay there in case you change your mind. **Use all** takes the first one, or
-  leaves the one you chose. A title does not repeat the category's own name in
-  front: in "Medaillen", "Medaille Rheinfall" is offered as "Rheinfall". Only
-  where the rest would not be a name, as in "Medaille mit Adler", it stays whole.
-- **The photo uploads with the item** when you save. **Remove photo** lets you
-  choose another.
-- **What is sent, and when.** Only when you press **Suggest**, a reduced copy of
-  the photo, the collection's name and up to 100 of its tags go to Cloudflare,
-  where an AI model reads the photo. CollectionBuddy keeps none of it, and
-  Cloudflare, by its own statement, no longer than the answer needs, except
-  where legal obligations require it. Think twice with letters and postcards
-  that show other people's names. The [privacy notice](#help) has the details.
+  together in one box, **Title – choose one**, the best one first. Press the one
+  you want; the others stay there in case you change your mind. **Use all** takes
+  the first one, or leaves the one you chose. A title does not repeat the
+  category's own name in front: in "Medaillen", "Medaille Rheinfall" is offered
+  as "Rheinfall". Only where the rest would not be a name, as in "Medaille mit
+  Adler", it stays whole. Two different places for an item without one share a
+  box in the same way, **Place – choose one**.
+- **What is sent, and when.** Only when you press **AI suggestions**, a reduced
+  copy of the photo, stored or new, the collection's name and up to 100 of its
+  tags go to Cloudflare, where an AI model reads the photo. CollectionBuddy
+  keeps none of it, and Cloudflare, by its own statement, no longer than the
+  answer needs, except where legal obligations require it. Think twice with
+  letters and postcards that show other people's names. The [privacy
+  notice](#help) has the details.
 - **How many.** Suggestions for up to 150 photos a day for you, and for 600 for
-  everyone together. Each press of **Suggest** that reaches the model counts as
-  one photo, also when no answer comes. The user menu and the form show how many
-  photos are left, for all accounts together once that is the smaller number.
-  Once they are used up the form says so before you press anything, no photo is
-  sent, and it tells you when it goes on: at midnight UTC, shown in your own
-  time. The collection's tags are still offered while you type.
+  everyone together. Each press of **AI suggestions** that reaches the model
+  counts as one photo, also when no answer comes. The user menu and the form
+  show how many photos are left, for all accounts together once that is the
+  smaller number. Once they are used up the form says so before you press
+  anything, no photo is sent, and it tells you when it goes on: at midnight UTC,
+  shown in your own time. The collection's tags are still offered while you
+  type.
 
 The setting is off until you tick it. It belongs to your account, so ticking or
 unticking it once is enough for every device you sign in on. If the menu says
 that the setting is not loaded, it counts as off until **Try again** works.
 
-**In a shared category** a photo is sent only if you and the owner both have the
-setting on. If the owner has not, the form says so and **Suggest** sends
-nothing; you can still give the item its photo and fill in the rest yourself.
-The other way round, while you have it on, people you let edit a category of
-yours can send photos from there, together with the category's name and tags.
+**In a shared category** you can send a photo only if you and the owner both have
+the setting on. If the owner has not, the form says so and sends no photo; you
+can still give the item its photo and fill in the rest yourself. The other way
+round, while you have it on, people you let edit a category of yours can send
+photos from there, together with the category's name and tags. Someone who may
+only view a category has no form there, and so can send nothing.
 
-With **Look up by photo** ticked ([below](#do-i-already-have-this)), **Suggest**
+**The owner's setting decides for every photo there**, whoever added it. So a
+photo you add to a category someone shared with you can be sent when its owner
+and whoever presses **AI suggestions** have the setting on, even while yours is
+off. If you do not want that, keep the photo out of that category, delete it there
+or ask its owner.
+
+With **Look up by photo** ticked ([below](#do-i-already-have-this)), the button
 also compares the photo with this collection and offers the tags and the place
-that similar items share. For that only a numeric fingerprint of the photo is
-sent; the photo itself stays on your device. That works with **Suggestions from
-photos** off or used up too.
+that similar items share, the item itself left out. For that only a numeric
+fingerprint of the photo is sent; the photo itself stays on your device. That
+works with **AI suggestions from photos** off or used up too; the button then
+says **Suggest**, as no AI is asked.
 
 ## Photos
 

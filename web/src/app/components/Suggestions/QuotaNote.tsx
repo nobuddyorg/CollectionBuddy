@@ -95,7 +95,7 @@ function SpentText({
   );
 }
 
-/** Beside Suggest: how many are left today, or why no photo is sent and what still works; a switch that is off outweighs a day used up. */
+/** Beside the button that asks: how many are left today, or why no photo is sent and what still works; a switch that is off outweighs a day used up. */
 export function FormQuotaNote({
   id,
   permission,

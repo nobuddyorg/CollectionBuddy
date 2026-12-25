@@ -29,6 +29,8 @@ export enum IconType {
   Star,
   Sliders,
   Tag,
+  Sparkles,
+  ArrowRight,
 }
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
@@ -284,6 +286,23 @@ const Icon: React.FC<IconProps> = ({ icon, ...props }) => {
           <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" />
           <path d="M8.65 22c.21-.66.45-1.32.57-2" />
           <path d="M9 6.8a6 6 0 0 1 9 5.2v2" />
+        </svg>
+      );
+    case IconType.Sparkles:
+      return (
+        <svg {...ROUNDED_SVG} {...props}>
+          <path d="M10 4 Q11 11 18 12 Q11 13 10 20 Q9 13 2 12 Q9 11 10 4Z" />
+          <path d="M19 3v4" />
+          <path d="M17 5h4" />
+          <path d="M20 17v4" />
+          <path d="M18 19h4" />
+        </svg>
+      );
+    case IconType.ArrowRight:
+      return (
+        <svg {...ROUNDED_SVG} {...props}>
+          <path d="M5 12h14" />
+          <path d="M13 6l6 6-6 6" />
         </svg>
       );
     default: {

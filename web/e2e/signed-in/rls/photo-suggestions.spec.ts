@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
-import { adminApi, fileEntry, freshCollector } from '../collectors';
+import { adminApi, BUCKET, fileEntry, freshCollector } from '../collectors';
 import { SEED } from '../fixtures';
 import { expect, test } from '../test';
-import { anonApi, apiAs, expiredWindow, share, unshare } from './helpers';
+import {
+  anonApi,
+  apiAs,
+  expiredWindow,
+  probeObject,
+  share,
+  unshare,
+} from './helpers';
 
 const ACCOUNT_LIMIT = 150;
 
@@ -116,6 +123,49 @@ test.describe('a photo from a shared collection', () => {
         { user_id: editor.userId, used: 1 },
       ]);
     } finally {
+      await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('that an editor added goes by the owner’s switch, not by the editor’s', async () => {
+    const { owner, other: editor } = await newCollectors();
+    let path: string | undefined;
+
+    try {
+      const categoryId = await newCollection(owner, 'editor-added');
+      const itemId = await fileEntry(apiAs(owner.token), {
+        categoryId,
+        fields: { title: 'Added by an editor' },
+      });
+      await share({
+        token: owner.token,
+        categoryId,
+        invitedEmail: editor.email,
+        role: 'editor',
+      });
+      path = `${editor.userId}/${itemId}/${randomUUID()}.webp`;
+      const { error: uploadError } = await apiAs(editor.token)
+        .storage.from(BUCKET)
+        .upload(path, probeObject());
+      expect(uploadError).toBeNull();
+      const { error: rowError } = await apiAs(editor.token)
+        .from('images')
+        .insert({ item_id: itemId, path_full: path });
+      expect(rowError).toBeNull();
+
+      await setSwitch(owner, true);
+      const { error: readError } = await apiAs(owner.token)
+        .storage.from(BUCKET)
+        .download(path);
+      expect(readError).toBeNull();
+      expect(await blockerFor(owner.token, categoryId)).toBeNull();
+
+      await setSwitch(owner, false);
+      await setSwitch(editor, true);
+      expect(await blockerFor(owner.token, categoryId)).toBe('off');
+      expect(await blockerFor(editor.token, categoryId)).toBe('owner_off');
+    } finally {
+      if (path) await adminApi().storage.from(BUCKET).remove([path]);
       await removeAccounts([owner, editor]);
     }
   });

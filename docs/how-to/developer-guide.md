@@ -139,7 +139,8 @@ the shape and the rules; the screens are:
   `do.load()` to open the app, `do.downloadExport()` for an archive on disk
 - `form` — the entry form, tag chips and the tags offered while typing, place
   autocomplete
-- `suggestions` — the new-entry form's photo and the suggestions from it
+- `suggestions` — the entry form's photo, a new or a stored one, and the
+  suggestions from it
 - `sharing` — the invite box; `row(email)` for a grant's role, expiry, revoke
 - `backgroundRemoval`, `blurReview` — the reviews a picked photo may open
   before it uploads
@@ -756,7 +757,7 @@ for its thresholds.
 ## The suggest function
 
 [`supabase/functions/suggest/`](../../supabase/functions/suggest) reads a
-photo with a model at Cloudflare for the new-entry form
+photo with a model at Cloudflare for the entry form
 ([what it does](../reference/architecture.md#photo-suggestions),
 [why it exists](../explanation/design-decisions.md#why-photo-suggestions-need-a-server-part)).
 `index.ts` is the only file that touches the Deno runtime; the others are plain
@@ -801,11 +802,13 @@ npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset,
   logged, and that words on a photo, in a name or in a tag stay data.
 - `e2e/signed-in/suggest-function.spec.ts` asks the real local runtime
   without a session and without settings; `suggestions.spec.ts` covers the
-  journey in the app with a stand-in for the function, and
+  journey in the app for a new entry with a stand-in for the function,
+  `stored-suggestions.spec.ts` that for an entry being edited, and
   `shared-suggestions.spec.ts` the switch on two devices and in a shared
-  collection, with real accounts. Every other spec that turns suggestions on
-  keeps the switch in its page (`keepSwitchInPage()` in `suggestionStubs.ts`),
-  or it would stay on for the seeded collector and the tests beside it.
+  collection, also for a photo an editor added, with real accounts. Every other
+  spec that turns suggestions on keeps the switch in its page
+  (`keepSwitchInPage()` in `suggestionStubs.ts`), or it would stay on for the
+  seeded collector and the tests beside it.
 - The switches and the count are Postgres's: `110_photo_suggestions_test.sql` and
   `rls/photo-suggestions.spec.ts`.
 - CI runs all of these, and Opengrep, on a pull request that changes only
@@ -928,8 +931,9 @@ a file. The change that added the function must be merged.
    is solved: make a new token as in step 3, put it in place of
    `SUPABASE_FUNCTIONS_TOKEN` on GitHub and run **Deploy Pages** again. To
    leave it for later, delete that secret and run **Deploy Pages** again.
-2. Open the app, tick **Suggestions from photos** in the account menu, add an
-   entry with a photo and press **Suggest**. An answer takes a few seconds.
+2. Open the app, tick **AI suggestions from photos** in the account menu, edit
+   an entry with a photo and press **AI suggestions**. An answer takes a few
+   seconds.
 
 If the app says suggestions are not available, check the two names in step 2
 letter by letter, and that the values are whole and not swapped: the account id

@@ -13,16 +13,28 @@ async function readTags(entryIds: string[]): Promise<Map<string, string[]>> {
   return new Map(data.map(({ id, tags }) => [id, tags]));
 }
 
-/** What the collection's entries that look like `photo` have in common; the photo stays on this device. */
+/** What the collection's other entries that look like `photo` have in common; the photo stays on this device. */
 export async function suggestFromSimilar(
-  { photo, categoryId }: { photo: File; categoryId: string },
+  {
+    photo,
+    categoryId,
+    entryId,
+  }: {
+    photo: File;
+    categoryId: string;
+    /** The entry the photo belongs to, which would be its own best match; unset for a new one. */
+    entryId?: string;
+  },
   options: {
     signal: AbortSignal;
     onProgress: (progress: DownloadProgress) => void;
   },
 ): Promise<Suggestion> {
   const { findLookalikes } = await loadLookupRuntime();
-  const result = await findLookalikes(photo, options);
+  const result = await findLookalikes(photo, {
+    ...options,
+    exceptEntryId: entryId,
+  });
   markLookupModelReady();
   const similar =
     result.kind === 'nothing'

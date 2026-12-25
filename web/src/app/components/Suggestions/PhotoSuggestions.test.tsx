@@ -7,7 +7,6 @@ import {
   askForSuggestion,
   type SuggestionOutcome,
 } from '../../data/suggestions';
-import { readSuggestionsLeft } from '../../data/suggestionsLeft';
 import { stubCoarsePointer } from '../../lib/useCameraCapture.test-support';
 import {
   photo,
@@ -19,11 +18,11 @@ import {
   turnOnLookup,
   reads,
   readsSuggestion,
-  leaves,
   suggestButton,
   fields,
   status,
   chipTexts,
+  ask,
   press,
   startAfresh,
 } from './PhotoSuggestions.test-support';
@@ -62,7 +61,7 @@ describe('PhotoSuggestions', () => {
     );
 
     expect(screen.getByTestId('photos')).toHaveTextContent('1');
-    expect(screen.getByRole('button', { name: 'Suggest' })).toBeVisible();
+    expect(suggestButton()).toHaveAccessibleName('AI suggestions');
     // Its control gone, the focus stays in the panel.
     expect(screen.getByTestId('suggestions')).toHaveFocus();
     expect(status()).toBeEmptyDOMElement();
@@ -115,8 +114,9 @@ describe('PhotoSuggestions', () => {
     );
     renderForm();
     expect(screen.getByText(/photo itself stays on this device/)).toBeVisible();
+    expect(suggestButton()).toHaveAccessibleName('Suggest');
 
-    await press('Suggest');
+    await ask();
 
     expect(await screen.findByTestId('suggestion-tag')).toHaveTextContent(
       'Silver',
@@ -130,13 +130,13 @@ describe('PhotoSuggestions', () => {
     vi.mocked(askForSuggestion).mockReturnValue(answer.promise);
     renderForm();
 
-    await press('Suggest');
+    await ask();
     expect(status()).toHaveTextContent('Looking at the photo…');
     expect(status()).toHaveRole('status');
-    const suggest = screen.getByRole('button', { name: 'Suggest' });
+    const suggest = suggestButton();
     expect(suggest).toHaveAttribute('aria-disabled', 'true');
     expect(suggest).toHaveFocus();
-    await press('Suggest');
+    await ask();
     expect(askForSuggestion).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         photo,
@@ -153,11 +153,11 @@ describe('PhotoSuggestions', () => {
     expect(status()).toHaveTextContent('5 suggestions');
     expect(suggest).toHaveAttribute('aria-disabled', 'false');
     expect(chipTexts()).toEqual([
-      'TitleWilhelm II 1913',
-      'PlaceBerlin',
-      'TagSilver',
-      'TagEmpirenew',
-      'TextAdd to the description5 MARK',
+      'Title: Wilhelm II 1913',
+      'Place: Berlin',
+      'Tag: Silver',
+      'Tag: Empire (new)',
+      'Text: 5 MARK',
     ]);
     expect(fields()).toEqual(EMPTY);
   });
@@ -173,9 +173,14 @@ describe('PhotoSuggestions', () => {
         description: 'From my aunt.',
       },
     });
-    await press('Suggest');
+    await ask();
+    expect(
+      await screen.findByRole('group', { name: 'Replace title' }),
+    ).toBeVisible();
+    expect(screen.getByRole('group', { name: 'Replace place' })).toBeVisible();
+    expect(status()).toHaveTextContent('5 suggestions');
 
-    await userEvent.click(await screen.findByTestId('suggestion-title'));
+    await userEvent.click(screen.getByTestId('suggestion-title'));
     expect(fields().title).toBe('Wilhelm II 1913');
     expect(screen.getByTestId('suggestions')).toContainElement(
       document.activeElement as HTMLElement,
@@ -199,9 +204,11 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm();
-    await press('Suggest');
+    await ask();
 
-    await userEvent.click(await screen.findByTestId('suggestions-use-all'));
+    const useAll = await screen.findByTestId('suggestions-use-all');
+    expect(useAll).toHaveTextContent(/^Use all$/);
+    await userEvent.click(useAll);
 
     expect(fields()).toEqual({
       title: 'Wilhelm II 1913',
@@ -220,7 +227,7 @@ describe('PhotoSuggestions', () => {
       other_titles: ['Imperial eagle', 'Coin 5 Mark'],
     });
     renderForm();
-    await press('Suggest');
+    await ask();
 
     const names = () => screen.getByTestId('suggestion-names');
     expect(names()).toHaveAccessibleName('Title – choose one');
@@ -228,13 +235,13 @@ describe('PhotoSuggestions', () => {
       'Wilhelm II 1913',
       'Imperial eagle',
       '5 Mark',
-      'PlaceBerlin',
+      'Place: Berlin',
     ]);
     expect(status()).toHaveTextContent('5 suggestions');
 
-    await press('Imperial eagle');
+    await press(/Imperial eagle/);
     expect(fields().title).toBe('Imperial eagle');
-    expect(names()).toHaveAccessibleName('A different title instead');
+    expect(names()).toHaveAccessibleName('Replace title');
     expect(status()).toHaveTextContent('4 suggestions');
 
     await userEvent.click(screen.getByTestId('suggestions-use-all'));
@@ -242,7 +249,7 @@ describe('PhotoSuggestions', () => {
     expect(status()).toHaveTextContent('Every suggestion is used.');
     expect(chipTexts()).toEqual(['Wilhelm II 1913', '5 Mark']);
 
-    await press('5 Mark');
+    await press(/5 Mark/);
     expect(fields().title).toBe('5 Mark');
     expect(chipTexts()).toEqual(['Wilhelm II 1913', 'Imperial eagle']);
     expect(screen.getByTestId('suggestions')).toContainElement(
@@ -254,7 +261,7 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     readsSuggestion({ ...WILHELM, other_titles: ['Imperial eagle'] });
     renderForm();
-    await press('Suggest');
+    await ask();
 
     await userEvent.click(await screen.findByTestId('suggestions-use-all'));
 
@@ -267,7 +274,7 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm();
-    await press('Suggest');
+    await ask();
     await userEvent.click(await screen.findByTestId('suggestions-use-all'));
 
     await press('Correct by hand');
@@ -281,16 +288,98 @@ describe('PhotoSuggestions', () => {
     expect(chipTexts()).toEqual([]);
     expect(status()).toHaveTextContent('Every suggestion is used.');
 
-    await press('Suggest');
+    await ask();
     expect(await screen.findAllByTestId('suggestion-tag')).toHaveLength(2);
     expect(chipTexts()).toHaveLength(5);
+  });
+
+  it('replaces neither a title nor a place with all the rest, and says which are left', async () => {
+    await turnOnSuggestions();
+    readsSuggestion({ ...WILHELM, other_titles: ['Imperial eagle'] });
+    const typed = { title: 'Coin', place: 'Bonn', tags: [], description: '' };
+    renderForm({ fields: typed });
+    await ask();
+    expect(await screen.findByTestId('suggestions-use-all')).toHaveTextContent(
+      'Add only what is new',
+    );
+
+    await userEvent.click(screen.getByTestId('suggestions-use-all'));
+
+    expect(fields()).toEqual({
+      ...typed,
+      tags: ['Silver', 'Empire'],
+      description: '5 MARK',
+    });
+    expect(status()).toHaveTextContent(
+      '2 suggestions that would replace something in the entry.',
+    );
+    expect(chipTexts()).toEqual([
+      'Wilhelm II 1913',
+      'Imperial eagle',
+      'Berlin',
+    ]);
+
+    await userEvent.click(screen.getByTestId('suggestion-place'));
+    expect(fields()).toMatchObject({ title: 'Coin', place: 'Berlin' });
+    expect(status()).toHaveTextContent('1 suggestion that would replace');
+    await press(/Imperial eagle/);
+    expect(fields().title).toBe('Imperial eagle');
+    expect(status()).toHaveTextContent('Every suggestion is used.');
+  });
+
+  it('says that nothing is new when the entry has it all already', async () => {
+    await turnOnSuggestions();
+    readsSuggestion(WILHELM);
+    renderForm({
+      fields: {
+        title: 'Wilhelm II 1913',
+        place: 'Berlin',
+        tags: ['Silver', 'Empire'],
+        description: '5 MARK',
+      },
+    });
+
+    await ask();
+
+    expect(status()).toHaveTextContent('There are no new suggestions');
+    expect(chipTexts()).toEqual([]);
+  });
+
+  it('counts another name as replacing the entry’s own title, also where that is one suggested', async () => {
+    await turnOnSuggestions();
+    readsSuggestion({ ...WILHELM, other_titles: ['Imperial eagle'] });
+    renderForm({
+      fields: {
+        title: 'Wilhelm II 1913',
+        place: 'Berlin',
+        tags: [],
+        description: '5 MARK',
+      },
+    });
+
+    await ask();
+
+    expect(chipTexts()).toEqual([
+      'Imperial eagle',
+      'Tag: Silver',
+      'Tag: Empire (new)',
+    ]);
+    expect(status()).toHaveTextContent('3 suggestions');
+    await press('Add only what is new');
+    expect(fields().title).toBe('Wilhelm II 1913');
+    expect(status()).toHaveTextContent(
+      '1 suggestion that would replace something in the entry.',
+    );
+    await press(/Imperial eagle/);
+    expect(fields().title).toBe('Imperial eagle');
+    expect(status()).toHaveTextContent('Every suggestion is used.');
   });
 
   it('keeps a corrected title and place when the rest is taken at once', async () => {
     await turnOnSuggestions();
     readsSuggestion(WILHELM);
     renderForm();
-    await press('Suggest');
+    await ask();
     await userEvent.click(await screen.findByTestId('suggestion-title'));
     await userEvent.click(screen.getByTestId('suggestion-place'));
     await press('Correct by hand');
@@ -311,13 +400,13 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     readsSuggestion(suggestion({ tags: ['silver', 'Empire', 'gift'] }));
     renderForm();
-    await press('Suggest');
+    await ask();
     await press(/Silver/);
     await press('Correct by hand');
 
     await press(/Empire/);
 
-    expect(chipTexts()).toEqual(['Taggiftnew']);
+    expect(chipTexts()).toEqual(['Tag: gift (new)']);
     expect(fields().tags).toEqual(['Empire']);
   });
 
@@ -326,7 +415,7 @@ describe('PhotoSuggestions', () => {
     readsSuggestion(suggestion({ tags: ['coin'] }));
     renderForm();
 
-    await press('Suggest');
+    await ask();
 
     expect(status()).toHaveTextContent(
       'There are no suggestions for this photo.',
@@ -342,7 +431,7 @@ describe('PhotoSuggestions', () => {
     reads({ kind: 'failed', failure });
     renderForm();
 
-    await press('Suggest');
+    await ask();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(status()).toBeEmptyDOMElement();
@@ -352,7 +441,7 @@ describe('PhotoSuggestions', () => {
     turnOnLookup();
     vi.mocked(suggestFromSimilar).mockReturnValue(new Promise(() => {}));
     renderForm();
-    await press('Suggest');
+    await ask();
     expect(status()).toHaveTextContent('Looking at the photo');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     const [, { onProgress }] = vi.mocked(suggestFromSimilar).mock.calls[0];
@@ -379,10 +468,10 @@ describe('PhotoSuggestions', () => {
     reads({ kind: 'failed', failure: 'unavailable' });
     renderForm();
 
-    await press('Suggest');
+    await ask();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('not available');
-    expect(chipTexts()).toEqual(['PlaceHamburg']);
+    expect(chipTexts()).toEqual(['Place: Hamburg']);
   });
 
   it('shows what the model read although comparing failed', async () => {
@@ -393,7 +482,7 @@ describe('PhotoSuggestions', () => {
     readsSuggestion(WILHELM);
     renderForm();
 
-    await press('Suggest');
+    await ask();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Comparing with your entries did not work.',
@@ -405,7 +494,7 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     vi.mocked(askForSuggestion).mockReturnValue(new Promise(() => {}));
     renderForm();
-    await press('Suggest');
+    await ask();
     const [, signal] = vi.mocked(askForSuggestion).mock.calls[0];
 
     await press('Remove photo');
@@ -417,146 +506,11 @@ describe('PhotoSuggestions', () => {
     await turnOnSuggestions();
     vi.mocked(askForSuggestion).mockReturnValue(new Promise(() => {}));
     const { unmount } = renderForm();
-    await press('Suggest');
+    await ask();
     const [, signal] = vi.mocked(askForSuggestion).mock.calls[0];
 
     unmount();
 
     expect(signal.aborted).toBe(true);
-  });
-
-  describe('today’s quota', async () => {
-    it('is shown before a photo is chosen, and not asked for while suggestions are off', async () => {
-      turnOnLookup();
-      const { unmount } = renderForm({ photos: [] });
-      expect(screen.queryByTestId('suggestions-quota')).toBeNull();
-      expect(readSuggestionsLeft).not.toHaveBeenCalled();
-      unmount();
-
-      await turnOnSuggestions();
-      renderForm({ photos: [] });
-
-      expect(
-        await screen.findByText('Suggestions for 87 of 150 photos left today.'),
-      ).toBeVisible();
-    });
-
-    it('counts again when another photo is chosen, after each answer, and describes Suggest', async () => {
-      await turnOnSuggestions();
-      readsSuggestion(WILHELM);
-      renderForm({ photos: [] });
-      leaves({ account: 86, everyone: 412 });
-      await userEvent.upload(
-        screen.getByTestId('suggestions-choose-photo'),
-        photo,
-      );
-      expect(await screen.findByText(/86 of 150/)).toBeVisible();
-
-      leaves({ account: 85, everyone: 412 });
-      await press('Suggest');
-
-      expect(await screen.findByText(/85 of 150/)).toBeVisible();
-      expect(suggestButton()).toHaveAccessibleDescription(
-        'Suggestions for 85 of 150 photos left today.',
-      );
-    });
-
-    it('is not asked for a new photo while only the lookup is on', async () => {
-      turnOnLookup();
-      renderForm({ photos: [] });
-
-      await userEvent.upload(
-        screen.getByTestId('suggestions-choose-photo'),
-        photo,
-      );
-
-      expect(suggestButton()).toHaveAccessibleDescription('');
-      expect(readSuggestionsLeft).not.toHaveBeenCalled();
-    });
-
-    it('stops Suggest before any press once it is used up, says so, and keeps the button’s focus', async () => {
-      await turnOnSuggestions();
-      leaves({ account: 0, everyone: 412 });
-      renderForm();
-
-      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
-        /used up.*suggestions for 150 photos.*no photo is analysed.*fill in the entry yourself/,
-      );
-      await press('Suggest');
-
-      expect(suggestButton()).toHaveAttribute('aria-disabled', 'true');
-      expect(suggestButton()).toHaveFocus();
-      expect(suggestButton()).toHaveAccessibleDescription(/no photo is/);
-      expect(askForSuggestion).not.toHaveBeenCalled();
-      expect(screen.queryByText(/^Suggest sends/)).toBeNull();
-      expect(status()).toBeEmptyDOMElement();
-    });
-
-    it('promises no suggestion for a photo while nothing is left', async () => {
-      await turnOnSuggestions();
-      leaves({ account: 0, everyone: 412 });
-      renderForm({ photos: [] });
-
-      expect(
-        await screen.findByText('Add a photo to the entry right away.'),
-      ).toBeVisible();
-      expect(screen.getByTestId('suggestions-spent')).toBeVisible();
-      expect(screen.queryByText(/get suggestions for it/)).toBeNull();
-    });
-
-    it('leaves the lookup working once it is used up, and says nothing is sent', async () => {
-      await turnOnSuggestions();
-      turnOnLookup();
-      leaves({ account: 87, everyone: 0 });
-      vi.mocked(suggestFromSimilar).mockResolvedValue(
-        suggestion({ tags: ['Silver'] }),
-      );
-      renderForm();
-      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
-        'at most 600',
-      );
-      expect(screen.getByTestId('suggestions-spent')).toHaveTextContent(
-        /no photo is .* sent to Cloudflare.*Suggest still compares/,
-      );
-      expect(
-        screen.queryByText(/photo itself stays on this device/),
-      ).toBeNull();
-
-      await press('Suggest');
-
-      expect(await screen.findByTestId('suggestion-tag')).toBeVisible();
-      expect(askForSuggestion).not.toHaveBeenCalled();
-    });
-
-    it('says it once when the function refuses first', async () => {
-      await turnOnSuggestions();
-      reads({ kind: 'spent', owner: 'everyone' });
-      renderForm();
-
-      await press('Suggest');
-
-      expect(await screen.findByTestId('suggestions-spent')).toHaveTextContent(
-        'suggestions for all accounts',
-      );
-      expect(screen.queryByRole('alert')).toBeNull();
-      await press('Suggest');
-      expect(askForSuggestion).toHaveBeenCalledOnce();
-    });
-
-    it('leaves suggesting to the server when it cannot be read', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {});
-      vi.mocked(readSuggestionsLeft).mockResolvedValue({
-        data: null,
-        error: new Error('offline'),
-      });
-      await turnOnSuggestions();
-      readsSuggestion(WILHELM);
-      renderForm();
-
-      await press('Suggest');
-
-      expect(await screen.findByTestId('suggestion-title')).toBeVisible();
-      expect(screen.getByTestId('suggestions-quota')).toHaveTextContent(/^$/);
-    });
   });
 });

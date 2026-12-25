@@ -1,6 +1,6 @@
 import type { ItemFields } from '../../data/items';
 import type { Coordinates } from '../../lib/coordinates';
-import type { NewEntryPhoto } from '../Suggestions/types';
+import type { PhotoSource } from '../Suggestions/types';
 
 /** `coords` is null when the gazetteer's answer had no usable geometry; the label is still kept. */
 export type PlaceChoice = { label: string; coords: Coordinates | null };
@@ -27,8 +27,8 @@ export type ItemFormProps = {
   /** The collection the entry is in, whose tags are offered while typing. */
   categoryId: string;
   initial: ItemFormValues;
-  /** Only for a new entry: its photo, from which suggestions can be made. */
-  newEntry?: NewEntryPhoto;
+  /** The entry's photos, from which suggestions can be made. */
+  photoSource: PhotoSource;
   submitting?: boolean;
   submitLabel: string;
   onSubmit: (values: ItemFormValues) => void;

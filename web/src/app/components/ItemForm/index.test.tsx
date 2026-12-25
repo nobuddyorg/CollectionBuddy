@@ -14,7 +14,7 @@ import { claimUserData } from '../../userData';
 import { loadSwitch } from '../Suggestions/suggestionSwitch';
 import ItemForm from './index';
 import { EMPTY_ITEM_FORM_VALUES } from './types';
-import type { ItemFormValues } from './types';
+import type { ItemFormProps, ItemFormValues } from './types';
 
 vi.mock('../../data/tags', () => ({ listCategoryTags: vi.fn() }));
 vi.mock('../../data/suggestionOptIn');
@@ -31,6 +31,19 @@ beforeEach(() => {
   vi.mocked(listCategoryTags).mockResolvedValue({ data: [], error: null });
 });
 
+const NO_PHOTOS: ItemFormProps['photoSource'] = {
+  kind: 'stored',
+  categoryName: 'Coins',
+  entryId: 'entry-1',
+  photos: [],
+};
+const ONE_PHOTO: ItemFormProps['photoSource'] = {
+  kind: 'new',
+  categoryName: 'Coins',
+  photos: [new File(['jpeg'], 'coin.jpg')],
+  onPhotosChange: vi.fn(),
+};
+
 function renderForm(
   initial: ItemFormValues = EMPTY_ITEM_FORM_VALUES,
   onDirtyChange = vi.fn(),
@@ -40,6 +53,7 @@ function renderForm(
       <ItemForm
         categoryId="cat-1"
         initial={initial}
+        photoSource={NO_PHOTOS}
         submitLabel="Save"
         onSubmit={vi.fn()}
         onDirtyChange={onDirtyChange}
@@ -57,6 +71,7 @@ describe('ItemForm submission', () => {
         <ItemForm
           categoryId="cat-1"
           initial={initial}
+          photoSource={NO_PHOTOS}
           submitLabel="Save"
           onSubmit={onSubmit}
           onDirtyChange={vi.fn()}
@@ -223,7 +238,7 @@ describe('ItemForm suggestions from a photo', () => {
     await loadSwitch();
   });
 
-  it('offers none in the form that edits an entry', () => {
+  it('offers none for an entry without a photo', () => {
     renderForm();
 
     expect(screen.queryByTestId('suggestions')).not.toBeInTheDocument();
@@ -257,11 +272,7 @@ describe('ItemForm suggestions from a photo', () => {
             place_lat: 50.7,
             place_lng: 7.1,
           }}
-          newEntry={{
-            categoryName: 'Coins',
-            photos: [new File(['jpeg'], 'coin.jpg')],
-            onPhotosChange: vi.fn(),
-          }}
+          photoSource={ONE_PHOTO}
           submitLabel="Save"
           onSubmit={onSubmit}
         />
@@ -269,7 +280,7 @@ describe('ItemForm suggestions from a photo', () => {
     );
 
     await user.click(screen.getByTestId('suggestions-suggest'));
-    const useAll = await screen.findByTestId('suggestions-use-all');
+    await screen.findByTestId('suggestion-tag');
     expect(screen.getByTestId('item-title')).toHaveValue('Coin');
     // One alone leaves the rest of the form as it is.
     await user.click(screen.getByTestId('suggestion-tag'));
@@ -277,7 +288,8 @@ describe('ItemForm suggestions from a photo', () => {
     expect(screen.getByTestId('item-place')).toHaveValue('Bonn');
     await user.click(screen.getByTestId('suggestion-title'));
     expect(screen.getByTestId('tag-chip')).toHaveTextContent('silver');
-    await user.click(useAll);
+    await user.click(screen.getByTestId('suggestion-text'));
+    await user.click(screen.getByTestId('suggestion-place'));
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
@@ -287,6 +299,90 @@ describe('ItemForm suggestions from a photo', () => {
       place_lng: null,
       tags: ['silver'],
       description: '5 MARK',
+    });
+  });
+
+  it('goes back to a replaced place with the coordinates it had, and so to an unchanged form', async () => {
+    vi.mocked(askForSuggestion).mockResolvedValue({
+      kind: 'answered',
+      suggestion: {
+        title: null,
+        other_titles: [],
+        place: 'Berlin',
+        tags: [],
+        text: null,
+      },
+    });
+    const onDirtyChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <I18nProvider>
+        <ItemForm
+          categoryId="cat-1"
+          initial={{
+            ...EMPTY_ITEM_FORM_VALUES,
+            title: 'Coin',
+            place: 'Bonn',
+            place_lat: 50.7,
+            place_lng: 7.1,
+          }}
+          photoSource={ONE_PHOTO}
+          submitLabel="Save"
+          onSubmit={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />
+      </I18nProvider>,
+    );
+    await user.click(screen.getByTestId('suggestions-suggest'));
+    await user.click(await screen.findByTestId('suggestion-place'));
+    expect(screen.getByTestId('item-place')).toHaveValue('Berlin');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    await user.click(screen.getByTestId('suggestion-place-before'));
+
+    expect(screen.getByTestId('item-place')).toHaveValue('Bonn');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it('keeps the position of a place it does not replace when everything new is taken at once', async () => {
+    vi.mocked(askForSuggestion).mockResolvedValue({
+      kind: 'answered',
+      suggestion: {
+        title: null,
+        other_titles: [],
+        place: null,
+        tags: ['silver', 'empire'],
+        text: null,
+      },
+    });
+    const initial = {
+      ...EMPTY_ITEM_FORM_VALUES,
+      title: 'Coin',
+      place: 'Bonn',
+      place_lat: 50.7,
+      place_lng: 7.1,
+    };
+    const onSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <I18nProvider>
+        <ItemForm
+          categoryId="cat-1"
+          initial={initial}
+          photoSource={ONE_PHOTO}
+          submitLabel="Save"
+          onSubmit={onSubmit}
+        />
+      </I18nProvider>,
+    );
+
+    await user.click(screen.getByTestId('suggestions-suggest'));
+    await user.click(await screen.findByTestId('suggestions-use-all'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+      ...initial,
+      tags: ['silver', 'empire'],
     });
   });
 });

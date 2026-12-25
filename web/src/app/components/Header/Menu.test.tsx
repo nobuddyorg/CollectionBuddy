@@ -66,7 +66,7 @@ describe('Menu', () => {
   it('offers suggestions from photos beside the lookup, both off by default', async () => {
     await openMenu();
 
-    for (const name of ['Look up by photo', 'Suggestions from photos'])
+    for (const name of ['Look up by photo', 'AI suggestions from photos'])
       expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
   });
 

@@ -1,9 +1,14 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
-
 import { useI18n } from '../../i18n/useI18n';
+import { IconType } from '../Icon';
 import { buttonClasses } from '../ui/buttonClasses';
+import {
+  AddChip,
+  AddGroup,
+  ValueChoice,
+  type Option,
+} from './SuggestionOptions';
 import {
   countToTake,
   withAll,
@@ -12,69 +17,7 @@ import {
   type FormFields,
 } from './suggestionChips';
 
-function Chip({
-  testId,
-  label,
-  onUse,
-  children,
-}: {
-  testId: string;
-  /** What the chip fills. */
-  label: string;
-  onUse: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={onUse}
-      className="flex min-h-11 max-w-full items-center gap-2 rounded-sm bg-card px-3 py-1.5 text-left text-sm ring-1 ring-inset ring-control-border hover:bg-muted transition-colors"
-    >
-      <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
-      {children}
-    </button>
-  );
-}
-
-/** Several names in one box, since the title takes only one of them. */
-function NameChoice({
-  label,
-  names,
-  onUse,
-}: {
-  label: string;
-  /** Best first. */
-  names: string[];
-  onUse: (name: string) => void;
-}) {
-  const labelId = useId();
-  return (
-    <div
-      role="group"
-      aria-labelledby={labelId}
-      data-testid="suggestion-names"
-      className="w-full divide-y divide-control-border overflow-hidden rounded-sm border border-control-border bg-card"
-    >
-      <p id={labelId} className="px-3 py-1.5 text-xs text-muted-foreground">
-        {label}
-      </p>
-      {names.map((name) => (
-        <button
-          key={name}
-          type="button"
-          data-testid="suggestion-title"
-          onClick={() => onUse(name)}
-          className="block min-h-11 w-full break-words px-3 py-1.5 text-left text-sm hover:bg-muted transition-colors focus-visible:-outline-offset-2"
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** What is on offer, each part filling the form only when pressed. */
+/** What is on offer, each part filling the form only when pressed: what would replace something beside what it replaces, then what only adds. */
 export function SuggestionChips({
   chips,
   form,
@@ -85,85 +28,124 @@ export function SuggestionChips({
   onFill: (fields: Partial<FormFields>) => void;
 }) {
   const { t } = useI18n();
-  const { titles, otherTitles } = chips;
-  const takeTitle = (title: string) => onFill({ title });
+  const { tags, texts, previousTitle, previousPlace } = chips;
+  const optionsFor = (testId: string, values: string[], previous: string) => [
+    ...values.map((value): Option => ({ testId, value })),
+    ...(previous
+      ? [
+          {
+            testId: `${testId}-before`,
+            value: previous,
+            mark: t('suggestions.as_before'),
+          },
+        ]
+      : []),
+  ];
+  // The fields that take one value.
+  const fields = [
+    {
+      testId: 'suggestion-names',
+      label: t('item_create.title'),
+      replace: t('suggestions.replace_title'),
+      choose: t('suggestions.choose_title'),
+      now: form.title,
+      options: optionsFor(
+        'suggestion-title',
+        [...chips.titles, ...chips.replacingTitles, ...chips.otherTitles],
+        previousTitle,
+      ),
+      onUse: (title: string) => onFill({ title }),
+    },
+    {
+      testId: 'suggestion-places',
+      label: t('item_create.place'),
+      replace: t('suggestions.replace_place'),
+      choose: t('suggestions.choose_place'),
+      now: form.place,
+      options: optionsFor(
+        'suggestion-place',
+        [...chips.places, ...chips.replacingPlaces, ...chips.otherPlaces],
+        previousPlace,
+      ),
+      onUse: (place: string) => onFill({ place }),
+    },
+  ].filter(({ options }) => options.length > 0);
+  const replacing = fields.filter(({ now }) => now.trim() !== '');
+  const filling = fields.filter((field) => !replacing.includes(field));
+  const choosing = filling.filter(({ options }) => options.length > 1);
+  const adding = filling.filter(({ options }) => options.length === 1);
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="space-y-2 empty:hidden">
       {countToTake(chips) > 1 && (
         <button
           type="button"
           data-testid="suggestions-use-all"
           onClick={() => onFill(withAll(form, chips))}
-          className={buttonClasses('w-full')}
+          className={buttonClasses()}
         >
-          {t('suggestions.use_all')}
+          {replacing.length > 0
+            ? t('suggestions.use_all_new')
+            : t('suggestions.use_all')}
         </button>
       )}
-      {titles.length === 1 && (
-        <Chip
-          testId="suggestion-title"
-          label={t('item_create.title')}
-          onUse={() => takeTitle(titles[0])}
-        >
-          <span className="min-w-0 break-words">{titles[0]}</span>
-        </Chip>
-      )}
-      {titles.length > 1 && (
-        <NameChoice
-          label={t('suggestions.choose_title')}
-          names={titles}
-          onUse={takeTitle}
+      {replacing.map(({ testId, replace, now, options, onUse }) => (
+        <ValueChoice
+          key={testId}
+          testId={testId}
+          heading={replace}
+          now={now}
+          icon={IconType.ArrowRight}
+          action={replace}
+          options={options}
+          onUse={onUse}
         />
-      )}
-      {otherTitles.length > 0 && (
-        <NameChoice
-          label={t('suggestions.swap_title')}
-          names={otherTitles}
-          onUse={takeTitle}
+      ))}
+      {choosing.map(({ testId, label, choose, options, onUse }) => (
+        <ValueChoice
+          key={testId}
+          testId={testId}
+          heading={choose}
+          now=""
+          icon={IconType.Plus}
+          action={`${t('suggestions.add')}: ${label}`}
+          options={options}
+          onUse={onUse}
         />
+      ))}
+      {adding.length + tags.length + texts.length > 0 && (
+        <AddGroup>
+          {adding.map(({ testId, label, options: [option], onUse }) => (
+            <AddChip
+              key={testId}
+              label={label}
+              option={option}
+              onUse={() => onUse(option.value)}
+            />
+          ))}
+          {tags.map(({ tag, isNew }) => (
+            <AddChip
+              key={tag}
+              label={t('suggestions.tag')}
+              option={{
+                testId: 'suggestion-tag',
+                value: tag,
+                mark: isNew ? t('suggestions.new_tag') : undefined,
+              }}
+              onUse={() => onFill({ tags: [...form.tags, tag] })}
+            />
+          ))}
+          {texts.map((text) => (
+            <AddChip
+              key={text}
+              label={t('suggestions.text')}
+              option={{ testId: 'suggestion-text', value: text }}
+              onUse={() =>
+                onFill({ description: withText(form.description, text) })
+              }
+            />
+          ))}
+        </AddGroup>
       )}
-      {chips.places.map((place) => (
-        <Chip
-          key={place}
-          testId="suggestion-place"
-          label={t('item_create.place')}
-          onUse={() => onFill({ place })}
-        >
-          <span className="min-w-0 break-words">{place}</span>
-        </Chip>
-      ))}
-      {chips.tags.map(({ tag, isNew }) => (
-        <Chip
-          key={tag}
-          testId="suggestion-tag"
-          label={t('suggestions.tag')}
-          onUse={() => onFill({ tags: [...form.tags, tag] })}
-        >
-          <span className="min-w-0 break-words">{tag}</span>
-          {isNew && (
-            <span data-testid="suggestion-new" className="tag-chip shrink-0">
-              {t('suggestions.new_tag')}
-            </span>
-          )}
-        </Chip>
-      ))}
-      {chips.texts.map((text) => (
-        <Chip
-          key={text}
-          testId="suggestion-text"
-          label={t('suggestions.text')}
-          onUse={() =>
-            onFill({ description: withText(form.description, text) })
-          }
-        >
-          <span className="min-w-0">
-            {t('suggestions.add_text')}
-            <span className="line-clamp-2 break-words text-xs text-muted-foreground">
-              {text}
-            </span>
-          </span>
-        </Chip>
-      ))}
     </div>
   );
 }

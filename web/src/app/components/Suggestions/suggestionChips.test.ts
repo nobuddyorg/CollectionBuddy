@@ -3,16 +3,18 @@ import { describe, expect, it } from 'vitest';
 
 import type { Suggestion } from '../../data/suggestions';
 import { MAX_DESCRIPTION_LENGTH, MAX_TAGS } from '../../lib/textLimits';
+import { NOTHING_REPLACED, type ReplacedValues } from './replacedValues';
 import {
   chipsLeft,
+  countToReplace,
   countToTake,
   MAX_TAG_CHIPS,
   mergeSuggestions,
-  withAll,
-  withTaken,
+  progressOf,
   withText,
   type Chips,
   type FormFields,
+  type Offer,
 } from './suggestionChips';
 
 const suggestion = (parts: Partial<Suggestion>): Suggestion => ({
@@ -26,7 +28,7 @@ const suggestion = (parts: Partial<Suggestion>): Suggestion => ({
 
 const merge = (
   parts: Partial<Parameters<typeof mergeSuggestions>[0]> = {},
-): Chips =>
+): Offer =>
   mergeSuggestions({
     similar: [],
     read: [],
@@ -35,14 +37,17 @@ const merge = (
     ...parts,
   });
 
-const tagsOf = (chips: Chips) => chips.tags.map(({ tag }) => tag);
+const tagsOf = (offer: Offer) => offer.tags.map(({ tag }) => tag);
 
+const NO_OFFER: Offer = { titles: [], places: [], tags: [], texts: [] };
 const NO_CHIPS: Chips = {
-  titles: [],
+  ...NO_OFFER,
+  replacingTitles: [],
   otherTitles: [],
-  places: [],
-  tags: [],
-  texts: [],
+  replacingPlaces: [],
+  otherPlaces: [],
+  previousTitle: '',
+  previousPlace: '',
 };
 const EMPTY_FORM: FormFields = {
   title: '',
@@ -54,8 +59,8 @@ const known = (tag: string) => ({ tag, isNew: false });
 
 describe('mergeSuggestions', () => {
   it('has no chips before anything is suggested', () => {
-    expect(merge()).toEqual(NO_CHIPS);
-    expect(merge({ read: [suggestion({})] })).toEqual(NO_CHIPS);
+    expect(merge()).toEqual(NO_OFFER);
+    expect(merge({ read: [suggestion({})] })).toEqual(NO_OFFER);
   });
 
   it('makes a chip of each part, those of similar entries first', () => {
@@ -74,7 +79,6 @@ describe('mergeSuggestions', () => {
       }),
     ).toEqual({
       titles: ['Wilhelm II 1913'],
-      otherTitles: [],
       places: ['Berlin', 'Prussia'],
       tags: [known('Silver'), known('Empire')],
       texts: ['5 MARK'],
@@ -245,244 +249,258 @@ describe('withText', () => {
 });
 
 describe('chipsLeft', () => {
-  const chips: Chips = {
+  const offered: Offer = {
     titles: ['Wilhelm II'],
-    otherTitles: [],
     places: ['Berlin', 'Prussia'],
     tags: [known('Silver'), known('Empire')],
     texts: ['5 MARK'],
   };
+  const left = (
+    form: Partial<FormFields>,
+    {
+      taken = {},
+      replaced = {},
+      ...parts
+    }: Partial<Offer> & {
+      taken?: Partial<FormFields>;
+      replaced?: Partial<ReplacedValues>;
+    } = {},
+  ) =>
+    chipsLeft(
+      { ...offered, ...parts },
+      {
+        form: { ...EMPTY_FORM, ...form },
+        taken: { ...EMPTY_FORM, ...taken },
+        replaced: { ...NOTHING_REPLACED, ...replaced },
+      },
+    );
 
-  it('offers everything to an empty form', () => {
-    expect(chipsLeft(chips, EMPTY_FORM)).toEqual(chips);
+  it('offers everything to an empty form, and to one with a blank title and place', () => {
+    const everything = { ...NO_CHIPS, ...offered };
+
+    expect(left({})).toEqual(everything);
+    expect(left({ title: ' ', place: ' ' })).toEqual(everything);
   });
 
   it('leaves out what the form holds already, in any case', () => {
     expect(
-      chipsLeft(chips, {
-        title: 'wilhelm ii ',
-        place: 'berlin',
-        tags: ['silver'],
-        description: 'It reads 5 MARK.',
-      }),
+      left(
+        {
+          title: 'wilhelm ii ',
+          place: 'berlin',
+          tags: ['silver'],
+          description: 'It reads 5 MARK.',
+        },
+        { places: ['Berlin'] },
+      ),
     ).toEqual({ ...NO_CHIPS, tags: [known('Empire')] });
   });
 
-  it('still offers a title and a place to replace others', () => {
-    const left = chipsLeft(chips, {
-      ...EMPTY_FORM,
-      title: 'Coin',
-      place: 'Bonn',
+  it('offers titles and places other than the form’s own only as replacements', () => {
+    expect(left({ title: 'Coin', place: 'Bonn' })).toEqual({
+      ...NO_CHIPS,
+      replacingTitles: ['Wilhelm II'],
+      replacingPlaces: ['Berlin', 'Prussia'],
+      tags: offered.tags,
+      texts: offered.texts,
     });
-
-    expect(left.titles).toEqual(['Wilhelm II']);
-    expect(left.places).toEqual(['Berlin', 'Prussia']);
   });
 
-  it('offers the names not taken to swap to, best first, whichever was taken', () => {
-    const named = { ...chips, titles: ['Stork', 'Alsace', 'Arms'] };
-    const swaps = (title: string) => {
-      const { titles, otherTitles } = chipsLeft(named, {
-        ...EMPTY_FORM,
-        title,
-      });
-      expect(titles).toEqual([]);
-      return otherTitles;
-    };
-
-    expect(swaps('alsace ')).toEqual(['Stork', 'Arms']);
-    expect(swaps('Stork')).toEqual(['Alsace', 'Arms']);
-  });
-
-  it('goes on offering a swap when the name taken is corrected, or another typed', () => {
-    const named = { ...chips, titles: ['Stork', 'Alsace', 'Arms'] };
-    const left = (form: string, taken: string) =>
-      chipsLeft(chipsLeft(named, { ...EMPTY_FORM, title: form }), {
-        ...EMPTY_FORM,
-        title: taken,
-      });
-
-    expect(left('Two storks', 'Stork')).toMatchObject({
+  it('offers the rest as replacements too where the form’s own is one of those suggested', () => {
+    expect(
+      left(
+        { title: 'alsace ', place: 'Prussia' },
+        { titles: ['Stork', 'Alsace', 'Arms'] },
+      ),
+    ).toMatchObject({
       titles: [],
-      otherTitles: ['Alsace', 'Arms'],
-    });
-    expect(left('Alsace', 'Stork').otherTitles).toEqual(['Arms']);
-    expect(left('Two storks', '')).toMatchObject({
-      titles: ['Stork', 'Alsace', 'Arms'],
+      replacingTitles: ['Stork', 'Arms'],
       otherTitles: [],
+      places: [],
+      replacingPlaces: ['Berlin'],
     });
   });
 
-  it('offers no more tags than the entry has room for', () => {
+  it.each([
+    ['as it is', 'Stork', ['Alsace', 'Arms']],
+    ['corrected', 'Two storks', ['Alsace', 'Arms']],
+    ['removed', '', ['Alsace', 'Arms']],
+    ['typed over with another', 'Alsace', ['Arms']],
+  ])(
+    'offers the other names to swap to once one was taken, now %s',
+    (_, title, otherTitles) => {
+      expect(
+        left(
+          { title },
+          { titles: ['Stork', 'Alsace', 'Arms'], taken: { title: 'Stork' } },
+        ),
+      ).toMatchObject({ titles: [], replacingTitles: [], otherTitles });
+    },
+  );
+
+  it.each(['Berlin', 'Potsdam', ''])(
+    'offers the other places to swap to once one was taken, although the form now has "%s"',
+    (place) => {
+      expect(left({ place }, { taken: { place: 'Berlin' } })).toMatchObject({
+        places: [],
+        replacingPlaces: [],
+        otherPlaces: ['Prussia'],
+      });
+    },
+  );
+
+  it('offers the title and the place a tap replaced to go back to, not as suggestions', () => {
+    expect(
+      left(
+        { title: 'Stork', place: 'Berlin' },
+        {
+          titles: ['Stork', 'Alsace', 'Arms'],
+          taken: { title: 'Stork', place: 'Berlin' },
+          replaced: {
+            title: { tapped: 'Stork', before: 'Alsace' },
+            place: { tapped: 'Berlin', before: 'Potsdam' },
+          },
+        },
+      ),
+    ).toMatchObject({
+      otherTitles: ['Arms'],
+      replacingPlaces: [],
+      otherPlaces: ['Prussia'],
+      previousTitle: 'Alsace',
+      previousPlace: 'Potsdam',
+    });
+  });
+
+  it('offers a replaced place once, also where a new answer names it', () => {
+    expect(
+      left(
+        { place: 'Prussia' },
+        { replaced: { place: { tapped: 'Prussia', before: 'Berlin' } } },
+      ),
+    ).toMatchObject({ replacingPlaces: [], previousPlace: 'Berlin' });
+  });
+
+  it('offers no way back to what the form has again', () => {
+    expect(
+      left(
+        { title: 'coin ', place: 'Potsdam' },
+        {
+          replaced: {
+            title: { tapped: 'Stork', before: 'Coin' },
+            place: { tapped: 'Berlin', before: 'Potsdam' },
+          },
+        },
+      ),
+    ).toMatchObject({ previousTitle: '', previousPlace: '' });
+  });
+
+  it('offers no tag and no text again that was taken and then removed', () => {
+    expect(
+      left({}, { taken: { tags: ['Silver'], description: '5 MARK' } }),
+    ).toMatchObject({ tags: [known('Empire')], texts: [] });
+  });
+
+  it('offers no more tags than the entry has room for, without counting those taken before', () => {
     const tags = Array.from({ length: MAX_TAGS - 1 }, (_, n) => `tag${n}`);
 
-    expect(tagsOf(chipsLeft(chips, { ...EMPTY_FORM, tags }))).toEqual([
-      'Silver',
+    expect(tagsOf(left({ tags }))).toEqual(['Silver']);
+    expect(tagsOf(left({ tags }, { taken: { tags: ['Silver'] } }))).toEqual([
+      'Empire',
     ]);
-    expect(
-      tagsOf(chipsLeft(chips, { ...EMPTY_FORM, tags: [...tags, 'last'] })),
-    ).toEqual([]);
+    expect(tagsOf(left({ tags: [...tags, 'last'] }))).toEqual([]);
   });
 
   it('offers a text only as long as the description has room for it', () => {
-    const room = '\n\n5 MARK'.length;
-    const left = (length: number) =>
-      chipsLeft(chips, { ...EMPTY_FORM, description: 'x'.repeat(length) })
-        .texts;
+    const room = MAX_DESCRIPTION_LENGTH - '\n\n5 MARK'.length;
 
-    expect(left(MAX_DESCRIPTION_LENGTH - room)).toEqual(['5 MARK']);
-    expect(left(MAX_DESCRIPTION_LENGTH - room + 1)).toEqual([]);
+    expect(left({ description: 'x'.repeat(room) }).texts).toEqual(['5 MARK']);
+    expect(left({ description: 'x'.repeat(room + 1) }).texts).toEqual([]);
   });
 });
 
 describe('countToTake', () => {
-  it('counts several names as one, and none to swap to', () => {
-    expect(countToTake({ ...NO_CHIPS, titles: ['a', 'b', 'c'] })).toBe(1);
-    expect(countToTake({ ...NO_CHIPS, otherTitles: ['b', 'c'] })).toBe(0);
+  const count = (parts: Partial<Chips>) =>
+    countToTake({ ...NO_CHIPS, ...parts });
+
+  it('counts several names or places as one, and none to swap to', () => {
+    expect(count({ titles: ['a', 'b', 'c'] })).toBe(1);
+    expect(count({ places: ['a', 'b'] })).toBe(1);
+    expect(count({ otherTitles: ['b'], otherPlaces: ['c'] })).toBe(0);
+  });
+
+  it('counts none that would replace something', () => {
+    expect(count({ replacingTitles: ['a'], replacingPlaces: ['b'] })).toBe(0);
   });
 
   it('counts every other chip', () => {
     expect(
-      countToTake({
-        ...NO_CHIPS,
+      count({
         titles: ['a'],
-        places: ['b', 'c'],
+        places: ['b'],
         tags: [known('d'), known('e'), known('f')],
         texts: ['g', 'h', 'i', 'j'],
       }),
-    ).toBe(10);
+    ).toBe(9);
   });
 });
 
-describe('withAll', () => {
-  it('replaces the title and the place, and adds the tags and the text', () => {
+describe('countToReplace', () => {
+  it('counts several names or places as one, and nothing that replaces nothing', () => {
     expect(
-      withAll(
-        {
-          title: 'Coin',
-          place: 'Bonn',
-          tags: ['gift'],
-          description: 'From my aunt.',
-        },
-        {
-          titles: ['Wilhelm II', 'Eagle'],
-          otherTitles: [],
-          places: ['Berlin', 'Prussia'],
-          tags: [known('Silver'), known('Empire')],
-          texts: ['5 MARK'],
-        },
-      ),
-    ).toEqual({
-      title: 'Wilhelm II',
-      place: 'Berlin',
-      tags: ['gift', 'Silver', 'Empire'],
-      description: 'From my aunt.\n\n5 MARK',
-    });
-  });
-
-  it('keeps the fields nothing is offered for', () => {
-    const form: FormFields = {
-      title: 'Coin',
-      place: 'Bonn',
-      tags: ['gift'],
-      description: 'From my aunt.',
-    };
-
-    expect(withAll(form, NO_CHIPS)).toEqual(form);
-  });
-
-  it('keeps a name already taken, although there are others to swap to', () => {
-    const form: FormFields = { ...EMPTY_FORM, title: 'Eagle' };
-
-    expect(
-      withAll(form, {
-        ...NO_CHIPS,
-        otherTitles: ['Wilhelm II'],
-        places: ['Berlin'],
+      countToReplace({
+        titles: ['a'],
+        replacingTitles: ['b', 'c'],
+        otherTitles: ['d'],
+        places: ['e'],
+        replacingPlaces: ['f', 'g'],
+        otherPlaces: ['l'],
+        previousTitle: 'h',
+        previousPlace: 'i',
+        tags: [known('j')],
+        texts: ['k'],
       }),
-    ).toEqual({ ...form, place: 'Berlin' });
-  });
-
-  it('leaves nothing to take', () => {
-    const text = fc
-      .string({ minLength: 1 })
-      .filter((value) => value === value.trim());
-    const part = fc.option(text, { nil: null });
-    const anySuggestion = fc.record({
-      title: part,
-      other_titles: fc.array(text, { maxLength: 2 }),
-      place: part,
-      tags: fc.array(text),
-      text: part,
-    });
-    fc.assert(
-      fc.property(anySuggestion, anySuggestion, (similar, read) => {
-        const chips = merge({ similar: [similar], read: [read] });
-        const filled = withAll(EMPTY_FORM, chipsLeft(chips, EMPTY_FORM));
-        expect(countToTake(chipsLeft(chips, filled))).toBe(0);
-      }),
-    );
+    ).toBe(2);
+    expect(countToReplace(NO_CHIPS)).toBe(0);
   });
 });
 
-describe('withTaken', () => {
-  const chips: Chips = {
-    titles: ['Wilhelm II', 'Eagle'],
-    otherTitles: [],
-    places: ['Berlin'],
-    tags: [known('Silver'), known('Empire')],
-    texts: ['5 MARK'],
-  };
+describe('progressOf', () => {
+  const offered: Offer = { ...NO_OFFER, places: ['Berlin'], texts: ['5 MARK'] };
+  const progress = (chips: Partial<Chips>, taken: Partial<FormFields> = {}) =>
+    progressOf({
+      offered,
+      chips: { ...NO_CHIPS, ...chips },
+      taken: { ...EMPTY_FORM, ...taken },
+    });
 
-  it('adds each chip the form now holds', () => {
+  it('counts what is left, with what would replace something', () => {
+    expect(progress({ texts: ['5 MARK'] })).toEqual({ kind: 'pick', count: 1 });
     expect(
-      withTaken(EMPTY_FORM, {
-        chips,
-        filled: withAll({ ...EMPTY_FORM, tags: ['gift'] }, chips),
-      }),
-    ).toEqual({
-      title: 'Wilhelm II',
-      place: 'Berlin',
-      tags: ['Silver', 'Empire'],
-      description: '5 MARK',
+      progress({ texts: ['5 MARK'], replacingPlaces: ['Berlin'] }),
+    ).toEqual({ kind: 'pick', count: 2 });
+  });
+
+  it('says so once only replacements are left', () => {
+    expect(
+      progress({ replacingPlaces: ['Berlin'] }, { description: '5 MARK' }),
+    ).toEqual({ kind: 'replace', count: 1 });
+  });
+
+  it.each<Partial<FormFields>>([
+    { title: 'Wilhelm II' },
+    { place: 'Berlin' },
+    { description: '5 MARK' },
+    { tags: ['Silver'] },
+  ])('is through once nothing is left and the form took %o', (taken) => {
+    expect(progress({ otherTitles: ['Eagle'] }, taken)).toEqual({
+      kind: 'used',
     });
   });
 
-  it('keeps what was taken before, whatever it was corrected to', () => {
-    const taken: FormFields = {
-      title: 'Wilhelm II',
-      place: 'Berlin',
-      tags: ['Silver'],
-      description: '5 MARK',
-    };
-
+  it('tells an entry that had it all from an answer without suggestions', () => {
+    expect(progress({})).toEqual({ kind: 'held' });
     expect(
-      withTaken(taken, {
-        chips: {
-          ...NO_CHIPS,
-          otherTitles: ['Eagle'],
-          tags: [known('Empire'), known('Prussia')],
-          texts: ['1913'],
-        },
-        filled: {
-          title: 'Wilhelm II 1914',
-          place: 'Potsdam',
-          tags: ['gift', 'Empire'],
-          description: '3 MARK',
-        },
-      }),
-    ).toEqual({ ...taken, tags: ['Silver', 'Empire'] });
-  });
-
-  it('remembers the name swapped to', () => {
-    expect(
-      withTaken(
-        { ...EMPTY_FORM, title: 'Wilhelm II' },
-        {
-          chips: { ...NO_CHIPS, otherTitles: ['Eagle'] },
-          filled: { ...EMPTY_FORM, title: 'Eagle' },
-        },
-      ).title,
-    ).toBe('Eagle');
+      progressOf({ offered: NO_OFFER, chips: NO_CHIPS, taken: EMPTY_FORM }),
+    ).toEqual({ kind: 'nothing' });
   });
 });

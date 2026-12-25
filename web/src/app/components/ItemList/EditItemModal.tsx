@@ -8,7 +8,7 @@ import { EMPTY_ITEM_FORM_VALUES, ItemFormValues } from '../ItemForm/types';
 import { loadItemForm } from '../ItemForm/load';
 import { useI18n } from '../../i18n/useI18n';
 import { useGuardedModalClose } from '../../lib/useGuardedModalClose';
-import type { ItemLite } from './types';
+import type { ImageEntry, ItemLite } from './types';
 
 const ItemForm = dynamic(loadItemForm, { ssr: false });
 
@@ -29,14 +29,19 @@ function valuesFor(item: ItemLite | null): ItemFormValues {
 export function EditItemModal({
   open,
   categoryId,
+  categoryName,
   item,
+  images,
   isSaving,
   onOpenChange,
   onSubmit,
 }: {
   open: boolean;
   categoryId: string;
+  categoryName: string;
   item: ItemLite | null;
+  /** The entry's photos by now, for suggestions; one being deleted is not among them. */
+  images: ImageEntry[];
   isSaving: boolean;
   onOpenChange: (open: boolean) => void;
   onSubmit: (values: ItemFormValues) => void;
@@ -58,11 +63,18 @@ export function EditItemModal({
       onOpenChange={guardedClose}
       title={t('item_list.edit_item')}
     >
-      <section className="relative">
+      {/* No scroll anchoring here: useSteadyField does it, and twice would jump. */}
+      <section className="relative [overflow-anchor:none]">
         <ItemForm
           key={item?.id}
           categoryId={categoryId}
           initial={valuesFor(item)}
+          photoSource={{
+            kind: 'stored',
+            categoryName,
+            entryId: item?.id ?? '',
+            photos: images,
+          }}
           submitLabel={t('common.save')}
           submitting={isSaving}
           onSubmit={onSubmit}
