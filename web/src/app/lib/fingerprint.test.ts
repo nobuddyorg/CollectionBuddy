@@ -1,14 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  FINGERPRINT_MODEL,
-  fingerprintModelUrl,
-  isFingerprintModelCached,
-  openFingerprinter,
-  preloadFingerprintModel,
-} from './fingerprint';
+import { openFingerprinter, preloadFingerprintModel } from './fingerprint';
 import type { FingerprintReply, FingerprintRequest } from './fingerprintJob';
+import { fingerprintModel } from './modelFiles';
 
 /** Stands in for the module worker: records what the page asks and answers with whatever the test replies. */
 class FakeWorker {
@@ -54,34 +49,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('fingerprintModelUrl', () => {
-  it("serves the model from the site's own models folder, under its base path", () => {
-    vi.stubEnv('NEXT_PUBLIC_SEGMENTATION_MODEL_PATH', '');
-    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/CollectionBuddy');
-
-    expect(fingerprintModelUrl()).toBe(
-      `${location.origin}/CollectionBuddy/models/dinov2-small-int8.onnx`,
-    );
-  });
-
-  it('serves it from NEXT_PUBLIC_SEGMENTATION_MODEL_PATH when that is set', () => {
-    vi.stubEnv(
-      'NEXT_PUBLIC_SEGMENTATION_MODEL_PATH',
-      'https://assets.example.test/cb/',
-    );
-
-    expect(fingerprintModelUrl()).toBe(
-      'https://assets.example.test/cb/dinov2-small-int8.onnx',
-    );
-  });
-
-  it('serves the very model whose name the fingerprints are stored under', () => {
-    const file = new URL(fingerprintModelUrl()).pathname.split('/').at(-1);
-
-    expect(file).toBe(`${FINGERPRINT_MODEL}.onnx`);
-  });
-});
-
 describe('openFingerprinter', () => {
   it('asks one module worker for each photo’s fingerprint, in turn', async () => {
     const fingerprinter = openFingerprinter();
@@ -96,7 +63,7 @@ describe('openFingerprinter', () => {
       {
         kind: 'fingerprint',
         file: photo,
-        modelUrl: fingerprintModelUrl(),
+        modelUrl: fingerprintModel().url,
         view: {},
       },
     ]);
@@ -208,7 +175,7 @@ describe('openFingerprinter', () => {
 
     await expect(pending).resolves.toBeUndefined();
     expect(lastWorker().requests).toEqual([
-      { kind: 'preload-fingerprint', modelUrl: fingerprintModelUrl() },
+      { kind: 'preload-fingerprint', modelUrl: fingerprintModel().url },
     ]);
   });
 
@@ -314,7 +281,7 @@ describe('preloadFingerprintModel', () => {
     await expect(pending).resolves.toBeUndefined();
     expect(onProgress).toHaveBeenCalledWith({ loaded: 1, total: 2 });
     expect(worker.requests).toEqual([
-      { kind: 'preload-fingerprint', modelUrl: fingerprintModelUrl() },
+      { kind: 'preload-fingerprint', modelUrl: fingerprintModel().url },
     ]);
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
@@ -326,18 +293,5 @@ describe('preloadFingerprintModel', () => {
 
     await expect(pending).rejects.toThrow('HTTP 404');
     expect(lastWorker().terminate).toHaveBeenCalledOnce();
-  });
-});
-
-describe('isFingerprintModelCached', () => {
-  it('looks the model up in its own cache, under the URL lookups download it from', async () => {
-    const match = vi.fn(async () => new Response('model'));
-    const open = vi.fn(async () => ({ match }));
-    vi.stubGlobal('caches', { open });
-
-    expect(await isFingerprintModelCached()).toBe(true);
-    expect(open).toHaveBeenCalledWith('cb-fingerprint-model');
-    expect(match).toHaveBeenCalledWith(fingerprintModelUrl());
-    expect(FakeWorker.created).toEqual([]);
   });
 });

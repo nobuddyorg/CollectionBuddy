@@ -5,17 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadProgress } from '../../lib/fingerprint';
 
-const { preloadFingerprintModel, isFingerprintModelCached } = vi.hoisted(
-  () => ({
-    preloadFingerprintModel: vi.fn(),
-    isFingerprintModelCached: vi.fn(),
-  }),
-);
+const { preloadFingerprintModel, isModelCached } = vi.hoisted(() => ({
+  preloadFingerprintModel: vi.fn(),
+  isModelCached: vi.fn(),
+}));
 vi.mock('./load', () => ({
   loadLookupRuntime: async () => ({
     preloadFingerprintModel,
-    isFingerprintModelCached,
   }),
+}));
+vi.mock('../../lib/modelCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/modelCache')>()),
+  isModelCached,
 }));
 
 // Module state: each test loads a fresh copy, as a fresh page would.
@@ -26,7 +27,7 @@ async function freshPreload() {
 
 beforeEach(() => {
   preloadFingerprintModel.mockReset();
-  isFingerprintModelCached.mockReset();
+  isModelCached.mockReset();
 });
 
 afterEach(() => {
@@ -34,12 +35,12 @@ afterEach(() => {
 });
 
 describe('lookup model preload', () => {
-  it('is idle until someone asks for it', async () => {
+  it('downloads nothing by itself, nor offers to before the cache was looked at', async () => {
     const { useLookupModelState } = await freshPreload();
 
     const { result } = renderHook(() => useLookupModelState());
 
-    expect(result.current).toEqual({ status: 'idle' });
+    expect(result.current).toEqual({ status: 'checking' });
     expect(preloadFingerprintModel).not.toHaveBeenCalled();
   });
 
@@ -125,13 +126,13 @@ describe('lookup model preload', () => {
     );
   });
 
-  it('renders idle on the server', async () => {
+  it('renders as still checking on the server', async () => {
     const { useLookupModelState } = await freshPreload();
     function Probe() {
       return <span>{useLookupModelState().status}</span>;
     }
 
-    expect(renderToString(<Probe />)).toContain('idle');
+    expect(renderToString(<Probe />)).toContain('checking');
   });
 
   describe('a lookup or backfill that downloaded the model', () => {
@@ -174,7 +175,7 @@ describe('lookup model preload', () => {
 
   describe('a model cached before this page loaded', () => {
     it('reads as ready without downloading it again', async () => {
-      isFingerprintModelCached.mockResolvedValue(true);
+      isModelCached.mockResolvedValue(true);
       const { detectCachedLookupModel, useLookupModelState } =
         await freshPreload();
       const { result } = renderHook(() => useLookupModelState());
@@ -183,10 +184,14 @@ describe('lookup model preload', () => {
 
       expect(result.current).toEqual({ status: 'ready' });
       expect(preloadFingerprintModel).not.toHaveBeenCalled();
+      expect(isModelCached).toHaveBeenCalledWith({
+        url: `${location.origin}/models/dinov2-small-int8.onnx`,
+        cache: 'cb-fingerprint-model',
+      });
     });
 
     it('leaves the download to be offered when nothing is cached', async () => {
-      isFingerprintModelCached.mockResolvedValue(false);
+      isModelCached.mockResolvedValue(false);
       const { detectCachedLookupModel, useLookupModelState } =
         await freshPreload();
       const { result } = renderHook(() => useLookupModelState());
@@ -199,7 +204,7 @@ describe('lookup model preload', () => {
     it('turns a failed download ready once a lookup has cached the model', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       preloadFingerprintModel.mockRejectedValue(new Error('offline'));
-      isFingerprintModelCached.mockResolvedValue(true);
+      isModelCached.mockResolvedValue(true);
       const {
         detectCachedLookupModel,
         preloadLookupModel,
@@ -232,13 +237,59 @@ describe('lookup model preload', () => {
       await done;
       await detectCachedLookupModel();
 
-      expect(isFingerprintModelCached).not.toHaveBeenCalled();
+      expect(isModelCached).not.toHaveBeenCalled();
+    });
+
+    it('keeps saying a download failed while nothing is cached', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      preloadFingerprintModel.mockRejectedValue(new Error('offline'));
+      isModelCached.mockResolvedValue(false);
+      const {
+        detectCachedLookupModel,
+        preloadLookupModel,
+        useLookupModelState,
+      } = await freshPreload();
+      const { result } = renderHook(() => useLookupModelState());
+      await act(() => preloadLookupModel());
+
+      await act(() => detectCachedLookupModel());
+
+      expect(result.current).toEqual({ status: 'failed' });
+    });
+
+    it('leaves alone a download that started while it looked', async () => {
+      let answer: (cached: boolean) => void = () => {};
+      isModelCached.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      preloadFingerprintModel.mockReturnValue(new Promise<void>(() => {}));
+      const {
+        detectCachedLookupModel,
+        preloadLookupModel,
+        useLookupModelState,
+      } = await freshPreload();
+      const { result } = renderHook(() => useLookupModelState());
+      const looked = detectCachedLookupModel();
+      act(() => void preloadLookupModel());
+
+      await act(async () => {
+        answer(true);
+        await looked;
+      });
+
+      expect(result.current).toEqual({
+        status: 'downloading',
+        loaded: 0,
+        total: 0,
+      });
     });
 
     it('logs a check that fails and keeps offering the download', async () => {
-      const error = new Error('chunk failed to load');
+      const error = new Error('cache could not be read');
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-      isFingerprintModelCached.mockRejectedValue(error);
+      isModelCached.mockRejectedValue(error);
       const { detectCachedLookupModel, useLookupModelState } =
         await freshPreload();
       const { result } = renderHook(() => useLookupModelState());

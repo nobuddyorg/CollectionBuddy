@@ -1,16 +1,20 @@
 import { useSyncExternalStore } from 'react';
+import { isModelCached } from '../../lib/modelCache';
+import { segmentationModel } from '../../lib/modelFiles';
 import { loadBackgroundRemoval } from './load';
 
 export type PreloadState =
+  | { status: 'checking' }
   | { status: 'idle' }
   | { status: 'downloading'; loaded: number; total: number }
   | { status: 'ready' }
   | { status: 'failed' };
 
-const IDLE: PreloadState = { status: 'idle' };
+// Page memory forgets a download on every reload, so nothing is offered before the cache has been looked at.
+const CHECKING: PreloadState = { status: 'checking' };
 
 // Module state, not a component's: the download outlives the menu that started it closing.
-let state: PreloadState = IDLE;
+let state: PreloadState = CHECKING;
 const CHANGE_EVENT = 'collectionbuddy:segmentation-model';
 
 function publish(next: PreloadState): void {
@@ -23,9 +27,13 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
+function isUnderWayOrReady(): boolean {
+  return state.status === 'downloading' || state.status === 'ready';
+}
+
 /** Downloads the model into this browser's cache ahead of the first cut-out; never started but by the person. */
 export async function preloadModel(): Promise<void> {
-  if (state.status === 'downloading' || state.status === 'ready') return;
+  if (isUnderWayOrReady()) return;
   publish({ status: 'downloading', loaded: 0, total: 0 });
   try {
     const { preloadSegmentationModel } = await loadBackgroundRemoval();
@@ -44,21 +52,28 @@ export async function preloadModel(): Promise<void> {
   }
 }
 
-/** Ready without a download when the model is already cached; page memory forgets it on every reload. */
-export async function detectCachedModel(): Promise<void> {
-  if (state.status === 'downloading' || state.status === 'ready') return;
+async function isCached(): Promise<boolean> {
   try {
-    const { isSegmentationModelCached } = await loadBackgroundRemoval();
-    if (await isSegmentationModelCached()) publish({ status: 'ready' });
+    return await isModelCached(segmentationModel());
   } catch (error: unknown) {
     console.error('Could not check for a cached segmentation model', error);
+    return false;
   }
+}
+
+/** Ready without a download when the model is already cached; part of the page, as a release deletes an open page's lazy chunks. */
+export async function detectCachedModel(): Promise<void> {
+  if (isUnderWayOrReady()) return;
+  const cached = await isCached();
+  if (isUnderWayOrReady()) return;
+  if (cached) publish({ status: 'ready' });
+  else if (state.status === 'checking') publish({ status: 'idle' });
 }
 
 export function usePreloadState(): PreloadState {
   return useSyncExternalStore(
     subscribe,
     () => state,
-    () => IDLE,
+    () => CHECKING,
   );
 }

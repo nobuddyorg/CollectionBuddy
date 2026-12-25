@@ -713,7 +713,7 @@ since visitors' browsers then contact that host. The ONNX Runtime WebAssembly
 
 **Replace the model**: change the source URL and both hashes in
 `scripts/segmentation-model/fetch.sh`, and rename the file in `fetch.sh` and
-`MODEL_FILE` in `web/src/app/lib/backgroundRemoval.ts` in the same change. The new
+`SEGMENTATION_MODEL_FILE` in `web/src/app/lib/modelFiles.ts` in the same change. The new
 name is what makes browsers drop their cached copy of the old one.
 
 ## The photo lookup model
@@ -741,8 +741,9 @@ It is served from the same folder as the background removal model:
 `NEXT_PUBLIC_SEGMENTATION_MODEL_PATH`, where set, moves both (above).
 
 **Replace the model**: change the revision, file and hash in
-`scripts/fingerprint-model/fetch.sh`, the file name there and `MODEL_FILE` in
-`web/src/app/lib/fingerprint.ts`, and `FINGERPRINT_MODEL` beside it. A new
+`scripts/fingerprint-model/fetch.sh`, the file name there and
+`FINGERPRINT_MODEL_FILE` in `web/src/app/lib/modelFiles.ts`, and
+`FINGERPRINT_MODEL` in `web/src/app/lib/fingerprint.ts`. A new
 model's fingerprints are not comparable with the old one's, so the change is
 expand-then-contract: a migration adds the new name to
 `image_embeddings_known_model`, the bundle writes and compares the new model

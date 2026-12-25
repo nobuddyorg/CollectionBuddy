@@ -3,12 +3,13 @@
 import Icon, { IconType } from '../Icon';
 
 export type ModelDownloadState =
+  | { status: 'checking' }
   | { status: 'idle' }
   | { status: 'downloading'; loaded: number; total: number }
   | { status: 'ready' }
   | { status: 'failed' };
 
-/** A model's download as one control in its setting's row: a button, the percent, then a tick; full words for screen readers. */
+/** A model's download as one control in its setting's row: a gap while the cache is looked at, a button, the percent, then a tick; full words for screen readers. */
 export function ModelDownloadControl({
   state,
   labels,
@@ -26,6 +27,9 @@ export function ModelDownloadControl({
   onDownload: () => void;
 }) {
   const { status } = state;
+  if (status === 'checking') {
+    return <span className="h-9 w-9 shrink-0" aria-hidden="true" />;
+  }
   const canDownload = status === 'idle' || status === 'failed';
   const { name, content, classes } = {
     downloadable: {

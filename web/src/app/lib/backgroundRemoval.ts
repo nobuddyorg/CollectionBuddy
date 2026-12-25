@@ -5,13 +5,10 @@ import type {
   CutoutReply,
   CutoutRequest,
 } from './backgroundRemovalJob';
-import { modelFileUrl } from './env';
-import { isModelCached, SEGMENTATION_MODEL_CACHE } from './modelCache';
+import { segmentationModel } from './modelFiles';
 
 export type { Crop, Cutout, CutoutProgress };
 
-// Renamed with the model: a new file name is what retires the copy browsers cached (segmentationModel.ts).
-const MODEL_FILE = 'isnet-general-use-fp16.onnx';
 const MAX_SIDE = 2048;
 const MARGIN = 0.08;
 const MIN_FILL_RATIO = 0.985;
@@ -33,11 +30,6 @@ export type CutOutOptions = {
   /** Clear space left around the object on every side, as a share of its longer side. */
   margin?: number;
 };
-
-/** Where the model is served from: the folder every model shares (env.ts). */
-export function segmentationModelUrl(): string {
-  return modelFileUrl(MODEL_FILE, document.baseURI);
-}
 
 // One worker per job, ended with it, so the ~200 MB the runtime holds is freed as soon as the answer is in.
 function runInWorker(
@@ -87,7 +79,7 @@ export async function removeBackground(
     {
       kind: 'cut-out',
       file,
-      modelUrl: segmentationModelUrl(),
+      modelUrl: segmentationModel().url,
       maxSide: options.maxSide ?? MAX_SIDE,
       minFillRatio: options.minFillRatio ?? MIN_FILL_RATIO,
       margin: options.margin ?? MARGIN,
@@ -111,7 +103,7 @@ export async function cropToObject(
     {
       kind: 'crop-to-object',
       file,
-      modelUrl: segmentationModelUrl(),
+      modelUrl: segmentationModel().url,
       maxSide: MAX_SIDE,
       minFillRatio: MIN_FILL_RATIO,
       margin: options.margin ?? MARGIN,
@@ -129,16 +121,8 @@ export async function preloadSegmentationModel(
   options: Pick<CutOutOptions, 'onProgress' | 'signal'> = {},
 ): Promise<void> {
   const reply = await runInWorker(
-    { kind: 'preload', modelUrl: segmentationModelUrl() },
+    { kind: 'preload', modelUrl: segmentationModel().url },
     options,
   );
   if (reply.kind !== 'preloaded') throw failure(reply);
-}
-
-/** Whether this browser already cached the model, from a preload or an earlier cut-out. */
-export function isSegmentationModelCached(): Promise<boolean> {
-  return isModelCached({
-    url: segmentationModelUrl(),
-    cache: SEGMENTATION_MODEL_CACHE,
-  });
 }

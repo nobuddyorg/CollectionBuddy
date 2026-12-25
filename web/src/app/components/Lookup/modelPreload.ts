@@ -1,16 +1,20 @@
 import { useSyncExternalStore } from 'react';
+import { isModelCached } from '../../lib/modelCache';
+import { fingerprintModel } from '../../lib/modelFiles';
 import { loadLookupRuntime } from './load';
 
 export type PreloadState =
+  | { status: 'checking' }
   | { status: 'idle' }
   | { status: 'downloading'; loaded: number; total: number }
   | { status: 'ready' }
   | { status: 'failed' };
 
-const IDLE: PreloadState = { status: 'idle' };
+// Page memory forgets a download on every reload, so nothing is offered before the cache has been looked at.
+const CHECKING: PreloadState = { status: 'checking' };
 
 // Module state, not a component's: the download outlives the menu that started it closing.
-let state: PreloadState = IDLE;
+let state: PreloadState = CHECKING;
 const CHANGE_EVENT = 'collectionbuddy:fingerprint-model';
 
 function publish(next: PreloadState): void {
@@ -23,9 +27,13 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener(CHANGE_EVENT, onChange);
 }
 
+function isUnderWayOrReady(): boolean {
+  return state.status === 'downloading' || state.status === 'ready';
+}
+
 /** Downloads the lookup's model into this browser's cache ahead of the first lookup; never started but by the person. */
 export async function preloadLookupModel(): Promise<void> {
-  if (state.status === 'downloading' || state.status === 'ready') return;
+  if (isUnderWayOrReady()) return;
   publish({ status: 'downloading', loaded: 0, total: 0 });
   try {
     const { preloadFingerprintModel } = await loadLookupRuntime();
@@ -40,15 +48,22 @@ export async function preloadLookupModel(): Promise<void> {
   }
 }
 
-/** Ready without a download when the model is already cached; page memory forgets it on every reload. */
-export async function detectCachedLookupModel(): Promise<void> {
-  if (state.status === 'downloading' || state.status === 'ready') return;
+async function isCached(): Promise<boolean> {
   try {
-    const { isFingerprintModelCached } = await loadLookupRuntime();
-    if (await isFingerprintModelCached()) publish({ status: 'ready' });
+    return await isModelCached(fingerprintModel());
   } catch (error: unknown) {
     console.error('Could not check for a cached fingerprint model', error);
+    return false;
   }
+}
+
+/** Ready without a download when the model is already cached; part of the page, as a release deletes an open page's lazy chunks. */
+export async function detectCachedLookupModel(): Promise<void> {
+  if (isUnderWayOrReady()) return;
+  const cached = await isCached();
+  if (isUnderWayOrReady()) return;
+  if (cached) publish({ status: 'ready' });
+  else if (state.status === 'checking') publish({ status: 'idle' });
 }
 
 /** A lookup or backfill downloaded the model, so the menu need not offer it again. */
@@ -60,6 +75,6 @@ export function useLookupModelState(): PreloadState {
   return useSyncExternalStore(
     subscribe,
     () => state,
-    () => IDLE,
+    () => CHECKING,
   );
 }
