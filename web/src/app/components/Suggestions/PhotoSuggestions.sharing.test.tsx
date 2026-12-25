@@ -53,10 +53,7 @@ describe('the photo step where a photo may not be sent', () => {
     renderForm();
 
     await waitFor(() =>
-      expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith({
-        categoryId: 'coins',
-        photoId: undefined,
-      }),
+      expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith('coins'),
     );
     expect(screen.queryByTestId('suggestions-blocked')).toBeNull();
   });

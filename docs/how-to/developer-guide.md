@@ -218,7 +218,6 @@ supabase test db
 | `100_unindexed_photographs_test.sql`           | What **Index now** is offered: photographs without a fingerprint that the caller may write to, 1,000 a page, with no write check on one already indexed; a grantee's email read once for all its grants    |
 | `105_own_photo_usage_test.sql`                 | The account menu's photo storage: the owner's photographs and an editor's on its entries, thumbnails included, and nothing towards the editor                                                              |
 | `110_photo_suggestions_test.sql`               | Photo suggestions: whose switches a photo needs and who learns of them, the daily limits, a new UTC day, what is left, who may write a switch or a count, and whose tags are shown                         |
-| `115_photo_adder_agrees_test.sql`              | A stored photo: who added it, also once someone else edited it, whose switches it needs, and who learns of theirs                                                                                          |
 
 `_helpers.psql` holds the shared fixtures and probes (`auth_as()`,
 `auth_as_anon()`, `upload_statement()`, `rows_written()`,
@@ -264,13 +263,12 @@ or `ERROR`: RLS disabled, a mutable `search_path`, an unindexed foreign key, a
 `SECURITY DEFINER` function the API roles can execute. CI runs it right after
 pgTAP. The script pins Splinter by commit and checksum and lists what it
 excuses, each with its reason: `unused_index`, which reads runtime statistics
-a freshly reset database does not have, and the nine deliberate
+a freshly reset database does not have, and the eight deliberate
 `SECURITY DEFINER` functions `authenticated` may call: `filter_category_entries`,
 `search_category_entries` (until its contract migration),
 `photo_upload_has_room`, `delete_own_account`, `take_suggestion`,
-`suggestion_blocker`, `photo_suggestion_blocker`, `suggestions_left` and
-`list_category_tags`. A new excuse is a design decision and goes into that list
-with its reason, never into a broader filter.
+`suggestion_blocker`, `suggestions_left` and `list_category_tags`. A new excuse is a design
+decision and goes into that list with its reason, never into a broader filter.
 
 ## Run mutation testing
 
@@ -806,13 +804,13 @@ npm run e2e:local -- e2e/signed-in/suggest-function.spec.ts          # a subset,
   without a session and without settings; `suggestions.spec.ts` covers the
   journey in the app for a new entry with a stand-in for the function,
   `stored-suggestions.spec.ts` that for an entry being edited, and
-  `shared-suggestions.spec.ts` the switch on two devices, in a shared
-  collection and for a photo someone else added, with real accounts. Every other spec that turns suggestions on
-  keeps the switch in its page (`keepSwitchInPage()` in `suggestionStubs.ts`),
-  or it would stay on for the seeded collector and the tests beside it.
-- The switches and the count are Postgres's: `110_photo_suggestions_test.sql`,
-  `115_photo_adder_agrees_test.sql`, `rls/photo-suggestions.spec.ts` and
-  `rls/photo-adder.spec.ts`.
+  `shared-suggestions.spec.ts` the switch on two devices and in a shared
+  collection, also for a photo an editor added, with real accounts. Every other
+  spec that turns suggestions on keeps the switch in its page
+  (`keepSwitchInPage()` in `suggestionStubs.ts`), or it would stay on for the
+  seeded collector and the tests beside it.
+- The switches and the count are Postgres's: `110_photo_suggestions_test.sql` and
+  `rls/photo-suggestions.spec.ts`.
 - CI runs all of these, and Opengrep, on a pull request that changes only
   `supabase/functions/**`.
 - The unit tests' coverage and `tsc` include the function. Prettier, ESLint,

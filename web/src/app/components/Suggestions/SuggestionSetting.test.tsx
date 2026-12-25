@@ -69,7 +69,7 @@ describe('SuggestionSetting', () => {
       /for new and for existing entries.* Only when you press AI suggestions are the photo, the collection's name and its tags sent to Cloudflare/,
     );
     expect(toggle).toHaveAccessibleDescription(
-      /for your account on every device\..* both you and its owner need .* people you let edit your collections can send photos/,
+      /for your account on every device\..* people you let edit your collections can send photos .* only if that person has the setting on too.* even while you have the setting off/,
     );
   });
 

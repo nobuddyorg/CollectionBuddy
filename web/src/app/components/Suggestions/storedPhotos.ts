@@ -4,7 +4,7 @@ import type { StoredPhoto } from './types';
 /** The photo picked by id, or the cover once that one is gone. */
 export const chosenPhoto = (
   photos: StoredPhoto[],
-  chosenId: string | undefined,
+  chosenId: string,
 ): StoredPhoto => photos.find(({ id }) => id === chosenId) ?? photos[0];
 
 /** A stored photo's bytes, for this device to compare or reduce and send. */

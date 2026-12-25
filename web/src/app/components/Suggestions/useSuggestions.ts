@@ -101,6 +101,15 @@ async function readPhoto(
   }
 }
 
+/** Lost access keeps the photo back too, and the permission's own message says so. */
+async function withoutPhoto(
+  { uses }: SuggestionRequest,
+  { permission: { permission, check } }: Checks,
+): Promise<SourceState> {
+  const answer = uses.read ? await check() : permission;
+  return answer === 'no_access' ? { kind: 'idle' } : NOT_LOADED;
+}
+
 /** Asks each source that is on at once and shows each answer as it comes; asking again or leaving abandons what still runs. */
 export function useSuggestions(checks: Checks) {
   const [sources, setSources] = useState<SuggestionSources>(IDLE);
@@ -118,9 +127,12 @@ export function useSuggestions(checks: Checks) {
   );
 
   const suggest = (request: SuggestionRequest) => {
-    const loading = request.loadPhoto();
-    loading.catch((error: unknown) =>
-      console.error('The photo to suggest from could not be loaded', error),
+    const loading = request.loadPhoto().then(
+      (photo) => ({ photo }),
+      (error: unknown) => {
+        console.error('The photo to suggest from could not be loaded', error);
+        return withoutPhoto(request, checks);
+      },
     );
     const ask = (
       source: keyof SuggestionSources,
@@ -133,11 +145,11 @@ export function useSuggestions(checks: Checks) {
       const controller = new AbortController();
       running.current[source] = controller;
       if (!request.uses[source]) return IDLE[source];
-      const answerOnceLoaded = (photo: File) =>
-        controller.signal.aborted
-          ? IDLE[source]
-          : answer({ ...request, photo }, controller.signal);
-      const answered = loading.then(answerOnceLoaded, () => NOT_LOADED);
+      const answered = loading.then((loaded) => {
+        if ('kind' in loaded) return loaded;
+        if (controller.signal.aborted) return IDLE[source];
+        return answer({ ...request, ...loaded }, controller.signal);
+      });
       void answered.then((state) => {
         if (running.current[source] !== controller) return;
         const outcome = controller.signal.aborted ? IDLE[source] : state;

@@ -154,58 +154,12 @@ describe('PhotoSuggestions for an entry being edited', () => {
     expect(readSuggestionPermission).toHaveBeenCalledOnce();
   });
 
-  it('sends no photo whose adder has suggestions off, says why, and goes on with another one', async () => {
-    await turnOnSuggestions();
-    turnOnLookup();
-    vi.mocked(suggestFromSimilar).mockResolvedValue(
-      suggestion({ tags: ['Silver'] }),
-    );
-    readsSuggestion(WILHELM);
-    vi.mocked(readSuggestionPermission).mockImplementation(({ photoId }) =>
-      Promise.resolve({
-        data: photoId === FRONT.id ? 'adder_off' : 'allowed',
-        error: null,
-      }),
-    );
-    renderForm({ stored: [FRONT, BACK] });
-    expect(await screen.findByTestId('suggestions-blocked')).toHaveTextContent(
-      /^This photo is not sent to the AISomeone else added it and has not turned on "AI suggestions from photos"\.Suggest still compares/,
-    );
-    expect(suggestButton()).toHaveAccessibleName('Suggest');
-
-    await ask();
-    expect(await screen.findByTestId('suggestion-tag')).toBeVisible();
-    expect(askForSuggestion).not.toHaveBeenCalled();
-
-    await userEvent.click(choice('Photo 2 of 2'));
-    expect(screen.queryByTestId('suggestions-blocked')).toBeNull();
-    await ask();
-    expect(await screen.findByTestId('suggestion-title')).toBeVisible();
-    const [{ photo }] = vi.mocked(askForSuggestion).mock.calls[0];
-    expect(await photo.text()).toBe(BACK.pathFull);
-  });
-
-  it('says that a photo is gone, and that saving still works, rather than that the collection is', async () => {
-    await turnOnSuggestions();
-    turnOnLookup();
-    answers(readSuggestionPermission, 'no_photo');
-    renderForm({ stored: [FRONT] });
-
-    // Nothing is said about comparing on this device, which cannot read it either.
-    expect(await screen.findByTestId('suggestions-blocked')).toHaveTextContent(
-      /^This photo is no longer here.*reload the page to see how things are now\.You can fill in the entry yourself/,
-    );
-  });
-
-  it('asks about the chosen photo right before sending it, as its adder may have changed their mind', async () => {
+  it('asks the owner’s setting when the form opens and right before a stored photo is sent', async () => {
     await turnOnSuggestions();
     renderForm({ stored: [FRONT] });
     await screen.findByText(/87 of 150/);
-    expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith({
-      categoryId: 'coins',
-      photoId: FRONT.id,
-    });
-    answers(readSuggestionPermission, 'adder_off');
+    expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith('coins');
+    answers(readSuggestionPermission, 'owner_off');
 
     await ask();
 
@@ -243,7 +197,7 @@ describe('PhotoSuggestions for an entry being edited', () => {
     expect(late.closest('label')).toHaveTextContent('2');
   });
 
-  it('says once that the photo could not be loaded, and tries again', async () => {
+  it('says once that the photo could not be loaded and may be gone, and tries again', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await turnOnSuggestions();
     turnOnLookup();
@@ -251,15 +205,16 @@ describe('PhotoSuggestions for an entry being edited', () => {
     readsSuggestion(WILHELM);
     vi.mocked(downloadImageObject).mockResolvedValueOnce({
       data: null,
-      error: new Error('offline'),
+      error: new Error('Object not found'),
     } as never);
     renderForm({ stored: [FRONT] });
 
     await ask();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The photo could not be loaded. Please try again.',
+      /could not be loaded.*try again.*changed or deleted/i,
     );
+    expect(screen.queryByTestId('suggestions-blocked')).toBeNull();
     expect(askForSuggestion).not.toHaveBeenCalled();
     await ask();
     expect(await screen.findByTestId('suggestion-title')).toBeVisible();

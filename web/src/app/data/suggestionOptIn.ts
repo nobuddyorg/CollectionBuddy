@@ -1,21 +1,10 @@
 import type { ReadResult } from '../lib/pages';
 import { supabase } from '../supabase';
 
-/** Why no photo of the collection may be sent: the person's own switch, its owner's, or no right to add entries there. */
-type CollectionBlocker = 'off' | 'owner_off' | 'no_access';
-
-/** Why one stored photo may not be sent: the switch of whoever added it, or that it is no longer there. */
-type PhotoBlocker = 'adder_off' | 'no_photo';
-
-export type SuggestionBlocker = CollectionBlocker | PhotoBlocker;
+/** Why no photo may be sent from a collection: the person's own switch, its owner's, or no right to add entries there. */
+export type SuggestionBlocker = 'off' | 'owner_off' | 'no_access';
 
 export type SuggestionPermission = 'allowed' | SuggestionBlocker;
-
-export type PermissionQuestion = {
-  categoryId: string;
-  /** The stored photo to send; unset for one not stored yet, which the person asking adds. */
-  photoId?: string;
-};
 
 // The switch and asking the model wait for these, so one that stalls must not hold them up for the client's own two minutes.
 const TIMEOUT_MS = 10_000;
@@ -55,21 +44,13 @@ export async function optOutOfSuggestions(
   return { error };
 }
 
-/** Whether the photo may be sent from the collection, as Postgres says (0048, 0050); `take_suggestion()` checks all but who added it, which it cannot see. */
-export async function readSuggestionPermission({
-  categoryId,
-  photoId,
-}: PermissionQuestion): Promise<ReadResult<SuggestionPermission>> {
-  const asked =
-    photoId === undefined
-      ? supabase.rpc('suggestion_blocker', { cat_id: categoryId })
-      : supabase.rpc('photo_suggestion_blocker', {
-          cat_id: categoryId,
-          image_id: photoId,
-        });
-  const { data, error } = await asked.abortSignal(
-    AbortSignal.timeout(TIMEOUT_MS),
-  );
+/** Whether a photo may be sent from the collection, as `suggestion_blocker()` (0048) says; `take_suggestion()` stays the check. */
+export async function readSuggestionPermission(
+  categoryId: string,
+): Promise<ReadResult<SuggestionPermission>> {
+  const { data, error } = await supabase
+    .rpc('suggestion_blocker', { cat_id: categoryId })
+    .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
   if (error) return { data: null, error };
   // The generated type leaves out that it may be null, which is its word for allowed.
   const blocker = data as SuggestionBlocker | null;

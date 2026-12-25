@@ -240,6 +240,46 @@ describe('useSuggestions', () => {
     );
   });
 
+  it.each([
+    ['asked afresh', { read: true }, 'unknown', 'no_access'],
+    ['known already', { read: false }, 'no_access', 'unknown'],
+  ] as const)(
+    'leaves a photo kept back with the access to the message about that (%s)',
+    async (_, uses, known, answer) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      permission.check.mockResolvedValue(answer);
+      const { result } = renderHook(() =>
+        useSuggestions({
+          quota,
+          permission: { ...permission, permission: known },
+        }),
+      );
+
+      await start(result, {
+        ...request(uses),
+        loadPhoto: () => Promise.reject(new Error('not found')),
+      });
+
+      expect(permission.check).toHaveBeenCalledTimes(uses.read ? 1 : 0);
+      expect(result.current.sources).toEqual({ similar: IDLE, read: IDLE });
+      expect(askForSuggestion).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still says that a photo would not load where only a switch is off', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    permission.check.mockResolvedValue('owner_off');
+    const { result } = render();
+
+    await start(result, {
+      ...request(),
+      loadPhoto: () => Promise.reject(new Error('not found')),
+    });
+
+    const failure = { kind: 'failed', failure: 'photo_not_loaded' };
+    expect(result.current.sources).toEqual({ similar: failure, read: failure });
+  });
+
   it('asks neither source once left while the photo loads', async () => {
     const loaded = Promise.withResolvers<File>();
     const { result, unmount } = render();
@@ -290,7 +330,7 @@ describe('useSuggestions', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it.each(['off', 'owner_off', 'adder_off', 'no_photo', 'no_access'] as const)(
+  it.each(['off', 'owner_off', 'no_access'] as const)(
     'sends no photo when it turns out to be refused (%s), and goes on comparing',
     async (blocker) => {
       permission.check.mockResolvedValue(blocker);

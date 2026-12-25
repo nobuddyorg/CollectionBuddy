@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   readSuggestionPermission,
-  type PermissionQuestion,
   type SuggestionPermission,
 } from '../../data/suggestionOptIn';
 import type { ReadResult } from '../../lib/pages';
@@ -25,18 +24,11 @@ const pending = () => {
   vi.mocked(readSuggestionPermission).mockReturnValueOnce(answer.promise);
   return answer;
 };
-const render = (
-  initialProps: PermissionQuestion & { enabled: boolean } = {
-    categoryId: 'coins',
-    enabled: true,
-  },
-) =>
+const render = (initialProps = { categoryId: 'coins', enabled: true }) =>
   renderHook(
-    ({ enabled, ...question }) => useSuggestionPermission(question, enabled),
+    ({ categoryId, enabled }) => useSuggestionPermission(categoryId, enabled),
     { initialProps },
   );
-const FRONT = { categoryId: 'coins', photoId: 'front', enabled: true };
-const BACK = { ...FRONT, photoId: 'back' };
 
 beforeEach(() => {
   vi.mocked(readSuggestionPermission).mockReset();
@@ -60,9 +52,7 @@ describe('useSuggestionPermission', () => {
     expect(result.current.permission).toBe('unknown');
 
     await waitFor(() => expect(result.current.permission).toBe('owner_off'));
-    expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith({
-      categoryId: 'coins',
-    });
+    expect(readSuggestionPermission).toHaveBeenCalledExactlyOnceWith('coins');
   });
 
   it('answers a check with what holds now, and shows it', async () => {
@@ -112,69 +102,8 @@ describe('useSuggestionPermission', () => {
 
     rerender({ categoryId: 'stamps', enabled: true });
 
-    expect(readSuggestionPermission).toHaveBeenLastCalledWith({
-      categoryId: 'stamps',
-    });
+    expect(readSuggestionPermission).toHaveBeenLastCalledWith('stamps');
     await act(async () => {});
-  });
-});
-
-describe('useSuggestionPermission for a stored photo', () => {
-  it.each(['adder_off', 'no_photo'] as const)(
-    'asks about another photo once it is chosen, and says nothing until answered: %s',
-    async (blocker) => {
-      says(blocker);
-      const { result, rerender } = render(FRONT);
-      await waitFor(() => expect(result.current.permission).toBe(blocker));
-      const answer = pending();
-
-      rerender(BACK);
-
-      expect(readSuggestionPermission).toHaveBeenLastCalledWith({
-        categoryId: 'coins',
-        photoId: 'back',
-      });
-      expect(result.current.permission).toBe('unknown');
-      await act(async () => answer.resolve({ data: 'allowed', error: null }));
-      expect(result.current.permission).toBe('allowed');
-    },
-  );
-
-  it('does not take one photo’s leave for another’s', async () => {
-    const { result, rerender } = render(FRONT);
-    await waitFor(() => expect(result.current.permission).toBe('allowed'));
-    const answer = pending();
-
-    rerender(BACK);
-
-    expect(result.current.permission).toBe('unknown');
-    await act(async () => answer.resolve({ data: 'adder_off', error: null }));
-    expect(result.current.permission).toBe('adder_off');
-  });
-
-  it('goes on saying what stops every photo while another is asked about', async () => {
-    const { result, rerender } = render(FRONT);
-    await act(async () => {});
-    act(() => result.current.markRefused('owner_off'));
-    const answer = pending();
-
-    rerender(BACK);
-
-    expect(result.current.permission).toBe('owner_off');
-    await act(async () => answer.resolve({ data: 'allowed', error: null }));
-    expect(result.current.permission).toBe('allowed');
-  });
-
-  it('drops an answer about the photo chosen before', async () => {
-    const late = pending();
-    const { result, rerender } = render(FRONT);
-    says('adder_off');
-
-    rerender(BACK);
-    await waitFor(() => expect(result.current.permission).toBe('adder_off'));
-    await act(async () => late.resolve({ data: 'allowed', error: null }));
-
-    expect(result.current.permission).toBe('adder_off');
   });
 });
 
@@ -184,8 +113,6 @@ describe('isBlocked', () => {
     ['unknown', false],
     ['off', true],
     ['owner_off', true],
-    ['adder_off', true],
-    ['no_photo', true],
     ['no_access', true],
   ])('%s: %s', (permission, blocked) => {
     expect(isBlocked(permission)).toBe(blocked);

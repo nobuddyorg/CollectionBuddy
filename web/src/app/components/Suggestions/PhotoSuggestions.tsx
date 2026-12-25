@@ -22,13 +22,15 @@ import { isBlocked, useSuggestionPermission } from './useSuggestionPermission';
 import { useSuggestionPreference } from './useSuggestionPreference';
 import { useSuggestionQuota } from './useSuggestionQuota';
 
-/** For another photo: a request for the last one, now abandoned, may have counted. */
-function countAfresh({
-  checks,
+/** For another photo: a request for the last one, now abandoned, may have counted, and the owner may have changed their mind. */
+function checkAfresh({
+  checks: { quota, permission },
   noteId,
 }: Pick<PhotoStepProps, 'checks' | 'noteId'>) {
   // Without a note, suggestions from photos are off.
-  if (noteId !== undefined) void checks.quota.refresh();
+  if (noteId === undefined) return;
+  void quota.refresh();
+  void permission.check();
 }
 
 /** A new entry's photo, taken or chosen here first. */
@@ -59,9 +61,7 @@ function NewPhoto({
         }
         onPick={(picked) => {
           onPhotosChange([picked]);
-          countAfresh(step);
-          // The owner may have changed their mind.
-          if (step.noteId !== undefined) void step.checks.permission.check();
+          checkAfresh(step);
         }}
       />
       {note}
@@ -72,14 +72,9 @@ function NewPhoto({
 /** The photos an entry has, one of them read from storage once its suggestions are asked for. */
 function StoredPhotos({
   source: { categoryName, entryId, photos },
-  chosenId,
-  onChoose,
   ...step
-}: PhotoStepProps & {
-  source: StoredPhotoSource;
-  chosenId: string | undefined;
-  onChoose: (id: string) => void;
-}) {
+}: PhotoStepProps & { source: StoredPhotoSource }) {
+  const [chosenId, setChosenId] = useState(photos[0].id);
   const chosen = chosenPhoto(photos, chosenId);
   const { id, pathFull } = chosen;
   const isOnlyOne = photos.length === 1;
@@ -90,8 +85,8 @@ function StoredPhotos({
           photos={photos}
           chosenId={id}
           onChoose={(photoId) => {
-            onChoose(photoId);
-            countAfresh(step);
+            setChosenId(photoId);
+            checkAfresh(step);
           }}
         />
       )}
@@ -121,18 +116,7 @@ function Panel({
   const { t } = useI18n();
   const panel = useRef<HTMLFieldSetElement>(null);
   const quota = useSuggestionQuota(read);
-  // Kept here, as whether a stored photo may be sent depends on who added it.
-  const [chosenId, setChosenId] = useState(
-    source.kind === 'stored' ? source.photos[0].id : undefined,
-  );
-  const photoId =
-    source.kind === 'stored'
-      ? chosenPhoto(source.photos, chosenId).id
-      : undefined;
-  const permission = useSuggestionPermission(
-    { categoryId: fields.categoryId, photoId },
-    read,
-  );
+  const permission = useSuggestionPermission(fields.categoryId, read);
   // The lookup goes on when the model may not be asked.
   const stopped =
     isBlocked(permission.permission) || quota.quota.kind === 'spent';
@@ -175,12 +159,7 @@ function Panel({
       {source.kind === 'new' ? (
         <NewPhoto {...step} source={source} />
       ) : (
-        <StoredPhotos
-          {...step}
-          source={source}
-          chosenId={chosenId}
-          onChoose={setChosenId}
-        />
+        <StoredPhotos {...step} source={source} />
       )}
     </fieldset>
   );

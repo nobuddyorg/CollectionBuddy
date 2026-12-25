@@ -95,8 +95,8 @@ can be granted access, and it is read-only until you say otherwise.
   you, as does taking edit access away again. They can get
   [suggestions from a photo](#get-suggestions-from-a-photo) there only while you
   have **AI suggestions from photos** on as well; the category's name and up to
-  100 of its tags then go to Cloudflare with the photo. That is one of theirs or
-  one already stored there, if whoever added it has the setting on as well.
+  100 of its tags then go to Cloudflare with the photo, a new one or one already
+  stored there.
 - **Expiry**: access ends at the end of the chosen day. Blank means no expiry.
 - **Revoke**: trash icon beside the email in the shared-with list, confirm.
   Access ends at once. **Undo** in the confirmation shares it again with the
@@ -216,21 +216,18 @@ The setting is off until you tick it. It belongs to your account, so ticking or
 unticking it once is enough for every device you sign in on. If the menu says
 that the setting is not loaded, it counts as off until **Try again** works.
 
-**In a shared category** a photo is sent only if you and the owner both have the
-setting on. If the owner has not, the form says so and sends no photo; you can
-still give the item its photo and fill in the rest yourself. The other way
+**In a shared category** you can send a photo only if you and the owner both have
+the setting on. If the owner has not, the form says so and sends no photo; you
+can still give the item its photo and fill in the rest yourself. The other way
 round, while you have it on, people you let edit a category of yours can send
 photos from there, together with the category's name and tags. Someone who may
 only view a category has no form there, and so can send nothing.
 
-A photo already in an item is sent only if **whoever added it** has the setting
-on as well. If not, the form says that someone else added it and sends nothing;
-with several photos you can choose another one. So a photo you add, to a
-category of yours or one shared with you, is not sent while you have the setting
-off. It stays yours in this respect when someone else crops, turns or adjusts
-it; only one they had edited before the app kept track of this (December 2026)
-counts as theirs. Whoever may edit the category can tell from that message that you have it
-off.
+**The owner's setting decides for every photo there**, whoever added it. So a
+photo you add to a category someone shared with you can be sent when its owner
+and whoever presses **AI suggestions** have the setting on, even while yours is
+off. If you do not want that, keep the photo out of that category, delete it there
+or ask its owner.
 
 With **Look up by photo** ticked ([below](#do-i-already-have-this)), the button
 also compares the photo with this collection and offers the tags and the place

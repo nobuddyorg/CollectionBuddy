@@ -1,20 +1,58 @@
 import { randomUUID } from 'node:crypto';
 
-import { fileEntry } from '../collectors';
+import { adminApi, BUCKET, fileEntry, freshCollector } from '../collectors';
+import { SEED } from '../fixtures';
 import { expect, test } from '../test';
-import { anonApi, apiAs, expiredWindow, share, unshare } from './helpers';
 import {
-  collectionsWithSwitchesOn,
-  newCollection,
-  newCollectors,
-  removeAccounts,
-  setSwitch,
-} from './suggestionAccounts';
+  anonApi,
+  apiAs,
+  expiredWindow,
+  probeObject,
+  share,
+  unshare,
+} from './helpers';
 
 const ACCOUNT_LIMIT = 150;
 
+// New accounts each time: a count outlasts a run, and deleting the account is what takes it back.
+async function newCollectors() {
+  const collector = (role: string) =>
+    freshCollector(
+      `e2e-suggest-${role}-${randomUUID()}@collectionbuddy.test`,
+      SEED.accountDeletion.password,
+    );
+  return { owner: await collector('owner'), other: await collector('other') };
+}
+
+async function removeAccounts(accounts: { userId: string }[]) {
+  for (const { userId } of accounts) {
+    const { error } = await adminApi().auth.admin.deleteUser(userId);
+    if (error) throw error;
+  }
+}
+
 const takeSuggestion = (token: string, categoryId: string) =>
   apiAs(token).rpc('take_suggestion', { cat_id: categoryId });
+
+type Account = { token: string; userId: string };
+
+async function setSwitch({ token, userId }: Account, on: boolean) {
+  const optIns = apiAs(token).from('suggestion_opt_ins');
+  const { error } = on
+    ? await optIns.insert({ user_id: userId })
+    : await optIns.delete().eq('user_id', userId);
+  if (error) throw error;
+}
+
+async function newCollection({ token }: Account, name: string) {
+  const { data, error } = await apiAs(token)
+    .from('categories')
+    .insert({ name })
+    .select('id')
+    .single<{ id: string }>();
+  if (error) throw error;
+  return data.id;
+}
 
 /** What stands between `token` and sending a photo: as the app is told beforehand, and as the function is. */
 async function blockerFor(token: string, categoryId: string) {
@@ -38,6 +76,16 @@ async function readableCounts(token: string) {
     .select('user_id, used');
   if (error) throw error;
   return data;
+}
+
+/** A collection of each account's own, its switch on. */
+async function collectionsWithSwitchesOn(...accounts: Account[]) {
+  const ids: string[] = [];
+  for (const account of accounts) {
+    await setSwitch(account, true);
+    ids.push(await newCollection(account, 'suggestions'));
+  }
+  return ids;
 }
 
 test.describe('a photo from a shared collection', () => {
@@ -75,6 +123,49 @@ test.describe('a photo from a shared collection', () => {
         { user_id: editor.userId, used: 1 },
       ]);
     } finally {
+      await removeAccounts([owner, editor]);
+    }
+  });
+
+  test('that an editor added goes by the owner’s switch, not by the editor’s', async () => {
+    const { owner, other: editor } = await newCollectors();
+    let path: string | undefined;
+
+    try {
+      const categoryId = await newCollection(owner, 'editor-added');
+      const itemId = await fileEntry(apiAs(owner.token), {
+        categoryId,
+        fields: { title: 'Added by an editor' },
+      });
+      await share({
+        token: owner.token,
+        categoryId,
+        invitedEmail: editor.email,
+        role: 'editor',
+      });
+      path = `${editor.userId}/${itemId}/${randomUUID()}.webp`;
+      const { error: uploadError } = await apiAs(editor.token)
+        .storage.from(BUCKET)
+        .upload(path, probeObject());
+      expect(uploadError).toBeNull();
+      const { error: rowError } = await apiAs(editor.token)
+        .from('images')
+        .insert({ item_id: itemId, path_full: path });
+      expect(rowError).toBeNull();
+
+      await setSwitch(owner, true);
+      const { error: readError } = await apiAs(owner.token)
+        .storage.from(BUCKET)
+        .download(path);
+      expect(readError).toBeNull();
+      expect(await blockerFor(owner.token, categoryId)).toBeNull();
+
+      await setSwitch(owner, false);
+      await setSwitch(editor, true);
+      expect(await blockerFor(owner.token, categoryId)).toBe('off');
+      expect(await blockerFor(editor.token, categoryId)).toBe('owner_off');
+    } finally {
+      if (path) await adminApi().storage.from(BUCKET).remove([path]);
       await removeAccounts([owner, editor]);
     }
   });

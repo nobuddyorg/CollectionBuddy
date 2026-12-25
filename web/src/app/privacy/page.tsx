@@ -122,6 +122,7 @@ export default function PrivacyPage() {
           <li>{t('privacy.purpose_sharing')}</li>
           <li>{t('privacy.purpose_security')}</li>
           <li>{t('privacy.purpose_suggestions')}</li>
+          <li>{t('privacy.purpose_suggestions_shared')}</li>
         </List>
         <p>{t('privacy.purpose_required')}</p>
         <p>{t('privacy.purpose_none')}</p>
