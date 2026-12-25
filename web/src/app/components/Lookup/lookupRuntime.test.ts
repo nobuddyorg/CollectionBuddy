@@ -9,7 +9,6 @@ import {
 } from '../../data/fingerprints';
 import { createSignedUrls, downloadImageObject } from '../../data/images';
 import {
-  isFingerprintModelCached,
   openFingerprinter,
   preloadFingerprintModel,
 } from '../../lib/fingerprint';
@@ -26,7 +25,6 @@ vi.mock('../../lib/fingerprint', () => ({
   FINGERPRINT_MODEL: 'test-model',
   openFingerprinter: vi.fn(),
   preloadFingerprintModel: vi.fn(),
-  isFingerprintModelCached: vi.fn(),
 }));
 vi.mock('../../data/fingerprints', () => ({
   findSimilarEntries: vi.fn(),
@@ -99,9 +97,8 @@ afterEach(() => {
 });
 
 describe('the lookup chunk', () => {
-  it('carries the model preload and cache check with it', () => {
+  it('carries the model preload with it', () => {
     expect(runtime.preloadFingerprintModel).toBe(preloadFingerprintModel);
-    expect(runtime.isFingerprintModelCached).toBe(isFingerprintModelCached);
   });
 });
 

@@ -5,17 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CutoutProgress } from '../../lib/backgroundRemoval';
 
-const { preloadSegmentationModel, isSegmentationModelCached } = vi.hoisted(
-  () => ({
-    preloadSegmentationModel: vi.fn(),
-    isSegmentationModelCached: vi.fn(),
-  }),
-);
+const { preloadSegmentationModel, isModelCached } = vi.hoisted(() => ({
+  preloadSegmentationModel: vi.fn(),
+  isModelCached: vi.fn(),
+}));
 vi.mock('./load', () => ({
   loadBackgroundRemoval: async () => ({
     preloadSegmentationModel,
-    isSegmentationModelCached,
   }),
+}));
+vi.mock('../../lib/modelCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/modelCache')>()),
+  isModelCached,
 }));
 
 // Module state: each test loads a fresh copy, as a fresh page would.
@@ -26,7 +27,7 @@ async function freshPreload() {
 
 beforeEach(() => {
   preloadSegmentationModel.mockReset();
-  isSegmentationModelCached.mockReset();
+  isModelCached.mockReset();
 });
 
 afterEach(() => {
@@ -34,12 +35,12 @@ afterEach(() => {
 });
 
 describe('model preload', () => {
-  it('is idle until someone asks for it', async () => {
+  it('downloads nothing by itself, nor offers to before the cache was looked at', async () => {
     const { usePreloadState } = await freshPreload();
 
     const { result } = renderHook(() => usePreloadState());
 
-    expect(result.current).toEqual({ status: 'idle' });
+    expect(result.current).toEqual({ status: 'checking' });
     expect(preloadSegmentationModel).not.toHaveBeenCalled();
   });
 
@@ -132,18 +133,18 @@ describe('model preload', () => {
     );
   });
 
-  it('renders idle on the server', async () => {
+  it('renders as still checking on the server', async () => {
     const { usePreloadState } = await freshPreload();
     function Probe() {
       return <span>{usePreloadState().status}</span>;
     }
 
-    expect(renderToString(<Probe />)).toContain('idle');
+    expect(renderToString(<Probe />)).toContain('checking');
   });
 
   describe('a model cached before this page loaded', () => {
     it('reads as ready without downloading it again', async () => {
-      isSegmentationModelCached.mockResolvedValue(true);
+      isModelCached.mockResolvedValue(true);
       const { detectCachedModel, usePreloadState } = await freshPreload();
       const { result } = renderHook(() => usePreloadState());
 
@@ -151,10 +152,14 @@ describe('model preload', () => {
 
       expect(result.current).toEqual({ status: 'ready' });
       expect(preloadSegmentationModel).not.toHaveBeenCalled();
+      expect(isModelCached).toHaveBeenCalledWith({
+        url: `${location.origin}/models/isnet-general-use-fp16.onnx`,
+        cache: 'cb-segmentation-model',
+      });
     });
 
     it('leaves the download to be offered when nothing is cached', async () => {
-      isSegmentationModelCached.mockResolvedValue(false);
+      isModelCached.mockResolvedValue(false);
       const { detectCachedModel, usePreloadState } = await freshPreload();
       const { result } = renderHook(() => usePreloadState());
 
@@ -166,7 +171,7 @@ describe('model preload', () => {
     it('turns a failed download ready once a cut-out has cached the model', async () => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       preloadSegmentationModel.mockRejectedValue(new Error('offline'));
-      isSegmentationModelCached.mockResolvedValue(true);
+      isModelCached.mockResolvedValue(true);
       const { detectCachedModel, preloadModel, usePreloadState } =
         await freshPreload();
       const { result } = renderHook(() => usePreloadState());
@@ -195,13 +200,53 @@ describe('model preload', () => {
       await done;
       await detectCachedModel();
 
-      expect(isSegmentationModelCached).not.toHaveBeenCalled();
+      expect(isModelCached).not.toHaveBeenCalled();
+    });
+
+    it('keeps saying a download failed while nothing is cached', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      preloadSegmentationModel.mockRejectedValue(new Error('offline'));
+      isModelCached.mockResolvedValue(false);
+      const { detectCachedModel, preloadModel, usePreloadState } =
+        await freshPreload();
+      const { result } = renderHook(() => usePreloadState());
+      await act(() => preloadModel());
+
+      await act(() => detectCachedModel());
+
+      expect(result.current).toEqual({ status: 'failed' });
+    });
+
+    it('leaves alone a download that started while it looked', async () => {
+      let answer: (cached: boolean) => void = () => {};
+      isModelCached.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      preloadSegmentationModel.mockReturnValue(new Promise<void>(() => {}));
+      const { detectCachedModel, preloadModel, usePreloadState } =
+        await freshPreload();
+      const { result } = renderHook(() => usePreloadState());
+      const looked = detectCachedModel();
+      act(() => void preloadModel());
+
+      await act(async () => {
+        answer(true);
+        await looked;
+      });
+
+      expect(result.current).toEqual({
+        status: 'downloading',
+        loaded: 0,
+        total: 0,
+      });
     });
 
     it('logs a check that fails and keeps offering the download', async () => {
-      const error = new Error('chunk failed to load');
+      const error = new Error('cache could not be read');
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-      isSegmentationModelCached.mockRejectedValue(error);
+      isModelCached.mockRejectedValue(error);
       const { detectCachedModel, usePreloadState } = await freshPreload();
       const { result } = renderHook(() => usePreloadState());
 

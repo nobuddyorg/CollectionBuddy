@@ -21,10 +21,7 @@ import {
   type LookupResult,
 } from './lookupResult';
 
-export {
-  isFingerprintModelCached,
-  preloadFingerprintModel,
-} from '../../lib/fingerprint';
+export { preloadFingerprintModel } from '../../lib/fingerprint';
 
 // More than a result shows, so a near-duplicate of another entry cannot crowd the true one out of the cut.
 const CANDIDATES = 12;

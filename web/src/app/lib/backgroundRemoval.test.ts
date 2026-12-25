@@ -3,13 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CutoutReply, CutoutRequest } from './backgroundRemovalJob';
 import {
-  segmentationModelUrl,
   removeBackground,
   cropToObject,
   NoObjectFoundError,
   preloadSegmentationModel,
-  isSegmentationModelCached,
 } from './backgroundRemoval';
+import { segmentationModel } from './modelFiles';
 
 /** Stands in for the module worker: records what the page asks and answers with whatever the test replies. */
 class FakeWorker {
@@ -53,37 +52,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
-});
-
-describe('segmentationModelUrl', () => {
-  it("serves the model from the site's own models folder, under its base path", () => {
-    vi.stubEnv('NEXT_PUBLIC_SEGMENTATION_MODEL_PATH', '');
-    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', '/CollectionBuddy');
-
-    expect(segmentationModelUrl()).toBe(
-      `${location.origin}/CollectionBuddy/models/isnet-general-use-fp16.onnx`,
-    );
-  });
-
-  it('serves it from the site root without a base path', () => {
-    vi.stubEnv('NEXT_PUBLIC_SEGMENTATION_MODEL_PATH', '');
-    vi.stubEnv('NEXT_PUBLIC_BASE_PATH', undefined);
-
-    expect(segmentationModelUrl()).toBe(
-      `${location.origin}/models/isnet-general-use-fp16.onnx`,
-    );
-  });
-
-  it('serves it from NEXT_PUBLIC_SEGMENTATION_MODEL_PATH when that is set', () => {
-    vi.stubEnv(
-      'NEXT_PUBLIC_SEGMENTATION_MODEL_PATH',
-      'https://assets.example.test/cb/',
-    );
-
-    expect(segmentationModelUrl()).toBe(
-      'https://assets.example.test/cb/isnet-general-use-fp16.onnx',
-    );
-  });
 });
 
 describe('removeBackground', () => {
@@ -241,7 +209,7 @@ describe('cropToObject', () => {
       {
         kind: 'crop-to-object',
         file: photo,
-        modelUrl: segmentationModelUrl(),
+        modelUrl: segmentationModel().url,
         maxSide: 2048,
         minFillRatio: 0.985,
         margin: 0.08,
@@ -319,16 +287,5 @@ describe('preloadSegmentationModel', () => {
     lastWorker().reply({ kind: 'failed', message: 'Error: HTTP 404' });
 
     await expect(pending).rejects.toThrow('HTTP 404');
-  });
-});
-
-describe('isSegmentationModelCached', () => {
-  it('looks the model up under the URL cut-outs download it from', async () => {
-    const match = vi.fn(async () => new Response('model'));
-    vi.stubGlobal('caches', { open: vi.fn(async () => ({ match })) });
-
-    expect(await isSegmentationModelCached()).toBe(true);
-    expect(match).toHaveBeenCalledWith(segmentationModelUrl());
-    expect(FakeWorker.created).toEqual([]);
   });
 });

@@ -25,6 +25,16 @@ function control(state: ModelDownloadState, onDownload = vi.fn()) {
 }
 
 describe('ModelDownloadControl', () => {
+  it('offers nothing until it is known whether the model is already here', () => {
+    const { rerender } = render(control({ status: 'checking' }));
+    expect(screen.queryByRole('button')).toBeNull();
+
+    rerender(control({ status: 'idle' }));
+    expect(
+      screen.getByRole('button', { name: 'Download model now' }),
+    ).toBeEnabled();
+  });
+
   it('keeps the focus it was pressed with through the whole download', async () => {
     const onDownload = vi.fn();
     const { rerender } = render(control({ status: 'idle' }, onDownload));

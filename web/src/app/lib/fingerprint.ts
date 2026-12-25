@@ -1,10 +1,6 @@
-import { modelFileUrl } from './env';
 import type { FingerprintReply, FingerprintRequest } from './fingerprintJob';
 import type { PhotoView } from './fingerprintTensor';
-import { FINGERPRINT_MODEL_CACHE, isModelCached } from './modelCache';
-
-// Renamed with the model: a new file name is what retires the copy browsers cached (modelCache.ts).
-const MODEL_FILE = 'dinov2-small-int8.onnx';
+import { fingerprintModel } from './modelFiles';
 
 /** The `image_embeddings.model` this build writes and compares; only fingerprints of one model are comparable. */
 export const FINGERPRINT_MODEL = 'dinov2-small-int8';
@@ -15,11 +11,6 @@ type Options = {
   onProgress?: (progress: DownloadProgress) => void;
   signal?: AbortSignal;
 };
-
-/** Where the fingerprint model is served from: the folder every model shares (env.ts). */
-export function fingerprintModelUrl(): string {
-  return modelFileUrl(MODEL_FILE, document.baseURI);
-}
 
 type Final = Exclude<FingerprintReply, { kind: 'progress' }>;
 
@@ -75,7 +66,7 @@ export function openFingerprinter({ onProgress, signal }: Options = {}) {
       const reply = await inTurn({
         kind: 'fingerprint',
         file,
-        modelUrl: fingerprintModelUrl(),
+        modelUrl: fingerprintModel().url,
         view,
       });
       if (reply.kind === 'fingerprint') return reply.fingerprint;
@@ -85,7 +76,7 @@ export function openFingerprinter({ onProgress, signal }: Options = {}) {
     async preload(): Promise<void> {
       const reply = await inTurn({
         kind: 'preload-fingerprint',
-        modelUrl: fingerprintModelUrl(),
+        modelUrl: fingerprintModel().url,
       });
       if (reply.kind !== 'fingerprint-preloaded') throw failure(reply);
     },
@@ -110,12 +101,4 @@ export async function preloadFingerprintModel(
   } finally {
     fingerprinter.close();
   }
-}
-
-/** Whether this browser already cached the model, from a preload or an earlier lookup. */
-export function isFingerprintModelCached(): Promise<boolean> {
-  return isModelCached({
-    url: fingerprintModelUrl(),
-    cache: FINGERPRINT_MODEL_CACHE,
-  });
 }
