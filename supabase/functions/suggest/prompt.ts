@@ -10,6 +10,7 @@ const EXAMPLES = {
   de: {
     castle: 'Schloss',
     lake: 'See',
+    bird: 'Vogel',
     silver: 'Silber',
     gold: 'Gold',
     silverColoured: 'silberfarben',
@@ -20,6 +21,7 @@ const EXAMPLES = {
   en: {
     castle: 'castle',
     lake: 'lake',
+    bird: 'bird',
     silver: 'silver',
     gold: 'gold',
     silverColoured: 'silver-coloured',
@@ -32,7 +34,7 @@ const EXAMPLES = {
 /** Asked for from the photograph first: told to prefer EXISTING_TAGS, the model took one of them and stopped. */
 function tagsRule(language: Language) {
   const word = EXAMPLES[language];
-  return `2 to 5 ${LANGUAGE_NAME[language]} keywords, each a single everyday noun, that a collector could also put on other items of COLLECTION to group them. In this order: 1. what is depicted, by its everyday kind, even if the title names it (a named castle is also "${word.castle}", a named lake also "${word.lake}"); 2. the metal or material it looks made of, named as exactly as its colour allows in one plain noun ("${word.silver}" or "${word.gold}", never "${word.silverColoured}" or just "${word.metal}"), if the item is of metal, wood, glass, stone or fabric; 3. the country of the named place, only if you are certain of it; 4. a theme or period, only if obvious. Find these on the photograph first. Then, where an entry of EXISTING_TAGS means the same as one of them, use its spelling. Never add an existing tag for any other reason: most of them belong to other items. No background colour, nothing like "${word.old}" or "${word.round}", never the kind of item that COLLECTION already says, no duplicates.`;
+  return `exactly 5 different ${LANGUAGE_NAME[language]} keywords, each a single everyday noun, that a collector could also put on other items of COLLECTION to group them. In this order: 1. what is depicted, by its everyday kind, even if the title names it (a named castle is also "${word.castle}", a named lake also "${word.lake}"); 2. the metal or material it looks made of, named as exactly as its colour allows in one plain noun ("${word.silver}" or "${word.gold}", never "${word.silverColoured}" or just "${word.metal}"), if the item is of metal, wood, glass, stone or fabric; 3. the country of the named place, only if you are certain of it; 4. until there are 5: a wider kind the motif belongs to (a stork is also a ${word.bird}), another thing clearly visible on the item, its theme, its period. The collector picks from them, so each must be true of this item; give fewer only if you cannot make out what the item shows. Find these on the photograph first. Then, where an entry of EXISTING_TAGS means the same as one of them, use its spelling. Never add an existing tag for any other reason: most of them belong to other items. No background colour, nothing like "${word.old}" or "${word.round}", never the kind of item that COLLECTION already says, no duplicates.`;
 }
 
 // Measured on real photographs; a reworded line needs measuring again.

@@ -192,7 +192,7 @@ describe('a suggestion', () => {
     const system = askedOfModel().messages[0].content;
     expect(system).toContain(`a short name in ${name},`);
     expect(system).toContain(`further names in ${name} `);
-    expect(system).toContain(`2 to 5 ${name} keywords`);
+    expect(system).toContain(`exactly 5 different ${name} keywords`);
     expect(system).toContain(metals);
     expect(system).toContain(`map search, in ${name}.`);
     expect(system).toContain('copied exactly in their original language');

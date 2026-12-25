@@ -342,20 +342,20 @@ A medal with a stork and a coat of arms can be filed under either, and only its 
 
 ## Why the model chooses tags before it looks at the existing ones
 
-A silver medal of Lichtenstein Castle was offered one tag, "schwarz", because its collection already had that tag; in a new collection the same photo got better ones. The prompt then said to use an existing tag wherever one fits and to add a new one only if none does, and the model took one that half fitted and stopped. Now it finds motif, material, country and theme on the photo first, and the existing tags only settle how a word is spelled.
+A silver medal of Lichtenstein Castle was offered one tag, "schwarz", because its collection already had that tag; in a new collection the same photo got better ones. The prompt then said to use an existing tag wherever one fits and to add a new one only if none does, and the model took one that half fitted and stopped. Now it finds motif, material and country on the photo first and fills up to five with a wider kind, a detail or a theme; the existing tags only settle how a word is spelled. Five, because the person picks: a tag too many costs a glance, a missing one has to be typed.
 
 Measured on 25 December 2026 on ten photos the owner took or picked, with a short list of existing tags, "schwarz" among them; one typical run each:
 
 | Photo | Before | Now |
 | --- | --- | --- |
-| Lichtenstein Castle | Schloss | Schloss, Silber, Deutschland |
-| Krimml Waterfalls | Wasserfall | Wasserfall, Gold, Österreich |
-| Strasbourg Cathedral | Kathedrale | Kathedrale, Gold, Frankreich |
-| Stork of Alsace | Tier | Storch, Gold, Frankreich |
+| Lichtenstein Castle | Schloss | Schloss, Silber, Deutschland, Gebäude, Architektur |
+| Krimml Waterfalls | Wasserfall | Wasserfall, Gold, Österreich, Natur, Landschaft |
+| Strasbourg Cathedral | Kathedrale | Kathedrale, Gold, Frankreich, Architektur, Sakralbau |
+| Stork of Alsace | Tier | Storch, Gold, Vogel, Wappen |
 
 - **The examples are in the answer's language.** The model copies their spelling: with English ones, German tags came back as "silber".
 - **"Gold" means the colour.** A photo cannot tell gilding from gold, and a collector who filters by it wants what looks golden. It is a suggestion to tap, not an appraisal.
-- **It varies from run to run.** The country is missing now and then, and a motif the model cannot make out still gets a wrong tag or none.
+- **It varies from run to run.** Four come instead of five now and then, mostly without the country, and an item the model cannot make out still gets a wrong tag or none.
 - **A small penalty on repetition keeps a worn inscription from running away.** With the longer prompt, a museum's Byzantine coin made the model repeat one character until the answer was cut off, in 5 runs of 8; with the earlier prompt in none of 8, and with `frequency_penalty` 0.3 in none of 12. The inscriptions of the other photos were read as before.
 - **A blank tag is dropped, not the answer.** The model sometimes ends its list with one, and a strict check used to throw away the rest with it.
 
