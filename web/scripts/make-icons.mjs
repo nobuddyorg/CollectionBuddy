@@ -11,7 +11,7 @@ const sourceWidth = source.readUInt32BE(16);
 const sourceHeight = source.readUInt32BE(20);
 const aspect = sourceWidth / sourceHeight;
 
-// `themeColor` in layout.tsx / manifest `background_color`; opaque because iOS composites a transparent icon onto black.
+// `THEME_COLORS` in layout.tsx / manifest `background_color`; opaque because iOS composites a transparent icon onto black.
 const PAPER = '#f4f3ef';
 
 // A maskable icon may be cropped to the inner 80% circle, so the artwork's diagonal is what has to fit.

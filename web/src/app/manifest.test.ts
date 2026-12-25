@@ -18,6 +18,7 @@ const manifest = JSON.parse(
   start_url: string;
   icons: ManifestIcon[];
   background_color?: string;
+  theme_color?: string;
 };
 
 // A PNG's IHDR sits at a fixed offset, so the real dimensions need no decoder dependency.
@@ -74,5 +75,10 @@ describe('site.webmanifest', () => {
   // Without one the splash screen is drawn on white, not the paper the icon sits on.
   it('names the background the splash screen is drawn on', () => {
     expect(manifest.background_color).toBe('#f4f3ef');
+  });
+
+  // Chrome on Android paints the navigation bar with it, day and night; the theme-color tags in layout.tsx know both.
+  it('names no theme color, so the navigation bar of the installed app follows the phone', () => {
+    expect(manifest).not.toHaveProperty('theme_color');
   });
 });

@@ -30,6 +30,5 @@
     }
   ],
   "display": "standalone",
-  "background_color": "#f4f3ef",
-  "theme_color": "#f4f3ef"
+  "background_color": "#f4f3ef"
 }
