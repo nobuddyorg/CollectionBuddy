@@ -477,7 +477,8 @@ and closes with its **×** button there:
   first visit, German if it is set to neither, then remembered. Dates and
   sizes are written the way the chosen language writes them.
 - **Appearance** (_Darstellung_): System / Light / Dark. System follows your
-  OS setting live. Light or Dark overrides it until you switch back.
+  OS setting live. Light or Dark overrides it until you switch back; the
+  phone's own bars above and below the installed app keep to the OS setting.
 - **Photo background** (_Fotohintergrund_): Theme / Black / White, what shows
   through a photo's transparent parts, a cut-out's background say. Theme keeps
   the theme's own surface; Black or White is the same in both themes. Photos
