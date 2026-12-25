@@ -174,6 +174,15 @@ test.describe('suggestions for an entry that exists', () => {
       await expect(card.locators.tags).toHaveText(['Kaiserreich', 'Silber']);
       await expect(card.locators.description).toHaveText('5 MARK / 1913');
       await expect(card.locators.images).toHaveCount(2);
+
+      // What the entry has already is not on offer, and the form says why.
+      await card.do.edit();
+      await suggestions.do.suggest();
+      await expect(suggestions.locators.status).toContainText(
+        'The entry already has the suggested place.',
+      );
+      await expect(places).toHaveCount(0);
+      await app.form.do.cancel();
     } finally {
       await removeEntriesTitled(title);
     }

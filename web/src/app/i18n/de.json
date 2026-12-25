@@ -410,6 +410,8 @@
     "all_used": "Alle Vorschläge sind übernommen.",
     "nothing_new": "Zu diesem Foto gibt es keine neuen Vorschläge.",
     "nothing": "Zu diesem Foto gibt es keine Vorschläge.",
+    "title_matches": "Der vorgeschlagene Titel steht schon im Eintrag.",
+    "place_matches": "Der vorgeschlagene Ort steht schon im Eintrag.",
     "choose_title": "Titel – wähle einen aus",
     "choose_place": "Ort – wähle einen aus",
     "replace_title": "Titel ersetzen",

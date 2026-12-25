@@ -152,6 +152,10 @@ function sortedByUse(
   return { ...sorted, filling: others };
 }
 
+/** Whether the text on the item is only one of `titles`, printed on one line or on several. */
+const saysOnlyTitle = (text: string, titles: string[]) =>
+  isAmong(text.replaceAll(' / ', ' '), titles);
+
 /** The value a tap replaced, unless the form has it again. */
 const toGoBackTo = (before: string, own: string) =>
   isAmong(before, [own]) ? '' : before;
@@ -191,10 +195,40 @@ export function chipsLeft(
       .slice(0, MAX_TAGS - form.tags.length),
     texts: offered.texts.filter(
       (text) =>
+        !saysOnlyTitle(text, [form.title, taken.title]) &&
         !form.description.includes(text) &&
         !taken.description.includes(text) &&
         withText(form.description, text).length <= MAX_DESCRIPTION_LENGTH,
     ),
+  };
+}
+
+/** Whether a suggested title or place is the form's own, with nothing about that field on offer to show it. */
+export type Matches = { title: boolean; place: boolean };
+
+export function matchesOf({
+  offered,
+  chips,
+  form,
+  taken,
+}: {
+  offered: Offer;
+  /** What is left of it. */
+  chips: Chips;
+  form: FormFields;
+  taken: FormFields;
+}): Matches {
+  return {
+    title:
+      isAmong(form.title, offered.titles) &&
+      !taken.title &&
+      !chips.previousTitle &&
+      chips.replacingTitles.length === 0,
+    place:
+      isAmong(form.place, offered.places) &&
+      !taken.place &&
+      !chips.previousPlace &&
+      chips.replacingPlaces.length === 0,
   };
 }
 
@@ -298,10 +332,13 @@ export function withTaken(
 
 /** The form with everything taken that replaces nothing: the first name and the first place where there are several. */
 export function withAll(form: FormFields, chips: Chips): FormFields {
+  const title = chips.titles.at(0) ?? form.title;
   return {
-    title: chips.titles.at(0) ?? form.title,
+    title,
     place: chips.places.at(0) ?? form.place,
     tags: [...form.tags, ...chips.tags.map(({ tag }) => tag)],
-    description: chips.texts.reduce(withText, form.description),
+    description: chips.texts
+      .filter((text) => !saysOnlyTitle(text, [title]))
+      .reduce(withText, form.description),
   };
 }

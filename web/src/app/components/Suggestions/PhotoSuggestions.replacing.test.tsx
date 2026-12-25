@@ -78,6 +78,25 @@ describe('PhotoSuggestions replacing a title or a place', () => {
     expect(places()).toHaveAccessibleDescription('Now: Potsdam');
   });
 
+  it('says that the form has the suggested title and place, and offers no text that repeats the title', async () => {
+    readsSuggestion({ ...WILHELM, text: 'Wilhelm II / 1913' });
+    renderForm({
+      fields: { ...EMPTY, title: 'Wilhelm II 1913', place: 'Berlin' },
+    });
+    await ask();
+
+    expect(status()).toHaveTextContent(
+      'The entry already has the suggested title.',
+    );
+    expect(status()).toHaveTextContent(
+      'The entry already has the suggested place.',
+    );
+    expect(names(screen.getByRole('group', { name: 'Add' }))).toEqual([
+      'Add: Tag: Silver',
+      'Add: Tag: Empire (new)',
+    ]);
+  });
+
   it('adds to an empty field, with several titles as one choice', async () => {
     renderForm();
     await ask();
