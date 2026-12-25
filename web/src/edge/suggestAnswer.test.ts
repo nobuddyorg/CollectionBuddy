@@ -128,6 +128,17 @@ describe('an answer in the shape asked for', () => {
     expect(suggestionFrom(answer, 'Münzen').other_titles).toEqual(['b', 'a']);
   });
 
+  test('loses a blank tag and nothing else', () => {
+    const answer = answerWith({
+      tags: [sure('Boot'), { value: ' ', confidence: 0 }, sure('Gold')],
+    });
+
+    expect(suggestionFrom(answer, 'Münzen')).toMatchObject({
+      title: 'Kaiser Wilhelm II. 1913',
+      tags: ['Boot', 'Gold'],
+    });
+  });
+
   test('may name five tags', () => {
     const answer = answerWith({ tags: [...'abcde'].map(sure) });
 

@@ -6,6 +6,8 @@ import type { CloudflareSettings } from './settings.ts';
 // The one place to change the model; another one also needs its own request body and answer checked.
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MAX_OUTPUT_TOKENS = 700;
+// Without it, a worn inscription can end in one character repeated until the answer is cut off.
+const FREQUENCY_PENALTY = 0.3;
 const TIMEOUT_MS = 30_000;
 
 // developers.cloudflare.com/workers-ai/platform/errors: the free allocation of neurons is used up until midnight UTC.
@@ -38,6 +40,7 @@ const requestBody = (asked: SuggestionRequest) => ({
   },
   chat_template_kwargs: { enable_thinking: false },
   temperature: 0,
+  frequency_penalty: FREQUENCY_PENALTY,
   max_completion_tokens: MAX_OUTPUT_TOKENS,
 });
 

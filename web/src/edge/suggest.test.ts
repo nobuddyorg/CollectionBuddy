@@ -68,6 +68,7 @@ describe('a suggestion', () => {
     expect(asked.messages.map(({ role }) => role)).toEqual(['system', 'user']);
     expect(asked.chat_template_kwargs).toEqual({ enable_thinking: false });
     expect(asked.temperature).toBe(0);
+    expect(asked.frequency_penalty).toBe(0.3);
     expect(asked.max_completion_tokens).toBe(700);
     const field = (value: unknown) => ({
       type: 'object',
@@ -181,9 +182,9 @@ describe('a suggestion', () => {
   });
 
   test.each([
-    ['de', 'German'],
-    ['en', 'English'],
-  ])('is asked for in the language %s', async (language, name) => {
+    ['de', 'German', '"Silber" or "Gold"'],
+    ['en', 'English', '"silver" or "gold"'],
+  ])('is asked for in the language %s', async (language, name, metals) => {
     const { handle, askedOfModel } = suggestFunction();
 
     await handle(suggestionRequest({ language }));
@@ -191,7 +192,8 @@ describe('a suggestion', () => {
     const system = askedOfModel().messages[0].content;
     expect(system).toContain(`a short name in ${name},`);
     expect(system).toContain(`further names in ${name} `);
-    expect(system).toContain(`short ${name} keywords`);
+    expect(system).toContain(`2 to 5 ${name} keywords`);
+    expect(system).toContain(metals);
     expect(system).toContain(`map search, in ${name}.`);
     expect(system).toContain('copied exactly in their original language');
   });
