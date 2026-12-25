@@ -70,6 +70,8 @@ test.describe('the account menu', () => {
       height: 844,
     });
 
+    const close = await account.locators.buttons.close.boundingBox();
+    expect(Math.min(close!.width, close!.height)).toBeGreaterThanOrEqual(48);
     await account.do.close();
     await expect(account()).toBeHidden();
     await expect(account.locators.buttons.open).toBeFocused();

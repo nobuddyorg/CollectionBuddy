@@ -38,14 +38,14 @@ export function PhotoStorage() {
 
   if (state.status === 'failed') {
     return (
-      <p role="alert" className="px-3 py-1 text-xs text-destructive">
+      <p role="alert" className="px-3 pt-1.5 pb-1 text-xs text-destructive">
         {t('photo_storage.load_error')}
       </p>
     );
   }
   const usage = state.status === 'ready' ? state.usage : undefined;
   return (
-    <div className="space-y-1 px-3 pb-1">
+    <div className="space-y-1 px-3 pt-1.5 pb-1 sm:pt-0">
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span id={headingId}>{t('photo_storage.heading')}</span>
         <span

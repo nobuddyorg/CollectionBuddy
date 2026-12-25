@@ -12,8 +12,8 @@ import { useFocusTrap } from '../CenteredModal/useFocusTrap';
 import { useInertBackground } from '../CenteredModal/useInertBackground';
 import { useLockBodyScroll } from '../CenteredModal/useLockBodyScroll';
 import { useTopmostKeydown } from '../CenteredModal/useTopmostKeydown';
-import Icon, { IconType } from '../Icon';
 import type { ImageEntry } from './types';
+import { CloseButton } from '../ui/CloseButton';
 import { StatusSpinner } from '../ui/Spinner';
 import type { PhotoUpload } from '../../data/photoType';
 import { StoredEditControls, StoredEditPreview } from './StoredEditControls';
@@ -187,15 +187,12 @@ export function ModalImage({
         onTouchEnd={onTouchEnd}
       >
         {/* Pinned to the corner: stacked under a max-h-full image it landed past the bottom of the overlay. */}
-        <button
-          data-testid="close-image"
+        <CloseButton
+          testId="close-image"
+          label={t('common.close')}
           onClick={() => void close()}
-          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 w-11 h-11 flex items-center justify-center rounded-sm text-foreground hover:bg-muted transition-colors"
-          title={t('common.close')}
-          aria-label={t('common.close')}
-        >
-          <Icon icon={IconType.Close} className="w-5 h-5" />
-        </button>
+          className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-1.5 z-10"
+        />
 
         {!readOnly && (
           <ViewerTools

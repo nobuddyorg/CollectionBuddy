@@ -47,6 +47,16 @@ describe('Menu', () => {
     expect(screen.queryByTestId('passkey-setting')).toBeNull();
   });
 
+  it('has the title bar of every other window, naming whose account it is', async () => {
+    const { user } = await openMenu();
+    const menu = within(screen.getByTestId('user-menu'));
+
+    expect(menu.getByText('Account menu')).toBeInTheDocument();
+    expect(menu.getByText('collector@example.com')).toBeVisible();
+    await user.click(menu.getByRole('button', { name: 'Close menu' }));
+    expect(screen.queryByTestId('user-menu')).toBeNull();
+  });
+
   it('shows the photo storage used', async () => {
     await openMenu();
 
