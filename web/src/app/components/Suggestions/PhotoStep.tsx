@@ -12,6 +12,7 @@ import { SuggestionChips } from './SuggestionChips';
 import { anyWorking, SuggestionStatus } from './SuggestionStatus';
 import {
   chipsLeft,
+  matchesOf,
   mergeSuggestions,
   progressOf,
   withTaken,
@@ -165,7 +166,11 @@ export function PhotoStep({
           {uses.read ? t('suggestions.sends') : t('suggestions.compares')}
         </p>
       )}
-      <SuggestionStatus sources={sources} progress={progress} />
+      <SuggestionStatus
+        sources={sources}
+        progress={progress}
+        matches={matchesOf({ offered, chips, form, taken })}
+      />
       <SuggestionChips chips={chips} form={form} onFill={take} />
     </div>
   );

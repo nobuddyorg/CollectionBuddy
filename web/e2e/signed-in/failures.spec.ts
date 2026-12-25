@@ -115,12 +115,19 @@ test.describe('when something outside the app fails', () => {
       await page.route('**/storage/v1/object/**', (route) =>
         route.fulfill({ status: 500, json: { message: 'nope' } }),
       );
+      await page.clock.install();
       await card.do.uploadPhoto(PHOTO);
 
       // role=alert: a failed upload is the one kind of toast that interrupts.
       await expect(app.toast()).toContainText('Could not upload this');
       await expect(app.toast()).toHaveAttribute('role', 'alert');
       await expect(card.locators.images).toHaveCount(0);
+
+      // Told until it is closed, not for as long as other messages stay.
+      await page.clock.runFor('01:00');
+      await expect(app.toast.locators.alert).toBeVisible();
+      await app.toast.do.dismissAlert();
+      await expect(app.toast()).toHaveCount(0);
     } finally {
       await page.unroute('**/storage/v1/object/**');
       await removeEntriesTitled(title);

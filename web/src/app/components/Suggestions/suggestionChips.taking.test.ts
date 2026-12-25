@@ -81,6 +81,16 @@ describe('withAll', () => {
     expect(withAll(form, NO_CHIPS)).toEqual(form);
   });
 
+  it('adds no text that only repeats the title it takes', () => {
+    expect(
+      withAll(EMPTY_FORM, {
+        ...NO_CHIPS,
+        titles: ['Sailor Saturn'],
+        texts: ['SAILOR / SATURN', '1994'],
+      }),
+    ).toEqual({ ...EMPTY_FORM, title: 'Sailor Saturn', description: '1994' });
+  });
+
   it('keeps a name already taken, although there are others to swap to', () => {
     const form: FormFields = { ...EMPTY_FORM, title: 'Eagle' };
 

@@ -410,6 +410,8 @@
     "all_used": "Every suggestion is used.",
     "nothing_new": "There are no new suggestions for this photo.",
     "nothing": "There are no suggestions for this photo.",
+    "title_matches": "The entry already has the suggested title.",
+    "place_matches": "The entry already has the suggested place.",
     "choose_title": "Title – choose one",
     "choose_place": "Place – choose one",
     "replace_title": "Replace title",

@@ -9,6 +9,7 @@ import {
   countToReplace,
   countToTake,
   MAX_TAG_CHIPS,
+  matchesOf,
   mergeSuggestions,
   progressOf,
   withText,
@@ -410,11 +411,81 @@ describe('chipsLeft', () => {
     expect(tagsOf(left({ tags: [...tags, 'last'] }))).toEqual([]);
   });
 
+  it.each<[string, Partial<FormFields>, Partial<FormFields>]>([
+    ['the form’s title', { title: 'sailor saturn' }, {}],
+    ['a title taken and then corrected', {}, { title: 'Sailor Saturn' }],
+  ])('offers no text that only repeats %s', (_, form, taken) => {
+    const texts = ['Sailor Saturn', 'SAILOR / SATURN', 'Sailor Saturn / 1994'];
+
+    expect(left(form, { texts, taken }).texts).toEqual([
+      'Sailor Saturn / 1994',
+    ]);
+  });
+
+  it('offers a text that repeats a title the form does not have', () => {
+    expect(left({ title: 'Card 5' }, { texts: ['Wilhelm II'] }).texts).toEqual([
+      'Wilhelm II',
+    ]);
+  });
+
   it('offers a text only as long as the description has room for it', () => {
     const room = MAX_DESCRIPTION_LENGTH - '\n\n5 MARK'.length;
 
     expect(left({ description: 'x'.repeat(room) }).texts).toEqual(['5 MARK']);
     expect(left({ description: 'x'.repeat(room + 1) }).texts).toEqual([]);
+  });
+});
+
+describe('matchesOf', () => {
+  const offered: Offer = {
+    titles: ['Wilhelm II'],
+    places: ['Berlin'],
+    tags: [],
+    texts: [],
+  };
+  const matches = (
+    form: Partial<FormFields>,
+    {
+      taken = {},
+      chips = {},
+    }: { taken?: Partial<FormFields>; chips?: Partial<Chips> } = {},
+  ) =>
+    matchesOf({
+      offered,
+      chips: { ...NO_CHIPS, ...chips },
+      form: { ...EMPTY_FORM, ...form },
+      taken: { ...EMPTY_FORM, ...taken },
+    });
+
+  it('tells the title and the place the form had already, each on its own', () => {
+    expect(matches({ title: 'wilhelm ii' })).toEqual({
+      title: true,
+      place: false,
+    });
+    expect(matches({ title: 'Coin', place: 'Berlin' })).toEqual({
+      title: false,
+      place: true,
+    });
+  });
+
+  it.each([
+    [
+      'taken from the suggestions',
+      { taken: { title: 'Wilhelm II', place: 'Berlin' } },
+    ],
+    [
+      'shown beside another to replace it',
+      { chips: { replacingTitles: ['Eagle'], replacingPlaces: ['Prussia'] } },
+    ],
+    [
+      'shown beside the one before it',
+      { chips: { previousTitle: 'Coin', previousPlace: 'Bonn' } },
+    ],
+  ])('says nothing of a title and a place %s', (_, state) => {
+    expect(matches({ title: 'Wilhelm II', place: 'Berlin' }, state)).toEqual({
+      title: false,
+      place: false,
+    });
   });
 });
 

@@ -3,7 +3,7 @@
 import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
 import { DownloadBar, runningDownload } from '../Lookup/ModelDownload';
-import type { Progress } from './suggestionChips';
+import type { Matches, Progress } from './suggestionChips';
 import type {
   SourceFailure,
   SourceState,
@@ -30,13 +30,15 @@ function failureText(t: Translate, failure: SourceFailure): string {
   }
 }
 
-/** How asking for suggestions goes: under way, how many are left to pick from, none, and what failed. */
+/** How asking for suggestions goes: under way, how many are left to pick from, none, what the form has already, and what failed. */
 export function SuggestionStatus({
   sources,
   progress,
+  matches,
 }: {
   sources: SuggestionSources;
   progress: Progress;
+  matches: Matches;
 }) {
   const { t, tCount } = useI18n();
   const both = [sources.similar, sources.read];
@@ -80,6 +82,12 @@ export function SuggestionStatus({
         className="text-sm empty:sr-only"
       >
         {statusText()}
+        {!anyWorking(sources) && matches.title && (
+          <span className="block">{t('suggestions.title_matches')}</span>
+        )}
+        {!anyWorking(sources) && matches.place && (
+          <span className="block">{t('suggestions.place_matches')}</span>
+        )}
       </p>
       {download && <DownloadBar download={download} />}
       {[...failures].map((failure) => (

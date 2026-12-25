@@ -315,6 +315,45 @@ describe('ToastProvider', () => {
     expect(onExpire).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps an error until it is closed, however long that takes', () => {
+    vi.useFakeTimers();
+    renderWithToasts(<ErrorTrigger message="It broke" />);
+    fireEvent.click(screen.getByRole('button', { name: 'It broke' }));
+
+    act(() => void vi.advanceTimersByTime(60 * 60 * 1000));
+    fireEvent.pointerLeave(screen.getByRole('alert'));
+    act(() => void vi.advanceTimersByTime(60 * 60 * 1000));
+    expect(screen.getByRole('alert')).toHaveTextContent('It broke');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('shows a repeated error once, as a new node, beside another one', () => {
+    renderWithToasts(
+      <>
+        <ErrorTrigger message="It broke" />
+        <ErrorTrigger message="So did this" />
+        <SuccessTrigger message="Saved" />
+      </>,
+    );
+    const press = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    press('It broke');
+    const first = screen.getByRole('alert');
+    press('Saved');
+    press('So did this');
+    press('It broke');
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts.map((alert) => alert.textContent)).toEqual([
+      'So did this',
+      'It broke',
+    ]);
+    expect(alerts).not.toContain(first);
+    expect(screen.getAllByTestId('toast')).toHaveLength(3);
+  });
+
   it('runs onUndo instead of onExpire when Undo is used', async () => {
     const onExpire = vi.fn();
     const onUndo = vi.fn();

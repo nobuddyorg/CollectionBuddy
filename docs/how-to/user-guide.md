@@ -148,6 +148,9 @@ the pointer rests on it or keyboard focus is inside it. Signing out sends it
 first; reloading or closing the tab before then asks, because leaving would
 cancel the delete and keep the item.
 
+A red message says that something did not work. It stays until you close it,
+while other messages go away by themselves.
+
 | Field | Notes |
 | --- | --- |
 | Title | Required. |
@@ -180,7 +183,9 @@ seconds.
   the text, and a title or a place the item does not have yet. **Use all** takes
   all of it at once. What you have taken is not offered again when you correct
   it. A tag marked **(new)** is one your collection does not have yet. Nothing
-  is stored before you save, and you can change every field as usual. Check
+  is stored before you save, and you can change every field as usual. Where the
+  item already has the suggested title or place, the form says so instead of
+  offering it, and a text that only repeats the title is left out. Check
   years and names: the model can be wrong.
 - **Replacing.** A title or a place the item already has, or you have typed, is
   replaced only when you press a suggestion under **Replace title** or **Replace
