@@ -46,6 +46,7 @@ type SuccessOptions = {
 };
 
 type ToastApi = {
+  /** Stays until it is closed: what went wrong must not disappear unread. */
   error: (message: string) => void;
   /** Visible, self-dismissing confirmation for actions whose only other signal is structural. */
   success: (message: string, options?: SuccessOptions) => void;
@@ -53,7 +54,7 @@ type ToastApi = {
   announce: (message: string) => void;
   /** console.error(scope, error) plus toast.error(message). */
   reportError: (scope: string, error: unknown, message: string) => void;
-  /** Expires every toast now, and resolves once every onExpire has finished, one already running included. */
+  /** Expires every success toast now, and resolves once every onExpire has finished, one already running included. */
   commitPending: () => Promise<void>;
 };
 
@@ -144,7 +145,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [pending, schedule],
   );
 
-  // WCAG 2.2.1: the time runs only while the toast is neither pointed at nor focused.
+  // WCAG 2.2.1: a success toast's time runs only while it is neither pointed at nor focused.
   const hold = useCallback(
     (id: number, reason: HoldReason) =>
       adjust(id, (countdown, now) => holdCountdown(countdown, { reason, now })),
@@ -168,13 +169,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     committingCount > 0 || toasts.some((entry) => entry.onExpire),
   );
 
-  const post = useCallback(
-    (kind: ToastKind, message: string, options?: SuccessOptions) => {
+  const postSuccess = useCallback(
+    (message: string, options?: SuccessOptions) => {
       const id = ++nextId.current;
       const entry: ToastEntry = {
         id,
         message,
-        kind,
+        kind: 'success',
         onUndo: options?.onUndo,
         onExpire: options?.onExpire,
       };
@@ -201,29 +202,35 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     setAnnouncement((previous) => ({ key: previous.key + 1, message }));
   }, []);
 
-  const error = useCallback(
-    (message: string) => post('error', message),
-    [post],
-  );
+  // A new node each time, so a repeat is spoken again; in place of the old one, so a retry piles nothing up.
+  const error = useCallback((message: string) => {
+    const id = ++nextId.current;
+    setToasts((previous) => [
+      ...previous.filter(
+        (entry) => entry.kind !== 'error' || entry.message !== message,
+      ),
+      { id, message, kind: 'error' },
+    ]);
+  }, []);
   // Spoken through the persistent live region: one inserted already filled is not reliably read.
   const success = useCallback(
     (message: string, options?: SuccessOptions) => {
-      post('success', message, options);
+      postSuccess(message, options);
       announce(
         options?.onUndo
           ? `${message} ${t('common.undo_shortcut_hint')}`
           : message,
       );
     },
-    [post, announce, t],
+    [postSuccess, announce, t],
   );
 
   const reportError = useCallback(
-    (scope: string, error: unknown, message: string) => {
-      console.error(scope, error);
-      post('error', message);
+    (scope: string, cause: unknown, message: string) => {
+      console.error(scope, cause);
+      error(message);
     },
-    [post],
+    [error],
   );
 
   const api = useMemo<ToastApi>(

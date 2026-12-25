@@ -148,6 +148,9 @@ the pointer rests on it or keyboard focus is inside it. Signing out sends it
 first; reloading or closing the tab before then asks, because leaving would
 cancel the delete and keep the item.
 
+A red message says that something did not work. It stays until you close it,
+while other messages go away by themselves.
+
 | Field | Notes |
 | --- | --- |
 | Title | Required. |
