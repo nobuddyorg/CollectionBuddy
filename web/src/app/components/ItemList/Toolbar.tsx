@@ -4,7 +4,7 @@ import { prefetchOnIntent } from '../../lib/prefetchOnIntent';
 import Icon, { IconType } from '../Icon';
 import { prefetchItemForm } from '../ItemForm/load';
 import { useLookupPreference } from '../Lookup/useLookupPreference';
-import { filledButtonClasses } from '../ui/buttonClasses';
+import { filledButtonClasses, FRAMED_ICON_BUTTON } from '../ui/buttonClasses';
 import { prefetchMap } from './MapModal';
 import { SearchInput } from './SearchInput';
 
@@ -37,7 +37,7 @@ export function Toolbar({
             type="button"
             data-testid="open-lookup"
             onClick={onOpenLookup}
-            className="min-h-11 w-11 shrink-0 flex items-center justify-center rounded-sm ring-1 ring-inset ring-control-border text-foreground hover:bg-muted transition-colors"
+            className={FRAMED_ICON_BUTTON}
             aria-label={t('lookup.title')}
             title={t('lookup.title')}
           >
@@ -58,7 +58,7 @@ export function Toolbar({
           }
           className={filledButtonClasses(
             'primary',
-            'flex-1 sm:flex-none flex items-center justify-center gap-2 disabled:opacity-40 disabled:hover:opacity-40 disabled:cursor-not-allowed transition-opacity',
+            'flex-1 sm:flex-none flex items-center justify-center gap-2 disabled:hover:opacity-40 disabled:cursor-not-allowed transition-opacity',
           )}
         >
           <Icon icon={IconType.Plus} className="w-4 h-4" aria-hidden="true" />
@@ -70,13 +70,23 @@ export function Toolbar({
           data-testid="open-map"
           onClick={onOpenMap}
           {...prefetchOnIntent(prefetchMap)}
-          className="min-h-11 w-11 shrink-0 flex items-center justify-center rounded-sm ring-1 ring-inset ring-control-border text-foreground hover:bg-muted transition-colors"
+          className={FRAMED_ICON_BUTTON}
           aria-label={t('item_list.open_map')}
           title={t('item_list.open_map')}
         >
           <Icon icon={IconType.Map} className="w-5 h-5" />
         </button>
       </div>
+
+      {!canEdit && (
+        // A phone never shows the button's title, so it says why there.
+        <p
+          data-testid="new-entry-unavailable"
+          className="-mt-1 text-xs text-muted-foreground sm:hidden"
+        >
+          {t('item_create.new_entry_disabled_shared')}
+        </p>
+      )}
     </div>
   );
 }

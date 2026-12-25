@@ -47,6 +47,8 @@ interface Catalogue {
     tagFilter: { chip: Locator; name: Locator };
     texts: {
       emptyTitle: Locator;
+      /** On a phone, why New entry cannot be pressed. */
+      newEntryUnavailable: Locator;
       searchStatus: Locator;
     };
   };
@@ -76,6 +78,8 @@ interface CatalogueCard {
     };
     cameraInput: Locator;
     description: Locator;
+    /** Shows the whole of a description the card cuts, and two lines of it again. */
+    descriptionToggle: Locator;
     images: Locator;
     place: Locator;
     tags: Locator;
@@ -94,6 +98,7 @@ function initCard(root: Locator): CatalogueCard {
     },
     cameraInput: root.getByTestId('take-photo').first(),
     description: root.getByTestId('item-card-description'),
+    descriptionToggle: root.getByTestId('item-card-description-toggle'),
     images: root.getByTestId('item-image'),
     place: root.getByTestId('item-card-place'),
     tags: root.getByTestId('item-card-tag'),
@@ -154,6 +159,7 @@ export function initCatalogue(page: Page): Catalogue {
     },
     texts: {
       emptyTitle: root.getByTestId('empty-title'),
+      newEntryUnavailable: root.getByTestId('new-entry-unavailable'),
       searchStatus: root.getByTestId('search-status'),
     },
   };

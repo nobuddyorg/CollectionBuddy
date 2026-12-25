@@ -26,6 +26,7 @@ function renderCreate(onCreated = vi.fn(), onDirtyChange = vi.fn()) {
           photos={[]}
           onPhotosChange={vi.fn()}
           onCreated={onCreated}
+          onCancel={vi.fn()}
           onDirtyChange={onDirtyChange}
         />
       </ToastProvider>
@@ -55,7 +56,7 @@ describe('ItemCreate', () => {
 
     const title = await screen.findByTestId('item-title');
     await user.type(title, 'Roman coin');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(createItemsInCategory).toHaveBeenCalledWith('cat-1', [
       expect.objectContaining({ title: 'Roman coin' }),
@@ -74,7 +75,7 @@ describe('ItemCreate', () => {
 
     const title = await screen.findByTestId('item-title');
     await user.type(title, 'Roman coin');
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(onCreated).not.toHaveBeenCalled();
     expect(screen.getByTestId('item-title')).toHaveValue('Roman coin');

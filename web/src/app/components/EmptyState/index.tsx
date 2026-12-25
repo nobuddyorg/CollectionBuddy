@@ -1,7 +1,8 @@
 type Props = {
   symbol: string;
   title: string;
-  hint: string;
+  /** Left out where the title says it all. */
+  hint?: string;
   titleId?: string;
   titleTestId?: string;
   children?: React.ReactNode;
@@ -36,7 +37,7 @@ export default function EmptyState({
           >
             {title}
           </h3>
-          <p className="text-sm text-muted-foreground">{hint}</p>
+          {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
         </div>
         {children}
       </div>

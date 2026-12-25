@@ -59,6 +59,8 @@ interface AccountMenu {
       saved: Locator;
       setting: Locator;
     };
+    /** Whatever stands at the right edge of the menu's settings: their info icons, choices and delete buttons. */
+    rightEdge: Locator;
     languages: { de: Locator; en: Locator };
     photoStorage: { bar: Locator; usage: Locator };
     photoBackdrops: { theme: Locator; black: Locator; white: Locator };
@@ -109,6 +111,10 @@ export function initAccountMenu(page: Page): AccountMenu {
       de: page.getByTestId('lang-de'),
       en: page.getByTestId('lang-en'),
     },
+    rightEdge: root
+      .locator('[data-testid$="-info"] svg')
+      .or(root.getByRole('group'))
+      .or(root.getByTestId('passkey-remove')),
     photoStorage: {
       bar: page.getByTestId('photo-storage-bar'),
       usage: page.getByTestId('photo-storage-usage'),

@@ -34,6 +34,7 @@ export function Preview({
   const show = useCallback(
     (image: HTMLImageElement | null) => {
       const url = URL.createObjectURL(blob);
+      image!.hidden = false;
       image!.src = url;
       return () => URL.revokeObjectURL(url);
     },
@@ -41,7 +42,16 @@ export function Preview({
   );
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a blob: URL of a photo that has not left the device; next/image cannot take one
-    <img ref={show} alt={alt} data-testid={testId} className={className} />
+    <img
+      ref={show}
+      alt={alt}
+      data-testid={testId}
+      className={className}
+      // An unreadable photo leaves its frame empty instead of the browser's torn picture.
+      onError={(event) => {
+        event.currentTarget.hidden = true;
+      }}
+    />
   );
 }
 

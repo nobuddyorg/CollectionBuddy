@@ -54,7 +54,13 @@ export default function PrivacyPage() {
       id="main-content"
       className="mx-auto max-w-3xl px-4 py-8 sm:py-12 pt-[calc(2rem+env(safe-area-inset-top))] pb-[calc(3rem+env(safe-area-inset-bottom))] min-h-[100dvh] bg-background text-foreground text-sm sm:text-base leading-relaxed space-y-4"
     >
-      <Link href="/" data-testid="privacy-back" className={linkClasses()}>
+      <Link
+        href="/"
+        data-testid="privacy-back"
+        className={linkClasses(
+          '-mt-3.5 mb-0.5 inline-flex min-h-11 items-center',
+        )}
+      >
         {t('privacy.back')}
       </Link>
       <h1 data-testid="privacy-title" className="font-display text-3xl pt-2">

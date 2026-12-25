@@ -156,7 +156,7 @@ function CategoryTablist({
                 : 'border-transparent text-muted-foreground hover:text-foreground',
             ].join(' ')}
           >
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5">
               {category.user_id !== userId && (
                 <span
                   className="inline-flex shrink-0"

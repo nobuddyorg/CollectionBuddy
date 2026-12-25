@@ -57,7 +57,7 @@ describe('CategorySelect export', () => {
   describe('while an export is running', () => {
     it('disables delete and rename, not just the export button itself', async () => {
       vi.mocked(useExportCategory).mockReturnValue(
-        exportState({ isExporting: true, message: 'Photographs 3 of 9…' }),
+        exportState({ isExporting: true, message: 'Photos 3 of 9…' }),
       );
       renderSelect();
       await openPanel();
@@ -72,7 +72,7 @@ describe('CategorySelect export', () => {
       vi.mocked(useExportCategory).mockReturnValue(
         exportState({
           isExporting: true,
-          message: 'Photographs 3 of 9…',
+          message: 'Photos 3 of 9…',
           cancelExport,
         }),
       );

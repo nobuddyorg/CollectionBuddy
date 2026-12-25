@@ -31,7 +31,7 @@ export default function LoadingOverlay({
   const base = 'flex flex-col items-center justify-center gap-3 select-none';
 
   const fullscreenClasses = [
-    'fixed inset-0',
+    'fixed inset-0 z-overlay',
     isDark
       ? 'bg-black/60 backdrop-blur-sm'
       : 'bg-background/80 backdrop-blur-sm',
@@ -47,7 +47,6 @@ export default function LoadingOverlay({
       aria-live="polite"
       aria-busy="true"
       className={[base, fullscreenClasses].join(' ')}
-      style={{ zIndex: 100 }}
     >
       <div
         className={`animate-spin rounded-full border-2 ${spinnerClasses}`}

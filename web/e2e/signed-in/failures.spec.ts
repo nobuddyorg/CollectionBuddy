@@ -235,7 +235,7 @@ test.describe('when something outside the app fails', () => {
       await app.confirm.do.accept();
       await app.toast.do.close();
 
-      await expect(app.toast()).toContainText('Could not delete this image');
+      await expect(app.toast()).toContainText('Could not delete this photo');
       await expect(card.locators.images).toHaveCount(1);
       const { data: rows, error } = await apiAs(token)
         .from('images')
@@ -419,7 +419,8 @@ test.describe('when a list fails to load', () => {
     await expect(app.collectionsLoadError.locators.title).toHaveText(
       'Your collections could not be loaded',
     );
-    await expect(app.toast()).toContainText('Could not load collections');
+    // Said once, in the list's place, not in a toast on top of it as well.
+    await expect(app.toast()).toHaveCount(0);
     await expect(app.help.locators.buttons.emptyState).toBeHidden();
 
     outage.on = false;
@@ -443,7 +444,8 @@ test.describe('when a list fails to load', () => {
     await expect(app.entriesLoadError.locators.title).toHaveText(
       'The entries could not be loaded',
     );
-    await expect(app.toast()).toContainText('Could not load entries');
+    // Said once, in the list's place, not in a toast on top of it as well.
+    await expect(app.toast()).toHaveCount(0);
     await expect(app.catalogue.locators.texts.emptyTitle).toBeHidden();
 
     outage.on = false;

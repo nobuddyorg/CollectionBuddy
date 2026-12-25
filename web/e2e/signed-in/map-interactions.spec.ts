@@ -106,8 +106,13 @@ test.describe('the map, up close', () => {
     await expect(app.map.locators.pins).toHaveCount(2);
     await expect(app.map.locators.pins.first()).toBeInViewport();
 
-    await app.map.do.zoomIn();
-    await expect(app.map.locators.pins.first()).not.toBeInViewport();
+    // More than one step, as the frame leaves room around the pins; Leaflet ignores a press while it still zooms.
+    await expect(async () => {
+      await app.map.do.zoomIn();
+      await expect(app.map.locators.pins.first()).not.toBeInViewport({
+        timeout: 1000,
+      });
+    }).toPass();
 
     await app.map.do.frameAllPins();
 

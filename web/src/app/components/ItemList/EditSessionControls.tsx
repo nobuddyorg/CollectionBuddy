@@ -36,14 +36,14 @@ export function EditSessionControls({
           <StatusSpinner size="sm" label={t('item_list.photo_reading')} />
         </span>
       )}
-      {/* Three labels a phone cannot fit in one row wrap, the last taking the next row whole. */}
-      <div className="flex flex-wrap gap-2">
+      {/* On a phone Cancel and the main button share the last row, as in every panel of the viewer. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <button
           type="button"
           data-testid="session-undo"
           onClick={actions.undo}
           disabled={state.kind !== 'open' || saving || !canUndo(state.session)}
-          className={buttonClasses('flex-auto disabled:opacity-60')}
+          className={buttonClasses('max-sm:col-span-2')}
         >
           {t('item_list.undo_edit')}
         </button>
@@ -52,7 +52,7 @@ export function EditSessionControls({
           data-testid="session-cancel"
           onClick={actions.cancel}
           disabled={saving}
-          className={buttonClasses('flex-auto disabled:opacity-60')}
+          className={buttonClasses()}
         >
           {t('common.cancel')}
         </button>
@@ -64,7 +64,7 @@ export function EditSessionControls({
           aria-busy={saving}
           className={filledButtonClasses(
             'primary',
-            'flex flex-auto items-center justify-center gap-2 disabled:opacity-60',
+            'flex items-center justify-center gap-2',
           )}
         >
           {saving && <Spinner size="sm" />}

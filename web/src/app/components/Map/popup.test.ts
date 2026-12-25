@@ -17,7 +17,9 @@ describe('popupContent', () => {
       countLabel: '1 entry',
     });
     const paragraphs = element.querySelectorAll('p');
-    expect(paragraphs[0].className).toBe('font-display text-sm font-bold');
+    expect(paragraphs[0].className).toBe(
+      'pr-5 font-display text-sm font-bold wrap-anywhere pointer-coarse:pr-8',
+    );
     expect(paragraphs[1].className).toBe(
       'font-label text-[0.6875rem] text-neutral-500',
     );

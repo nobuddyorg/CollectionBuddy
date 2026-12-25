@@ -106,8 +106,8 @@ describe('ItemList rotation', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
-    const viewer = screen.getByRole('dialog', { name: 'Full size image' });
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
+    const viewer = screen.getByRole('dialog', { name: 'Full size photo' });
     await userEvent.click(
       within(viewer).getByRole('button', { name: 'Edit photo' }),
     );
@@ -133,7 +133,7 @@ describe('ItemList rotation', () => {
     expect(rotation.rotatePhoto).toHaveBeenCalledWith(source, 90);
     // The viewer stays on the photo; the replaced one arrives in its place.
     expect(
-      screen.getByRole('dialog', { name: 'Full size image' }),
+      screen.getByRole('dialog', { name: 'Full size photo' }),
     ).toBeInTheDocument();
   });
 
@@ -144,7 +144,7 @@ describe('ItemList rotation', () => {
     });
     renderList({ canEdit: false });
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
 
     expect(screen.queryByRole('button', { name: 'Edit photo' })).toBeNull();
   });
@@ -168,8 +168,8 @@ describe('ItemList crop', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
-    const viewer = screen.getByRole('dialog', { name: 'Full size image' });
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
+    const viewer = screen.getByRole('dialog', { name: 'Full size photo' });
     await userEvent.click(
       within(viewer).getByRole('button', { name: 'Edit photo' }),
     );
@@ -197,7 +197,7 @@ describe('ItemList crop', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
 
     expect(
       screen.queryByRole('button', { name: 'Crop to the item' }),
@@ -217,8 +217,8 @@ describe('ItemList cover', () => {
     });
     renderList();
 
-    await userEvent.click(screen.getByAltText('Item 1, image 1'));
-    const viewer = screen.getByRole('dialog', { name: 'Full size image' });
+    await userEvent.click(screen.getByAltText('Item 1, photo 1'));
+    const viewer = screen.getByRole('dialog', { name: 'Full size photo' });
     await userEvent.click(within(viewer).getByTestId('next-image'));
     expect(within(viewer).getByTestId('image-position')).toHaveTextContent(
       '2 / 2',

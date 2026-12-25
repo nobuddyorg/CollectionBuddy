@@ -124,7 +124,7 @@ describe('useExportCategory', () => {
       report!({ phase: 'photos', done: 1, total: 4 });
     });
 
-    expect(result.current.message).toBe('Photographs 1 of 4…');
+    expect(result.current.message).toBe('Photos 1 of 4…');
     await act(async () => {
       release?.();
     });
@@ -140,6 +140,8 @@ describe('useExportCategory', () => {
     });
 
     expect(await screen.findByText(/about 2\.5 GB/)).toBeInTheDocument();
+    // Red is for what deletes something.
+    expect(screen.getByTestId('confirm-accept')).toHaveClass('bg-primary');
     await userEvent.click(screen.getByTestId('confirm-accept'));
     await act(async () => {
       await done;
@@ -201,7 +203,7 @@ describe('useExportCategory', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '1 of 3 photographs could not be included in the export.',
+      '1 of 3 photos could not be included in the export.',
     );
     // The archive is still worth having, so it is still downloaded.
     expect(downloadBlob).toHaveBeenCalled();

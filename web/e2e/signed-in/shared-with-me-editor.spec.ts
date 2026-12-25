@@ -109,6 +109,11 @@ test.describe('a collection shared with you to edit', () => {
         timeout: PHOTO_ARRIVES,
       });
       await expect(app.catalogue.locators.buttons.newEntry).toBeDisabled();
+      const { newEntryUnavailable } = app.catalogue.locators.texts;
+      await expect(newEntryUnavailable).toBeHidden();
+      const { height } = page.viewportSize()!;
+      await page.setViewportSize({ width: 360, height });
+      await expect(newEntryUnavailable).toBeVisible();
       await expect(edited.locators.buttons.edit).toHaveCount(0);
       await expect(edited.locators.buttons.delete).toHaveCount(0);
       await expect(edited.locators.buttons.deleteImage).toHaveCount(0);

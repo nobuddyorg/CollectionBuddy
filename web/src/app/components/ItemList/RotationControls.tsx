@@ -5,7 +5,11 @@ import { useId } from 'react';
 import { useI18n } from '../../i18n/useI18n';
 import { isUnturned, MAX_FREE_ANGLE } from '../../lib/rotation';
 import Icon, { IconType } from '../Icon';
-import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
+import {
+  buttonClasses,
+  filledButtonClasses,
+  FRAMED_ICON_BUTTON,
+} from '../ui/buttonClasses';
 import { Spinner, StatusSpinner } from '../ui/Spinner';
 import {
   canApply,
@@ -13,10 +17,6 @@ import {
   type RotationDraft,
   type RotationDraftApi,
 } from './useRotationDraft';
-
-// Framed like the labelled buttons below it, so the panel's left edge reads as one line.
-const FRAMED_ICON =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded-sm ring-1 ring-inset ring-control-border hover:bg-muted transition-colors disabled:opacity-60';
 
 /** The rotation's tools under the photo it previews: quarter turns, a free angle, Straighten where it applies, Apply. */
 export function RotationControls({
@@ -53,7 +53,7 @@ export function RotationControls({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className={FRAMED_ICON}
+          className={FRAMED_ICON_BUTTON}
           data-testid="rotate-left"
           onClick={() => actions.turn(-1)}
           disabled={locked}
@@ -64,7 +64,7 @@ export function RotationControls({
         </button>
         <button
           type="button"
-          className={FRAMED_ICON}
+          className={FRAMED_ICON_BUTTON}
           data-testid="rotate-right"
           onClick={() => actions.turn(1)}
           disabled={locked}
@@ -112,7 +112,7 @@ export function RotationControls({
             data-testid="straighten-image"
             onClick={() => actions.setAngle(straightening.degrees)}
             disabled={locked || rotation.angle === straightening.degrees}
-            className={buttonClasses('w-full disabled:opacity-60')}
+            className={buttonClasses('w-full')}
           >
             {t('item_list.straighten')}
           </button>
@@ -123,7 +123,7 @@ export function RotationControls({
           onClick={actions.reset}
           disabled={locked || isUnturned(rotation)}
           className={buttonClasses(
-            `w-full disabled:opacity-60 ${hasSecondTool ? '' : 'col-span-2'}`,
+            `w-full ${hasSecondTool ? '' : 'col-span-2'}`,
           )}
         >
           {t('item_list.rotation_reset')}
@@ -133,7 +133,7 @@ export function RotationControls({
           data-testid="rotation-cancel"
           onClick={actions.cancel}
           disabled={draft.applying}
-          className={buttonClasses('w-full disabled:opacity-60')}
+          className={buttonClasses('w-full')}
         >
           {t('common.cancel')}
         </button>
@@ -145,7 +145,7 @@ export function RotationControls({
           aria-busy={draft.applying}
           className={filledButtonClasses(
             'primary',
-            'flex w-full items-center justify-center gap-2 disabled:opacity-60',
+            'flex w-full items-center justify-center gap-2',
           )}
         >
           {draft.applying && <Spinner size="sm" />}

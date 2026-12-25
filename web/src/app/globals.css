@@ -313,3 +313,33 @@ body {
     animation-duration: 0.8s !important;
   }
 }
+
+/* Leaflet's own buttons, brought to the size of the map's others; its stylesheet loads later, so these need the higher specificity. */
+.leaflet-container .leaflet-control-zoom a[class],
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+}
+
+.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+  color: #171717;
+  font-size: 1.5rem;
+}
+
+.leaflet-container .leaflet-popup .leaflet-popup-content {
+  max-width: calc(100vw - 4rem);
+}
+
+@media (pointer: coarse), (width < 40rem) {
+  .leaflet-container .leaflet-control-zoom a[class],
+  .leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+
+  .leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+    font-size: 1.75rem;
+  }
+}

@@ -60,7 +60,7 @@ export function ShareInvite({ shares }: { shares: UseShares }) {
           className={fieldClasses('min-w-0 sm:flex-1')}
         />
         <div className="flex items-center gap-2">
-          <div className="flex min-h-11 w-56 shrink-0 items-center rounded-sm bg-card ring-1 ring-inset ring-control-border focus-within:ring-foreground">
+          <div className="flex min-h-11 min-w-0 flex-1 items-center sm:w-56 sm:flex-none rounded-sm bg-card ring-1 ring-inset ring-control-border focus-within:ring-foreground">
             <button
               type="button"
               data-testid="share-expiry"
@@ -92,11 +92,11 @@ export function ShareInvite({ shares }: { shares: UseShares }) {
                 onClick={() => setExpiryDate('')}
                 aria-label={t('category_select.share_expiry_clear')}
                 title={t('category_select.share_expiry_clear')}
-                className="mr-1.5 shrink-0 rounded-sm p-1 hover:bg-muted transition-colors"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-muted transition-colors"
               >
                 <Icon
                   icon={IconType.Close}
-                  className="w-3.5 h-3.5"
+                  className="h-5 w-5"
                   aria-hidden="true"
                 />
               </button>

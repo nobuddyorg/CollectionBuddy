@@ -6,7 +6,11 @@ import type { Translate } from '../../i18n/I18nProvider';
 import { useI18n } from '../../i18n/useI18n';
 import { Preview } from '../BackgroundRemoval/PhotoPreview';
 import CenteredModal from '../CenteredModal';
-import { buttonClasses, filledButtonClasses } from '../ui/buttonClasses';
+import {
+  buttonClasses,
+  filledButtonClasses,
+  WRAPPING_BUTTON_ROW,
+} from '../ui/buttonClasses';
 import { IndexPanel } from './IndexPanel';
 import { LookupPicker } from './LookupPicker';
 import { LookupResults, type OpenEntry } from './LookupResults';
@@ -156,12 +160,16 @@ function LookupBody({
         />
       )}
       {state.kind !== 'choosing' && (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className={WRAPPING_BUTTON_ROW}>
           <button
             type="button"
             data-testid="lookup-again"
             onClick={reset}
-            className={buttonClasses()}
+            className={
+              state.kind === 'failed'
+                ? filledButtonClasses('primary')
+                : buttonClasses()
+            }
           >
             {state.kind === 'working' ? t('common.cancel') : t('lookup.again')}
           </button>
@@ -170,7 +178,12 @@ function LookupBody({
               type="button"
               data-testid="lookup-add-new"
               onClick={() => onAddAsNew(state.photo)}
-              className={filledButtonClasses('primary')}
+              // After a failure the way on is another photo, not an entry with the one that could not be read.
+              className={
+                state.kind === 'failed'
+                  ? buttonClasses()
+                  : filledButtonClasses('primary')
+              }
             >
               {t('lookup.add_as_new')}
             </button>

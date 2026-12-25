@@ -3,6 +3,7 @@
 import { useI18n } from '../../i18n/useI18n';
 import { focusMainContent } from '../../lib/focusMainContent';
 import EmptyState from '../EmptyState';
+import { buttonClasses } from '../ui/buttonClasses';
 
 /** "No entries", "No results", "No entries at" a place or "No entries tagged" a tag, each with the way back that fits it. */
 export function EntriesEmptyState({
@@ -55,7 +56,7 @@ export function EntriesEmptyState({
             onClearSearch();
             focusMainContent();
           }}
-          className="min-h-11 px-3 font-label text-xs text-foreground underline underline-offset-4"
+          className={buttonClasses('text-foreground')}
         >
           {t('item_list.search_clear')}
         </button>

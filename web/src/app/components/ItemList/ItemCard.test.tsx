@@ -87,14 +87,14 @@ describe('ItemCard', () => {
       screen.getByRole('button', { name: 'Delete entry' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Delete image' }),
+      screen.queryByRole('button', { name: 'Delete photo' }),
     ).not.toBeInTheDocument();
   });
 
   it('exposes edit and add-image actions with labels', () => {
     renderCard();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
-    expect(screen.getByText('Add image')).toBeVisible();
+    expect(screen.getByText('Add photo')).toBeVisible();
   });
 
   it('calls the edit and delete handlers', async () => {
@@ -107,13 +107,14 @@ describe('ItemCard', () => {
 
   it('leads an unphotographed entry with an empty mount', () => {
     renderCard();
-    expect(screen.getByText('No images')).toBeVisible();
+    expect(screen.getByText('No photos')).toBeVisible();
   });
 
   it('keeps the same action row whether or not the entry has photos', () => {
     renderCard();
-    // The mount's own call to action, plus the row control.
-    expect(screen.getAllByTitle('Add image')).toHaveLength(2);
+    // The mount's own button, plus the row control.
+    expect(screen.getByText('Add photo')).toBeVisible();
+    expect(screen.getByTitle('Add photo')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Delete entry' })).toBeVisible();
   });
@@ -122,21 +123,22 @@ describe('ItemCard', () => {
     renderCard({}, { images: [{ id: 'a', pathFull: 'a', urlFull: 'a.jpg' }] });
     // The caption, and the row control living in it, wait for the hero plate to settle.
     fireEvent.load(screen.getByRole('img'));
-    expect(screen.getAllByTitle('Add image')).toHaveLength(1);
+    expect(screen.getByTitle('Add photo')).toBeInTheDocument();
+    expect(screen.queryByText('Add photo')).not.toBeInTheDocument();
   });
 
   // The mount is the resolved empty state; shown while signing is in flight it would flash "no images".
   it('waits for the image listing before declaring an entry empty', () => {
     renderCard({}, { imagesLoading: true });
-    expect(screen.queryByText('No images')).not.toBeInTheDocument();
+    expect(screen.queryByText('No photos')).not.toBeInTheDocument();
   });
 
   it('holds a frame for a photograph that is still being uploaded', () => {
     renderCard({}, { pendingUploads: 1 });
     expect(
-      screen.getByRole('status', { name: 'Uploading image…' }),
+      screen.getByRole('status', { name: 'Uploading photo…' }),
     ).toBeInTheDocument();
-    expect(screen.queryByText('No images')).not.toBeInTheDocument();
+    expect(screen.queryByText('No photos')).not.toBeInTheDocument();
   });
 
   it('holds the caption back until the hero photograph has settled', () => {
@@ -164,7 +166,7 @@ describe('ItemCard', () => {
     );
     expect(screen.getByRole('img')).toBeInTheDocument();
     expect(
-      screen.getByRole('status', { name: 'Uploading image…' }),
+      screen.getByRole('status', { name: 'Uploading photo…' }),
     ).toBeInTheDocument();
   });
 

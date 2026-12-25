@@ -249,7 +249,7 @@ export default function CategorySelect({
                       }
                     }
                   }}
-                  className={fieldClasses('min-w-0 disabled:opacity-50')}
+                  className={fieldClasses('min-w-0 disabled:opacity-40')}
                 />
                 <RenameButton
                   onClick={() => void onRename()}
@@ -266,7 +266,11 @@ export default function CategorySelect({
                     isExporting ||
                     (isShared && (shares.isLoading || shares.isRevoking))
                   }
-                  label={t('category_select.delete')}
+                  label={t(
+                    isShared
+                      ? 'category_select.leave'
+                      : 'category_select.delete',
+                  )}
                 />
               </>
             )}

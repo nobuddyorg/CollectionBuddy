@@ -68,11 +68,14 @@ test.describe('the deployed bundle', () => {
   });
 
   // Opened directly: the harness answers an unknown path with its own 404, not the one the export ships.
-  test('ships a not-found page that is still the app', async ({ page }) => {
+  test('ships a not-found page that is still the app', async ({ on, page }) => {
     const problems = collectPageProblems(page);
     await page.goto('404.html', { waitUntil: 'networkidle' });
 
-    await expect(page.locator('body')).toContainText('404');
+    await expect(on(page).notFound.locators.home).toHaveAttribute(
+      'href',
+      /\/$/,
+    );
     // Rendered in the app's own layout, not as a bare error document.
     await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
     // A cold entry point, so the head scripts have to run here too.

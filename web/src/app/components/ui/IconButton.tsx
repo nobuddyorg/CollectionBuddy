@@ -5,7 +5,8 @@ import type { ButtonHTMLAttributes } from 'react';
 import { FILL_CLASSES } from './buttonClasses';
 
 const SIZE_CLASSES = {
-  sm: 'w-8 h-8',
+  // As high as the account menu's rows.
+  sm: 'w-9 h-9',
   md: 'w-9 h-9 max-sm:w-11 max-sm:h-11',
   lg: 'w-10 h-10',
   // Matches the min-h-11 form controls elsewhere.
@@ -36,7 +37,7 @@ export function iconButtonClasses({
   className?: string;
 } = {}) {
   // :hover ignores the disabled attribute; only pointer-events-none stops a disabled button hovering.
-  return `${SIZE_CLASSES[size]} flex items-center justify-center rounded-sm transition disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${className}`.trim();
+  return `${SIZE_CLASSES[size]} flex items-center justify-center rounded-sm transition disabled:pointer-events-none disabled:opacity-40 ${VARIANT_CLASSES[variant]} ${className}`.trim();
 }
 
 type IconButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {

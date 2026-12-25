@@ -7,7 +7,7 @@ import { exportProgressMessage } from './useExportCategory';
 const strings: Record<string, string> = {
   'category_select.export_reading': 'Reading entries…',
   'category_select.export_reading_count': 'Entries read: {done}…',
-  'category_select.export_photos': 'Photographs {done} of {total}…',
+  'category_select.export_photos': 'Photos {done} of {total}…',
   'category_select.export_packing': 'Packing the archive…',
 };
 const t = ((key: string, values: TranslationValues = {}) =>
@@ -35,7 +35,7 @@ describe('exportProgressMessage', () => {
   it('counts the photographs, which is the part that takes the time', () => {
     expect(
       exportProgressMessage({ phase: 'photos', done: 3, total: 48 }, t),
-    ).toBe('Photographs 3 of 48…');
+    ).toBe('Photos 3 of 48…');
   });
 
   it('fills both placeholders, not just the first', () => {

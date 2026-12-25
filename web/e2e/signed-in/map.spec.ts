@@ -53,8 +53,8 @@ test.describe('the map', () => {
     await expectTitles(page, []);
 
     await on(page).catalogue.do.openMap();
-    await expect(on(page).map.locators.texts.empty).toHaveText(
-      'No locations match your search.',
+    await expect(on(page).map.locators.texts.empty).toContainText(
+      'No locations match your search',
     );
   });
 

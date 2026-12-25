@@ -34,7 +34,7 @@ export function Pagination({
       onClick={() => {
         if (!onFirstPage) setPage(page - 1);
       }}
-      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-30 aria-disabled:hover:bg-transparent transition-colors"
+      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-40 aria-disabled:hover:bg-transparent transition-colors"
       aria-label={t('item_list.previous')}
       title={t('item_list.previous')}
     >
@@ -50,7 +50,7 @@ export function Pagination({
       onClick={() => {
         if (!onLastPage) setPage(page + 1);
       }}
-      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-30 aria-disabled:hover:bg-transparent transition-colors"
+      className="min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 flex items-center justify-center rounded-sm text-foreground hover:bg-muted aria-disabled:opacity-40 aria-disabled:hover:bg-transparent transition-colors"
       aria-label={t('item_list.next')}
       title={t('item_list.next')}
     >

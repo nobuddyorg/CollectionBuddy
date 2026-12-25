@@ -31,7 +31,10 @@ function MatchCard({
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p data-testid="lookup-match-title" className="truncate font-medium">
+        <p
+          data-testid="lookup-match-title"
+          className="line-clamp-2 hyphens-auto break-words font-medium"
+        >
           {entry.title}
         </p>
         {entry.category_name && (

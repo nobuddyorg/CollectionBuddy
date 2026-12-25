@@ -1,13 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import dynamic from 'next/dynamic';
 
 import { useI18n } from '../../i18n/useI18n';
 import { useToast } from '../Toast/ToastProvider';
 import { SEARCH_MIN_LENGTH } from '../../data/itemSearch';
 import CenteredModal from '../CenteredModal';
+import EmptyState from '../EmptyState';
 import Icon, { IconType } from '../Icon';
+import LoadError from '../LoadError';
+import { useKeptFocus } from '../Lookup/useKeptFocus';
 import { Spinner } from '../ui/Spinner';
 import { usePlaces } from '../Map/usePlaces';
 import { useCurrentLocation } from '../Map/useCurrentLocation';
@@ -24,7 +27,13 @@ export function prefetchMap(): void {
 
 // Fixed light colours and a solid plate, as the tiles beneath never go dark.
 const MAP_NOTE_CLASS =
-  'max-w-full truncate rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-md';
+  'max-w-full rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-md wrap-anywhere';
+
+// As tall as Leaflet's own zoom buttons across from them (globals.css).
+const MAP_BUTTON_CLASS =
+  'flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-300 bg-white text-neutral-900 shadow-sm hover:opacity-90 disabled:opacity-40 max-sm:h-11 max-sm:w-11 pointer-coarse:h-11 pointer-coarse:w-11';
+
+const MESSAGE_CLASS = 'flex h-full items-center justify-center px-6';
 
 export function MapModal({
   categoryId,
@@ -50,6 +59,7 @@ export function MapModal({
     unplaced,
     loading: loadingPlaces,
     error: placesError,
+    reload: reloadPlaces,
   } = usePlaces({
     categoryId,
     search,
@@ -120,6 +130,10 @@ export function MapModal({
     frame();
   }, [requestLocation, toast, t, tap]);
 
+  const body = useRef<HTMLDivElement>(null);
+  // The retry disappears as it is pressed, and the focus it had with it.
+  useKeptFocus(placesError ? 'failed' : 'loaded', body);
+
   const nothingToPin = !placesError && !loadingPlaces && places.length === 0;
 
   return (
@@ -129,114 +143,117 @@ export function MapModal({
       title={t('item_list.map_title')}
       size="full"
     >
-      {placesError && (
-        <p
-          role="alert"
-          className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70"
-        >
-          {t('item_list.map_error')}
-        </p>
-      )}
-
-      {/* Mounted while still empty: a status region inserted already filled is not reliably read out. */}
-      <div role="status" className={nothingToPin ? 'h-full' : ''}>
-        {nothingToPin && unplaced > 0 && (
-          <p
-            data-testid="map-unplaced"
-            className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70"
-          >
-            {tCount('item_list.map_unplaced', { count: unplaced })}
-          </p>
+      <div ref={body} tabIndex={-1} className="h-full outline-none">
+        {placesError && (
+          <div role="alert" className={MESSAGE_CLASS}>
+            <LoadError
+              testId="map-load-error"
+              title={t('item_list.map_error')}
+              busy={false}
+              onRetry={reloadPlaces}
+            />
+          </div>
         )}
-        {nothingToPin && unplaced === 0 && (
-          // A generic empty message would read as "no places" when a search is what emptied the map.
-          <p
-            data-testid="map-empty"
-            className="flex h-full items-center justify-center px-6 text-center text-sm opacity-70"
-          >
-            {t(
-              search.length >= SEARCH_MIN_LENGTH
-                ? 'item_list.map_empty_filtered'
-                : 'item_list.map_empty',
+
+        {/* Mounted while still empty: a status region inserted already filled is not reliably read out. */}
+        <div role="status" className={nothingToPin ? MESSAGE_CLASS : ''}>
+          {nothingToPin && unplaced > 0 && (
+            <EmptyState
+              data-testid="map-unplaced"
+              symbol="📍"
+              title={tCount('item_list.map_unplaced', { count: unplaced })}
+            />
+          )}
+          {nothingToPin && unplaced === 0 && (
+            // A generic empty message would read as "no places" when a search is what emptied the map.
+            <EmptyState
+              data-testid="map-empty"
+              symbol="📍"
+              title={t(
+                search.length >= SEARCH_MIN_LENGTH
+                  ? 'item_list.map_empty_filtered'
+                  : 'item_list.map_empty',
+              )}
+            />
+          )}
+        </div>
+
+        {!placesError && (loadingPlaces || places.length > 0) && (
+          // Mounted before the places resolve, so Leaflet's chunk and first tiles load meanwhile.
+          <div className="relative h-full">
+            {/* `relative` here: `z-[1000]` then only has to clear Leaflet's own control layer. */}
+            <MapView
+              command={mapCommand}
+              markers={mapMarkers}
+              currentLocation={
+                currentLocation
+                  ? {
+                      lat: currentLocation.lat,
+                      lng: currentLocation.lng,
+                      popupText: t('item_list.you_are_here'),
+                    }
+                  : undefined
+              }
+              labels={{
+                zoomIn: t('item_list.map_zoom_in'),
+                zoomOut: t('item_list.map_zoom_out'),
+                closePopup: t('common.close'),
+                attribution: t('item_list.map_attribution'),
+              }}
+            />
+            {loadingPlaces && (
+              // Fixed light colours and a solid plate: at 80% theme opacity this vanished on pale tiles.
+              <div
+                role="status"
+                aria-label={t('common.loading')}
+                className="absolute top-2 left-1/2 z-[1000] flex -translate-x-1/2 max-sm:top-16 items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-md"
+              >
+                <Spinner size="sm" />
+                {t('common.loading')}
+              </div>
             )}
-          </p>
+            {/* Above the attribution, which has to stay readable. */}
+            <div className="absolute bottom-7 left-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-col items-start gap-1">
+              {search.length >= SEARCH_MIN_LENGTH && (
+                // The map has no search of its own: name the catalogue's, which narrows the pins (#912).
+                <p data-testid="map-search-note" className={MAP_NOTE_CLASS}>
+                  {t('item_list.map_search_note', { term: search })}
+                </p>
+              )}
+              {!loadingPlaces && unplaced > 0 && (
+                <p data-testid="map-unplaced" className={MAP_NOTE_CLASS}>
+                  {tCount('item_list.map_unplaced', { count: unplaced })}
+                </p>
+              )}
+            </div>
+            {/* Fixed light colours, not theme tokens: the map tiles beneath never go dark. */}
+            <div className="absolute top-2 right-2 z-[1000] bg-white/80 backdrop-blur rounded-lg flex gap-1 p-1">
+              <button
+                type="button"
+                data-testid="zoom-to-location"
+                onClick={() => void showCurrentLocation()}
+                className={MAP_BUTTON_CLASS}
+                aria-label={t('item_list.zoom_to_current_location')}
+                title={t('item_list.zoom_to_current_location')}
+                aria-busy={locating}
+                disabled={locating}
+              >
+                <Icon icon={IconType.Gps} className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                data-testid="frame-all-pins"
+                onClick={() => tap('fitAll')()}
+                className={MAP_BUTTON_CLASS}
+                aria-label={t('item_list.frame_all_pins')}
+                title={t('item_list.frame_all_pins')}
+              >
+                <Icon icon={IconType.Frame} className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
         )}
       </div>
-
-      {!placesError && (loadingPlaces || places.length > 0) && (
-        // Mounted before the places resolve, so Leaflet's chunk and first tiles load meanwhile.
-        <div className="relative h-full">
-          {/* `relative` here: `z-[1000]` then only has to clear Leaflet's own control layer. */}
-          <MapView
-            command={mapCommand}
-            markers={mapMarkers}
-            currentLocation={
-              currentLocation
-                ? {
-                    lat: currentLocation.lat,
-                    lng: currentLocation.lng,
-                    popupText: t('item_list.you_are_here'),
-                  }
-                : undefined
-            }
-            labels={{
-              zoomIn: t('item_list.map_zoom_in'),
-              zoomOut: t('item_list.map_zoom_out'),
-              closePopup: t('common.close'),
-              attribution: t('item_list.map_attribution'),
-            }}
-          />
-          {loadingPlaces && (
-            // Fixed light colours and a solid plate: at 80% theme opacity this vanished on pale tiles.
-            <div
-              role="status"
-              aria-label={t('common.loading')}
-              className="absolute top-2 left-2 z-[1000] flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-900 shadow-md"
-            >
-              <Spinner size="sm" />
-              {t('common.loading')}
-            </div>
-          )}
-          <div className="absolute bottom-2 left-2 z-[1000] flex max-w-[60%] flex-col items-start gap-1">
-            {search.length >= SEARCH_MIN_LENGTH && (
-              // The map has no search of its own: name the catalogue's, which narrows the pins (#912).
-              <p data-testid="map-search-note" className={MAP_NOTE_CLASS}>
-                {t('item_list.map_search_note', { term: search })}
-              </p>
-            )}
-            {!loadingPlaces && unplaced > 0 && (
-              <p data-testid="map-unplaced" className={MAP_NOTE_CLASS}>
-                {tCount('item_list.map_unplaced', { count: unplaced })}
-              </p>
-            )}
-          </div>
-          {/* Fixed light colours, not theme tokens: the map tiles beneath never go dark. */}
-          <div className="absolute top-2 right-2 z-[1000] bg-white/80 backdrop-blur rounded-lg flex gap-1 p-1">
-            <button
-              type="button"
-              data-testid="zoom-to-location"
-              onClick={() => void showCurrentLocation()}
-              className="w-9 h-9 flex items-center justify-center rounded-lg bg-white border border-neutral-300 text-neutral-900 shadow-sm hover:opacity-90 disabled:opacity-50"
-              aria-label={t('item_list.zoom_to_current_location')}
-              title={t('item_list.zoom_to_current_location')}
-              aria-busy={locating}
-              disabled={locating}
-            >
-              <Icon icon={IconType.Gps} className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              data-testid="frame-all-pins"
-              onClick={() => tap('fitAll')()}
-              className="w-9 h-9 flex items-center justify-center rounded-lg bg-white border border-neutral-300 text-neutral-900 shadow-sm hover:opacity-90"
-              aria-label={t('item_list.frame_all_pins')}
-              title={t('item_list.frame_all_pins')}
-            >
-              <Icon icon={IconType.Frame} className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      )}
     </CenteredModal>
   );
 }

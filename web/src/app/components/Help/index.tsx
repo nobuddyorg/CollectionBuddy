@@ -78,12 +78,12 @@ export default function HelpDialog({
           </details>
         ))}
       </div>
-      <p className="pt-3 text-sm">
+      <p className="-mb-3 text-sm">
         <Link
           href="/privacy"
           data-testid="help-privacy-link"
           onClick={() => onOpenChange(false)}
-          className={linkClasses()}
+          className={linkClasses('inline-flex min-h-11 items-center')}
         >
           {t('privacy.link')}
         </Link>

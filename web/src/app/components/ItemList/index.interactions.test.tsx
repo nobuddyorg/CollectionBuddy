@@ -83,7 +83,7 @@ describe('the catalogue grid', () => {
 
     await heroLoads();
     const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
-    await userEvent.upload(screen.getByLabelText('Add image'), file);
+    await userEvent.upload(screen.getByLabelText('Add photo'), file);
 
     // The upload waits for the photo's blur check, which answers a tick later.
     await vi.waitFor(() =>
@@ -111,7 +111,7 @@ describe('the catalogue grid', () => {
     renderList();
     await heroLoads();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Delete image' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete photo' }));
 
     expect(deleteImage).toHaveBeenCalledWith('item-1', PHOTO);
   });
@@ -137,15 +137,15 @@ describe('the catalogue grid', () => {
   it('falls back to a blank title if the entry leaves the list while its carousel is open', async () => {
     const { rerender } = renderList();
     await heroLoads();
-    await userEvent.click(screen.getByAltText('Seated Dime, image 1'));
+    await userEvent.click(screen.getByAltText('Seated Dime, photo 1'));
     expect(
-      screen.getByRole('dialog', { name: 'Full size image' }),
+      screen.getByRole('dialog', { name: 'Full size photo' }),
     ).toBeVisible();
 
     useItemsMock.mockReturnValue(itemsState({ items: [], total: 0 }));
     rerender(listTree());
 
-    expect(screen.getByAltText(', image 1')).toBeInTheDocument();
+    expect(screen.getByAltText(', photo 1')).toBeInTheDocument();
   });
 
   it('signs the photographs past the card once its carousel opens, and not before', async () => {
@@ -159,7 +159,7 @@ describe('the catalogue grid', () => {
     await heroLoads();
     expect(images.signAllFor).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByAltText('Seated Dime, image 1'));
+    await userEvent.click(screen.getByAltText('Seated Dime, photo 1'));
 
     expect(images.signAllFor).toHaveBeenCalledWith('item-1');
   });
@@ -202,7 +202,7 @@ describe('the catalogue grid', () => {
     renderList();
     await heroLoads();
 
-    await userEvent.click(screen.getByAltText('Seated Dime, image 1'));
+    await userEvent.click(screen.getByAltText('Seated Dime, photo 1'));
 
     expect(images.signAllFor).not.toHaveBeenCalled();
   });

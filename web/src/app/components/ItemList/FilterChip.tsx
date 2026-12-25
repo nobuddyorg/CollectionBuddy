@@ -28,7 +28,7 @@ export function FilterChip({
       role="group"
       data-testid={testId}
       aria-label={label}
-      className="inline-flex max-w-full items-center gap-1 rounded-sm bg-muted pl-3 font-label text-xs"
+      className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-muted pl-3 font-label text-xs"
     >
       <Icon icon={icon} className="h-4 w-4 shrink-0" aria-hidden />
       <span data-testid={`${testId}-name`} className="truncate">
@@ -45,7 +45,7 @@ export function FilterChip({
         aria-label={clearLabel}
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-sm hover:bg-background/60"
       >
-        <Icon icon={IconType.Close} className="h-4 w-4" />
+        <Icon icon={IconType.Close} className="h-5 w-5" />
       </button>
     </div>
   );

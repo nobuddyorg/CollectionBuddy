@@ -271,7 +271,7 @@ describe('useItemImages replaceImage', () => {
     expect(removeImageObjects).not.toHaveBeenCalled();
     expect(deleteImageRow).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not upload this image.',
+      'Could not upload this photo.',
     );
   });
 

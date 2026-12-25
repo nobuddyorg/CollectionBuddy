@@ -1,12 +1,13 @@
 'use client';
-import { useEffect, useId, useLayoutEffect, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useI18n } from '../../i18n/useI18n';
+import { useListPlacement } from './useListPlacement';
 import { isQueryLongEnough, usePhotonSearch } from './usePhoton';
 import type { Coordinates } from '../../lib/coordinates';
 import { fieldClasses } from '../ui/fieldClasses';
 import { MAX_PLACE_LENGTH } from '../../lib/textLimits';
 
-const MENU_MESSAGE_CLASSES = 'px-3 py-2 text-sm text-muted-foreground';
+const MENU_MESSAGE_CLASSES = 'px-3 py-2 text-sm';
 
 // `onChange` reports null coords for hand-typed edits, so stale coordinates never outlive their name.
 export function PlaceAutocomplete({
@@ -38,10 +39,16 @@ export function PlaceAutocomplete({
     onPick: (choice) => onChange(choice.label, choice.coords),
   });
   const listId = useId();
+  const activeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setQuery(value);
   }, [value, setQuery]);
+
+  // The list is no higher than the room beside the field, so the arrow keys can reach an option out of sight.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex]);
 
   // What the menu shows once a search has settled; a search still running has nothing to announce yet.
   const settled = showMenu && !loading;
@@ -55,24 +62,10 @@ export function PlaceAutocomplete({
     announcement = tCount('item_list.results_count', { count: results.length });
   }
 
-  // Positioned absolute inside the anchor, so it scrolls with the input; only below/above is recomputed, before paint.
-  const [placement, setPlacement] = useState<'below' | 'above'>('below');
-  useLayoutEffect(() => {
-    if (!showMenu) return;
-    const compute = () => {
-      const inputRect = inputRef.current!.getBoundingClientRect();
-      const menuHeight = menuRef.current!.offsetHeight;
-      const spaceBelow = window.innerHeight - inputRect.bottom;
-      setPlacement(
-        spaceBelow < menuHeight && inputRect.top > spaceBelow
-          ? 'above'
-          : 'below',
-      );
-    };
-    compute();
-    window.addEventListener('resize', compute);
-    return () => window.removeEventListener('resize', compute);
-  }, [showMenu, results.length, loading, error, inputRef, menuRef]);
+  const side = useListPlacement(
+    menuRef,
+    showMenu ? `${loading} ${error} ${results.length}` : null,
+  );
 
   return (
     <div className="relative" ref={dropdownRef}>
@@ -112,18 +105,19 @@ export function PlaceAutocomplete({
       {showMenu && (
         <div
           ref={menuRef}
-          className={`absolute left-0 right-0 rounded-sm border bg-card text-card-foreground shadow-lg overflow-hidden z-popover ${
-            placement === 'below' ? 'top-full mt-1' : 'bottom-full mb-1'
-          }`}
+          className={`absolute left-0 right-0 flex flex-col rounded-sm border bg-card text-card-foreground shadow-lg overflow-hidden z-popover ${side}`}
         >
           {loading && (
-            <div className={MENU_MESSAGE_CLASSES}>
+            <div className={`${MENU_MESSAGE_CLASSES} text-muted-foreground`}>
               {t('item_create.searching')}
             </div>
           )}
 
           {settled && error && (
-            <div data-testid="place-error" className={MENU_MESSAGE_CLASSES}>
+            <div
+              data-testid="place-error"
+              className={`${MENU_MESSAGE_CLASSES} text-destructive`}
+            >
               {t('item_create.search_error')}
             </div>
           )}
@@ -142,6 +136,7 @@ export function PlaceAutocomplete({
                     key={hit.properties.osm_id}
                     data-testid="place-option"
                     id={`${listId}-opt-${i}`}
+                    ref={i === activeIndex ? activeRef : undefined}
                     role="option"
                     aria-selected={i === activeIndex}
                     type="button"
@@ -156,7 +151,7 @@ export function PlaceAutocomplete({
                     }`}
                   >
                     <div className="font-medium">{city}</div>
-                    <div className="opacity-70">{line2}</div>
+                    <div className="text-muted-foreground">{line2}</div>
                   </button>
                 );
               })}
@@ -164,7 +159,7 @@ export function PlaceAutocomplete({
           )}
 
           {showNoResults && (
-            <div className={MENU_MESSAGE_CLASSES}>
+            <div className={`${MENU_MESSAGE_CLASSES} text-muted-foreground`}>
               {t('item_create.no_results')}
             </div>
           )}

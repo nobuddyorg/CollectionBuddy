@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { buttonClasses } from './components/ui/buttonClasses';
+import { FONT_VARIABLES } from './fonts';
 import de from './i18n/de.json';
 import en from './i18n/en.json';
 import { detectLanguage } from './i18n/I18nProvider';
@@ -33,7 +34,7 @@ export default function GlobalError() {
   const text = messages[language];
 
   return (
-    <html lang={language} data-theme={theme}>
+    <html lang={language} className={FONT_VARIABLES} data-theme={theme}>
       <body className="antialiased">
         <main
           role="alert"

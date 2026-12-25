@@ -195,7 +195,7 @@ describe('useItemImages uploadImage', () => {
     expect(uploadImageObject).not.toHaveBeenCalled();
     expect(createImageRow).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not upload this image. Please try again.',
+      'Could not upload this photo. Please try again.',
     );
     consoleError.mockRestore();
   });
@@ -252,7 +252,7 @@ describe('useItemImages uploadImage', () => {
 
     expect(createImageRow).not.toHaveBeenCalled();
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not upload this image. Please try again.',
+      'Could not upload this photo. Please try again.',
     );
     expect(result.current.pendingUploads['item-1']).toBeUndefined();
   });
@@ -273,7 +273,7 @@ describe('useItemImages uploadImage', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The limit of 512 MiB or 10,000 photographs is reached. Delete some to add more.',
+      'The limit of 512 MiB or 10,000 photos is reached. Delete some to add more.',
     );
   });
 
@@ -294,7 +294,7 @@ describe('useItemImages uploadImage', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "The app's photo storage is full, so no photograph can be added for now.",
+      "The app's photo storage is full, so no photo can be added for now.",
     );
   });
 
@@ -311,7 +311,7 @@ describe('useItemImages uploadImage', () => {
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not upload this image. Please try again.',
+      'Could not upload this photo. Please try again.',
     );
   });
 

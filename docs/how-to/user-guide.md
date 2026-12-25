@@ -69,7 +69,7 @@ You always browse one category at a time.
   Same rules as creation. Whitespace is trimmed and collapsed on save.
 - **Delete**: select the category, click **Delete** beside its name, confirm.
   Its items are deleted with it: every item belongs to exactly one category.
-- **Entries with two photographs**: how the category's cards show two photos
+- **Entries with two photos**: how the category's cards show two photos
   side by side. **Square** (the default) suits round items such as coins,
   **Portrait** upright ones such as portrait postcards, and **Show whole** never
   cuts anything off, for landscape postcards. Cards with one photo, or three and
@@ -134,8 +134,9 @@ can be granted access, and it is read-only until you say otherwise.
 
 ## Items
 
-- **Add**: **+** above the item grid. On a phone the form fills the screen.
-- **Edit**: the pencil icon at the bottom of the card.
+- **Add**: **+** above the item grid.
+- **Edit**: the pencil icon at the bottom of the card. On a phone this form and
+  the one for a new item fill the screen.
 - **Delete**: the trash icon at the bottom of the card, confirm. Photos are
   deleted first, then the item.
 
@@ -152,11 +153,12 @@ cancel the delete and keep the item.
 | Title | Required. |
 | Description | Optional. |
 | Place | Optional. Suggestions appear from the third character, from the [Photon](https://photon.komoot.io/) geocoder. Pick a suggestion to pin the item exactly there. Free text is kept too: saving looks it up once on Photon and keeps the position it finds, so the map can pin it. If Photon does not know the place or does not answer, the item is saved all the same, without a position. |
-| Tags | Optional. Enter or comma adds a chip; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below or above the field, whichever has room, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
+| Tags | Optional. Enter or comma adds a chip, and saving adds a tag still being typed; Backspace on an empty tag field removes the last one. Duplicates are ignored. While you type, the collection's own tags that match are offered below or above the field, whichever has room, the most used first; pick one with a tap, or with the arrow keys and Enter. Case and accents do not matter, so `munze` finds _Münze_, and a tag that differs from an existing one only in case takes the existing spelling. To correct its case, remove the tag from the item and type it as it should be. |
 
 On save, whitespace is trimmed, blank fields become empty, and tags are
 deduplicated and sorted. The description keeps its line breaks; in the other
-fields a line break becomes a space.
+fields a line break becomes a space. An item shows two lines of its
+description; **Show more** opens the rest.
 
 ### Get suggestions from a photo
 
@@ -458,7 +460,8 @@ mentions it are not included, and a search typed meanwhile narrows the list
 further.
 
 If you allow location access, your position shows as a red marker; the map has
-buttons to zoom to it and to frame all pins.
+buttons to zoom to it and to frame all pins. If the places cannot be loaded,
+**Try again** loads them once more.
 
 ## Language, theme and photo background
 

@@ -10,7 +10,6 @@ import {
   ExportButton,
   ImportButton,
 } from './Buttons';
-import { labelClasses } from '../ui/labelClasses';
 
 function TransferRow({
   children,
@@ -22,7 +21,10 @@ function TransferRow({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
       {children}
-      <p aria-live="polite" className={labelClasses('min-w-0 flex-1')}>
+      <p
+        aria-live="polite"
+        className="min-w-0 flex-1 text-xs text-muted-foreground"
+      >
         {message}
       </p>
     </div>

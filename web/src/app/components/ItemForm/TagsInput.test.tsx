@@ -8,12 +8,18 @@ import { TagsInput } from './TagsInput';
 
 function renderTags(tags: string[] = [], knownTags: string[] = []) {
   const setTags = vi.fn();
+  const onTypedTagChange = vi.fn();
   render(
     <I18nProvider>
-      <TagsInput tags={tags} setTags={setTags} knownTags={knownTags} />
+      <TagsInput
+        tags={tags}
+        setTags={setTags}
+        onTypedTagChange={onTypedTagChange}
+        knownTags={knownTags}
+      />
     </I18nProvider>,
   );
-  return { setTags, field: screen.getByRole('combobox') };
+  return { setTags, onTypedTagChange, field: screen.getByRole('combobox') };
 }
 
 function numberedTags(count: number) {
@@ -39,6 +45,33 @@ describe('TagsInput', () => {
 
     await user.type(field, 'silver,');
     expect(setTags).toHaveBeenCalledWith(['silver']);
+  });
+
+  // As a phone's keyboard or a paste delivers it: text with a comma in it, and no key that says so.
+  it('adds every tag a comma ends in text that arrives at once, and keeps the rest', async () => {
+    const user = userEvent.setup();
+    const { setTags, onTypedTagChange, field } = renderTags(['gold']);
+
+    await user.click(field);
+    await user.paste('silver, gold,, Roman, bro');
+    expect(setTags).toHaveBeenCalledExactlyOnceWith([
+      'gold',
+      'silver',
+      'Roman',
+    ]);
+    expect(field).toHaveValue('bro');
+    expect(onTypedTagChange).toHaveBeenLastCalledWith('bro');
+  });
+
+  it('reports what is typed as the tag it would become, and nothing once it is one', async () => {
+    const user = userEvent.setup();
+    const { onTypedTagChange, field } = renderTags([], ['Silver']);
+
+    await user.type(field, ' silver');
+    expect(onTypedTagChange).toHaveBeenLastCalledWith('Silver');
+
+    await user.keyboard('{Enter}');
+    expect(onTypedTagChange).toHaveBeenLastCalledWith('');
   });
 
   it('keeps the tags already there', async () => {
@@ -232,9 +265,36 @@ describe('TagsInput', () => {
     expect(setTags).toHaveBeenCalledWith([...fortyNine, 'last']);
   });
 
-  it('caps a single tag at 100 characters', () => {
-    const { field } = renderTags();
-    expect(field).toHaveAttribute('maxlength', '100');
+  it('caps a single tag at 100 characters', async () => {
+    const user = userEvent.setup();
+    const { setTags, onTypedTagChange, field } = renderTags();
+    const longest = 'x'.repeat(100);
+
+    await user.click(field);
+    await user.paste(`${longest}yz`);
+    expect(field).toHaveValue(longest);
+    expect(onTypedTagChange).toHaveBeenLastCalledWith(longest);
+
+    await user.keyboard(',');
+    expect(setTags).toHaveBeenCalledWith([longest]);
+  });
+
+  it('takes a pasted list longer than one tag may be, each tag capped alone', async () => {
+    const user = userEvent.setup();
+    const { setTags, field } = renderTags();
+    const pasted = Array.from(
+      { length: 20 },
+      (_, index) => `Medaille ${index}`,
+    );
+
+    await user.click(field);
+    await user.paste(`${pasted.join(', ')}, ${'x'.repeat(101)}, Silber`);
+
+    expect(setTags).toHaveBeenCalledExactlyOnceWith([
+      ...pasted,
+      'x'.repeat(100),
+    ]);
+    expect(field).toHaveValue('Silber');
   });
 
   it('takes the collection’s spelling of a tag typed in another case', async () => {

@@ -3,15 +3,20 @@ import { useI18n } from '../../i18n/useI18n';
 
 // Only the photo plate shimmers: sweeping the caption bars too read as six blinking cards.
 const bar = 'rounded-sm bg-muted';
+// The size of a card's own icon buttons.
+const button = `h-9 w-9 max-sm:h-11 max-sm:w-11 ${bar}`;
 
 export function CaptionSkeleton() {
   return (
     <div className="flex flex-1 flex-col gap-2 p-4">
       <div className={`h-4 w-2/3 ${bar}`} />
       <div className={`h-3 w-full ${bar}`} />
-      <div className="mt-auto flex gap-2 border-t border-border pt-2.5">
-        <div className={`h-8 w-16 ${bar}`} />
-        <div className={`h-8 w-16 ${bar}`} />
+      <div className="mt-auto flex gap-2 border-t border-border pt-3">
+        <div className={button} />
+        {/* The camera, which only a touch device offers. */}
+        <div className={`pointer-fine:hidden ${button}`} />
+        <div className={button} />
+        <div className={`ml-auto ${button}`} />
       </div>
     </div>
   );

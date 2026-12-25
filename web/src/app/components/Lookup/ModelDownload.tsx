@@ -2,6 +2,7 @@
 
 import { useI18n } from '../../i18n/useI18n';
 import type { DownloadProgress } from '../../lib/fingerprint';
+import { PROGRESS_BAR } from '../ui/progressClasses';
 
 export type ModelDownload = DownloadProgress | 'none';
 
@@ -13,7 +14,7 @@ export function DownloadBar({ download }: { download: DownloadProgress }) {
   const { t } = useI18n();
   return (
     <progress
-      className="w-full accent-primary"
+      className={PROGRESS_BAR}
       aria-label={t('background_removal.download_label')}
       max={download.total}
       value={download.loaded}

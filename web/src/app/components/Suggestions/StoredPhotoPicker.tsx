@@ -21,7 +21,7 @@ function Thumbnail({
   const { backdrop } = usePhotoBackdrop();
   const url = photo.urlThumb ?? photo.urlFull;
   return (
-    <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-muted text-sm text-foreground ring-1 ring-inset ring-control-border">
+    <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-muted text-sm text-foreground">
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element -- the static export is unoptimized, so next/image is <img> plus runtime
         <img
@@ -29,7 +29,7 @@ function Thumbnail({
           alt=""
           // As on the card, so the browser takes the copy it already has.
           crossOrigin="anonymous"
-          className={`h-full w-full object-contain ${photoBackdropClass(backdrop)}`}
+          className={`h-full w-full object-cover ${photoBackdropClass(backdrop)}`}
         />
       ) : (
         position

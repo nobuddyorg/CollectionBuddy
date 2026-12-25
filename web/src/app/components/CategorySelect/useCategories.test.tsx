@@ -76,9 +76,9 @@ describe('useCategories reload', () => {
       await result.current.reload();
     });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Could not load collections. Please try again.',
-    );
+    expect(
+      screen.getByText('Could not load collections. Please try again.'),
+    ).toBeInTheDocument();
     expect(consoleError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'network down' }),
     );

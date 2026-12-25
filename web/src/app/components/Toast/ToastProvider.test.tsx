@@ -222,14 +222,14 @@ describe('ToastProvider', () => {
         <CenteredModal open onOpenChange={vi.fn()} title="Edit entry">
           <Trigger messages={['Changes saved.']} />
           <CenteredModal open onOpenChange={vi.fn()} title="Confirm">
-            <Trigger messages={['Image deleted.']} />
+            <Trigger messages={['Photo deleted.']} />
           </CenteredModal>
         </CenteredModal>,
         { wrapper: ToastWrapper, container: appRoot() },
       );
       expect(appRoot().inert).toBe(true);
 
-      for (const message of ['Changes saved.', 'Image deleted.']) {
+      for (const message of ['Changes saved.', 'Photo deleted.']) {
         await userEvent.click(screen.getByRole('button', { name: message }));
 
         expect(liveRegion()).toHaveTextContent(message);

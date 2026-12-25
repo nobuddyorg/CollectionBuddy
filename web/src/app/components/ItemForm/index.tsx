@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { PlaceAutocomplete } from './PlaceAutocomplete';
 import { Submit } from './Submit';
 import { TagsInput } from './TagsInput';
+import { withTypedTag } from './tagMatches';
 import { useCategoryTags } from './useCategoryTags';
 import type { ItemFormProps } from './types';
 import { PhotoSuggestions } from '../Suggestions/PhotoSuggestions';
@@ -47,7 +48,11 @@ export default function ItemForm({
     () => new Map<string, Coordinates>(),
   );
   const [tags, setTags] = useState<string[]>(initial.tags);
+  const [typedTag, setTypedTag] = useState('');
   const [titleTouched, setTitleTouched] = useState(false);
+
+  // A tag typed but not confirmed is meant to be saved like the text of any other field.
+  const allTags = withTypedTag(tags, typedTag);
 
   // `initial` does not change for the life of one mount, so it already is the "nothing typed" baseline.
   const isDirty =
@@ -56,8 +61,8 @@ export default function ItemForm({
     place !== initial.place ||
     (placeCoords?.lat ?? null) !== initial.place_lat ||
     (placeCoords?.lng ?? null) !== initial.place_lng ||
-    tags.length !== initial.tags.length ||
-    tags.some((tag, index) => tag !== initial.tags[index]);
+    allTags.length !== initial.tags.length ||
+    allTags.some((tag, index) => tag !== initial.tags[index]);
 
   // Layout, not passive: the parent's guard must know before the next key, or an Escape right after typing closes unasked.
   useLayoutEffect(() => {
@@ -86,10 +91,10 @@ export default function ItemForm({
         place,
         place_lat: placeCoords?.lat ?? null,
         place_lng: placeCoords?.lng ?? null,
-        tags,
+        tags: withTypedTag(tags, typedTag),
       });
     },
-    [onSubmit, title, description, place, placeCoords, tags],
+    [onSubmit, title, description, place, placeCoords, tags, typedTag],
   );
 
   const handlePlaceChange = useCallback(
@@ -166,7 +171,8 @@ export default function ItemForm({
             onChange={(event) => setDescription(event.target.value)}
             rows={2}
             className={fieldClasses(
-              'sm:min-h-32 sm:flex-auto resize-none sm:resize-y',
+              // On a phone it grows with its text, up to a third of the screen, as it cannot be dragged there.
+              'block max-sm:field-sizing-content max-sm:min-h-16 max-sm:max-h-48 sm:min-h-32 sm:flex-auto resize-none sm:resize-y',
             )}
           />
         </div>
@@ -190,6 +196,7 @@ export default function ItemForm({
             id={tagsId}
             tags={tags}
             setTags={setTags}
+            onTypedTagChange={setTypedTag}
             knownTags={categoryTags}
           />
         </div>

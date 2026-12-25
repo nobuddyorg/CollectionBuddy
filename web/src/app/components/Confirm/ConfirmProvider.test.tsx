@@ -27,6 +27,11 @@ function Trigger() {
       >
         ask
       </button>
+      <button
+        onClick={() => void confirm('Really share?', { tone: 'primary' })}
+      >
+        ask to share
+      </button>
       <p>{answer}</p>
     </>
   );
@@ -46,6 +51,18 @@ describe('ConfirmProvider', () => {
       </I18nProvider>,
     );
   }
+
+  // Red is kept for what is gone afterwards, or it warns of nothing.
+  it.each([
+    ['ask', 'bg-destructive'],
+    ['ask to share', 'bg-primary'],
+  ])('colours the answer to "%s" %s', async (question, fill) => {
+    renderTrigger();
+
+    await userEvent.click(screen.getByRole('button', { name: question }));
+
+    expect(await screen.findByTestId('confirm-accept')).toHaveClass(fill);
+  });
 
   it('treats dismissal via the dialog close button the same as Cancel', async () => {
     const user = userEvent.setup();

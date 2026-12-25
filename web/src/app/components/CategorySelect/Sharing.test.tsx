@@ -293,7 +293,7 @@ describe('SharingSection list', () => {
 
     expect(
       await screen.findByText(
-        'Give grantee@example.com full edit access to this collection, including adding, changing and deleting entries and photographs?',
+        'Give grantee@example.com full edit access to this collection, including adding, changing and deleting entries and photos?',
       ),
     ).toBeVisible();
     await acceptConfirmation();
@@ -349,7 +349,7 @@ describe('SharingSection list', () => {
 
     expect(
       await screen.findByText(
-        'Give grantee@example.com full edit access to this collection, including adding, changing and deleting entries and photographs?',
+        'Give grantee@example.com full edit access to this collection, including adding, changing and deleting entries and photos?',
       ),
     ).toBeVisible();
     await acceptConfirmation();

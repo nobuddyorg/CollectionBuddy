@@ -1,22 +1,12 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useI18n } from '../../i18n/useI18n';
-import { scrollerOf } from '../../lib/scrollerOf';
-import { listPlacement } from './listPlacement';
+import { useListPlacement } from './useListPlacement';
 
 export const tagOptionId = (listId: string, index: number) =>
   `${listId}-opt-${index}`;
-
-/** What is visible of the page around `element`: the dialog's scrolling body cuts the list off, not only the window. */
-function viewAround(element: Element) {
-  const scroller = scrollerOf(element)?.getBoundingClientRect();
-  return {
-    top: Math.max(0, scroller?.top ?? 0),
-    bottom: Math.min(window.innerHeight, scroller?.bottom ?? Infinity),
-  };
-}
 
 /** The tag field's listbox, in PlaceAutocomplete's looks; its parent element is what it hangs below or above. */
 export function TagSuggestions({
@@ -34,24 +24,7 @@ export function TagSuggestions({
   const menuRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLButtonElement>(null);
 
-  const [side, setSide] = useState<'below' | 'above'>('below');
-  useLayoutEffect(() => {
-    const compute = () => {
-      const menu = menuRef.current!;
-      // Measured without the last limit, or a list once cut short would never grow again.
-      menu.style.maxHeight = '';
-      const placement = listPlacement({
-        field: menu.parentElement!.getBoundingClientRect(),
-        view: viewAround(menu),
-        wanted: menu.offsetHeight,
-      });
-      menu.style.maxHeight = `${placement.room}px`;
-      setSide(placement.side);
-    };
-    compute();
-    window.addEventListener('resize', compute);
-    return () => window.removeEventListener('resize', compute);
-  }, [matches.length]);
+  const side = useListPlacement(menuRef, String(matches.length));
 
   // Eight options are taller than the list, so the arrow keys can reach one that is scrolled out of sight.
   useEffect(() => {
@@ -61,9 +34,7 @@ export function TagSuggestions({
   return (
     <div
       ref={menuRef}
-      className={`absolute left-0 right-0 flex flex-col rounded-sm border bg-card text-card-foreground shadow-lg overflow-hidden z-popover ${
-        side === 'below' ? 'top-full mt-1' : 'bottom-full mb-1'
-      }`}
+      className={`absolute left-0 right-0 flex flex-col rounded-sm border bg-card text-card-foreground shadow-lg overflow-hidden z-popover ${side}`}
     >
       <div
         id={listId}
@@ -84,7 +55,7 @@ export function TagSuggestions({
             // Keeps the focus, and on a phone the keyboard, in the field; its blur would close the list under the click.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onChoose(tag)}
-            className={`block w-full text-left px-3 py-2 text-sm break-words hover:bg-primary/10 ${
+            className={`block max-sm:min-h-11 w-full text-left px-3 py-2 text-sm break-words hover:bg-primary/10 ${
               index === activeIndex ? 'bg-primary/10' : ''
             }`}
           >

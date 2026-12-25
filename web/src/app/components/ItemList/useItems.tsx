@@ -42,7 +42,7 @@ export function useItems(
   const [loading, setLoading] = useState(true);
   // Kept apart from an empty list: a failed load must not read as a category with no entries.
   const [loadFailed, setLoadFailed] = useState(false);
-  // What the entries on screen answer, so a failed load can tell its own list from another one's.
+  // What the entries on screen answer, `null` without any, so a failed load can tell its own list from another one's.
   const shownKey = useRef<string | null>(null);
   // Aborted when superseded or unmounted, so the response stops downloading and its answer is dropped.
   const abortRef = useRef<AbortController | null>(null);
@@ -113,17 +113,23 @@ export function useItems(
         if (controller.signal.aborted) return;
         if (error !== null) {
           setLoadFailed(true);
+          const message = search
+            ? t('item_list.search_error')
+            : t('item_list.load_error');
+          if (shownKey.current === loadKey) {
+            toast.reportError('load items', error, message);
+            return;
+          }
           // Another page's or search's entries must not pass for this one's; `total` stays, for the pager.
-          if (shownKey.current !== loadKey) setItems([]);
-          toast.reportError(
-            'load items',
-            error,
-            search ? t('item_list.search_error') : t('item_list.load_error'),
-          );
+          shownKey.current = null;
+          setItems([]);
+          // Only spoken: the list's place says so itself, and stays.
+          console.error('load items', error);
+          toast.announce(message);
           return;
         }
 
-        shownKey.current = loadKey;
+        shownKey.current = data.length > 0 ? loadKey : null;
         setItems(data);
         setPageImages({
           itemIdsKey: data.map((item) => item.id).join(','),

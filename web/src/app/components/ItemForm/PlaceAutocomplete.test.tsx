@@ -37,7 +37,12 @@ function renderInDialog(value = 'Col') {
   };
 }
 
+const scrollIntoView = vi.fn();
+
 function installDefaultPlaceSearch() {
+  scrollIntoView.mockReset();
+  // jsdom lays nothing out, so it has no scrollIntoView to call.
+  Element.prototype.scrollIntoView = scrollIntoView;
   window.localStorage.setItem('lang', 'en');
   vi.stubGlobal(
     'fetch',
@@ -103,6 +108,8 @@ describe('PlaceAutocomplete options', () => {
     await waitFor(() => {
       expect(options[1]).toHaveAttribute('aria-selected', 'true');
     });
+    expect(scrollIntoView.mock.contexts).toEqual([options[0], options[1]]);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
   });
 
   it('picks the active option on Enter and reports its coordinates', async () => {
@@ -257,7 +264,7 @@ describe('PlaceAutocomplete menu', () => {
     try {
       renderInDialog();
       const input = screen.getByRole('combobox');
-      input.getBoundingClientRect = () =>
+      input.parentElement!.getBoundingClientRect = () =>
         ({ top: 680, bottom: 700 }) as DOMRect;
 
       await userEvent.type(input, 'X');

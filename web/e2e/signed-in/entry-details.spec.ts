@@ -52,11 +52,13 @@ test.describe('an entry with a place and tags', () => {
       await app.form.do.removeTag('weserstadt');
       await expect(app.form.tag('weserstadt')).toHaveCount(0);
 
+      // Typed and left there: saving takes it along like the text of any other field.
+      await app.form.do.typeTag('roland');
       await app.form.do.submit();
 
       const card = app.catalogue.card(title);
       await expect(card.locators.place).toHaveText('Bremen, Germany');
-      await expect(card.locators.tags).toHaveText(['hansestadt']);
+      await expect(card.locators.tags).toHaveText(['hansestadt', 'roland']);
 
       // Only a real database can show the coordinates were stored, not just the name beside them.
       await app.map.do.open();
@@ -128,7 +130,7 @@ test.describe('an entry with a place and tags', () => {
     await app.confirm.do.cancel();
     await expect(app.form.locators.inputs.title).toHaveValue('Halb getippt');
 
-    await page.keyboard.press('Escape');
+    await app.form.do.cancel();
     await app.confirm.do.accept();
     await expect(app.form.locators.inputs.title).toHaveCount(0);
   });
