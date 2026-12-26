@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { useI18n } from '../../i18n/useI18n';
 import CenteredModal from '../CenteredModal';
+import { ImpressumLink } from '../ImpressumLink';
 import { linkClasses } from '../ui/linkClasses';
 
 export default function HelpDialog({
@@ -78,7 +79,7 @@ export default function HelpDialog({
           </details>
         ))}
       </div>
-      <p className="-mb-3 text-sm">
+      <p className="-mb-3 flex flex-wrap gap-x-6 text-sm">
         <Link
           href="/privacy"
           data-testid="help-privacy-link"
@@ -87,6 +88,11 @@ export default function HelpDialog({
         >
           {t('privacy.link')}
         </Link>
+        <ImpressumLink
+          testId="help-impressum-link"
+          onClick={() => onOpenChange(false)}
+          className={linkClasses('inline-flex min-h-11 items-center')}
+        />
       </p>
     </CenteredModal>
   );

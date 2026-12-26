@@ -7,6 +7,7 @@ import Coin from '../components/Coin';
 import { coinSizeCss } from '../components/Coin/size';
 import Collectible from '../components/Collectible';
 import GoogleSignInButton from '../components/GoogleSignInButton';
+import { ImpressumLink } from '../components/ImpressumLink';
 import LoadingOverlay from '../components/LoadingOverlay';
 import PasskeySignInButton from '../components/PasskeySignInButton';
 import { labelClasses } from '../components/ui/labelClasses';
@@ -129,15 +130,19 @@ export default function LoginPage() {
         {t('login_page.subtitle')}
       </p>
 
-      <Link
-        href="/privacy"
-        data-testid="login-privacy-link"
-        className={linkClasses(
-          'mt-4 inline-flex items-center min-h-11 px-2 text-sm text-muted-foreground',
-        )}
-      >
-        {t('privacy.link')}
-      </Link>
+      <div className="mt-4 flex flex-wrap justify-center gap-x-4 text-sm text-muted-foreground">
+        <Link
+          href="/privacy"
+          data-testid="login-privacy-link"
+          className={linkClasses('inline-flex items-center min-h-11 px-2')}
+        >
+          {t('privacy.link')}
+        </Link>
+        <ImpressumLink
+          testId="login-impressum-link"
+          className={linkClasses('inline-flex items-center min-h-11 px-2')}
+        />
+      </div>
     </main>
   );
 }

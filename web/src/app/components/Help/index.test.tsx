@@ -43,12 +43,15 @@ describe('HelpDialog', () => {
     }
   });
 
-  it('links the privacy notice, closing the help on the way', async () => {
+  // next.config.ts's trailingSlash adds the slash to /privacy in a build.
+  it.each([
+    ['privacy notice', 'Privacy', '/privacy'],
+    ['Impressum', 'Legal notice', 'https://nobuddy.org/about'],
+  ])('links the %s, closing the help on the way', async (_, name, href) => {
     const user = userEvent.setup();
     const { onOpenChange } = renderHelp();
-    const link = screen.getByRole('link', { name: 'Privacy notice' });
-    // next.config.ts's trailingSlash adds the slash in a build.
-    expect(link).toHaveAttribute('href', '/privacy');
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
     // jsdom cannot navigate; cancelled, the click still reaches the dialog's handler.
     link.addEventListener('click', (event) => event.preventDefault());
     await user.click(link);

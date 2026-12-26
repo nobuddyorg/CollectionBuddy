@@ -57,6 +57,14 @@ describe('PrivacyPage', () => {
     expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(7);
   });
 
+  it('links the Impressum', () => {
+    renderPage();
+    expect(screen.getByRole('link', { name: 'Legal notice' })).toHaveAttribute(
+      'href',
+      'https://nobuddy.org/about',
+    );
+  });
+
   it('leads back to the app', () => {
     renderPage();
     expect(screen.getByTestId('privacy-back')).toHaveAttribute('href', '/');

@@ -10,6 +10,7 @@ interface PrivacyPage {
     back: Locator;
     contact: Locator;
     controller: Locator;
+    impressumLink: Locator;
     title: Locator;
   };
 }
@@ -20,6 +21,7 @@ export function initPrivacyPage(page: Page): PrivacyPage {
     back: root.getByTestId('privacy-back'),
     contact: root.getByTestId('privacy-contact'),
     controller: root.getByTestId('privacy-controller'),
+    impressumLink: root.getByTestId('privacy-impressum-link'),
     title: root.getByTestId('privacy-title'),
   };
   const interactions = {

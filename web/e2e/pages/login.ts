@@ -14,6 +14,7 @@ interface LoginPage {
     };
     coin: Locator;
     collectibles: Locator;
+    impressumLink: Locator;
     privacyLink: Locator;
     tagline: Locator;
     wordmark: Locator;
@@ -32,6 +33,7 @@ export function initLoginPage(page: Page): LoginPage {
     },
     coin: root.getByTestId('coin'),
     collectibles: root.getByTestId('collectible'),
+    impressumLink: root.getByTestId('login-impressum-link'),
     privacyLink: root.getByTestId('login-privacy-link'),
     tagline: root.getByTestId('tagline'),
     wordmark: root.getByTestId('wordmark'),

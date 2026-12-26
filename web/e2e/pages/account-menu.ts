@@ -64,6 +64,7 @@ interface AccountMenu {
     languages: { de: Locator; en: Locator };
     photoStorage: { bar: Locator; usage: Locator };
     photoBackdrops: { theme: Locator; black: Locator; white: Locator };
+    impressumLink: Locator;
     privacyLink: Locator;
     themes: { system: Locator; light: Locator; dark: Locator };
   };
@@ -124,6 +125,7 @@ export function initAccountMenu(page: Page): AccountMenu {
       black: page.getByTestId('photo-backdrop-black'),
       white: page.getByTestId('photo-backdrop-white'),
     },
+    impressumLink: page.getByTestId('menu-impressum-link'),
     privacyLink: page.getByTestId('menu-privacy-link'),
     themes: {
       system: page.getByTestId('theme-system'),

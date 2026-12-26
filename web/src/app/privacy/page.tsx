@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 
+import { ImpressumLink } from '../components/ImpressumLink';
 import { labelClasses } from '../components/ui/labelClasses';
 import { linkClasses } from '../components/ui/linkClasses';
 import { useI18n } from '../i18n/useI18n';
@@ -83,6 +84,12 @@ export default function PrivacyPage() {
             {CONTACT_EMAIL}
           </a>
         </address>
+        <p>
+          <ImpressumLink
+            testId="privacy-impressum-link"
+            className={linkClasses('inline-flex min-h-11 items-center')}
+          />
+        </p>
       </Section>
 
       <Section heading={t('privacy.data_heading')}>
