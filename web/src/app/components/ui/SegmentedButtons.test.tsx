@@ -47,14 +47,6 @@ describe('SegmentedButtons', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('b');
   });
 
-  it('takes no press while disabled', async () => {
-    const { onChange } = renderChoice({ disabled: true });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Second' }));
-
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
   it.each([
     ['sm', 'min-h-9'],
     ['md', 'min-h-11'],

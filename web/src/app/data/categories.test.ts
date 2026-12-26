@@ -10,7 +10,6 @@ import {
   listItemIdsForCategory,
   listItemIdsLinkedElsewhere,
   renameCategory,
-  setCategoryPairLayout,
   uniqueCategoryName,
 } from './categories';
 
@@ -112,20 +111,6 @@ describe('renameCategory', () => {
       method: 'select',
       args: ['id,name,user_id,pair_layout'],
     });
-  });
-});
-
-describe('setCategoryPairLayout', () => {
-  it('updates the pair layout of exactly the given category, and nothing else', () => {
-    const { from, calls } = mockFrom();
-    setCategoryPairLayout('cat-1', 'whole');
-    expect(from).toHaveBeenCalledWith('categories');
-    expect(calls).toEqual([
-      { method: 'update', args: [{ pair_layout: 'whole' }] },
-      { method: 'eq', args: ['id', 'cat-1'] },
-      { method: 'select', args: ['id,name,user_id,pair_layout'] },
-      { method: 'single', args: [] },
-    ]);
   });
 });
 

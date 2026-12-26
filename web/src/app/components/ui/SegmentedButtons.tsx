@@ -12,7 +12,6 @@ export function SegmentedButtons<T extends string>({
   onChange,
   testIdPrefix,
   size,
-  disabled = false,
   className = '',
   ...name
 }: {
@@ -23,9 +22,11 @@ export function SegmentedButtons<T extends string>({
   testIdPrefix: string;
   /** `md` stands as tall as a text field, `sm` as the account menu's rows. */
   size: keyof typeof HEIGHT;
-  disabled?: boolean;
   className?: string;
-} & Pick<AriaAttributes, 'aria-label' | 'aria-labelledby'>) {
+} & Pick<
+  AriaAttributes,
+  'aria-label' | 'aria-labelledby' | 'aria-describedby'
+>) {
   return (
     // Equal segments: language names are never translated, so their width cannot be budgeted.
     <div
@@ -39,7 +40,6 @@ export function SegmentedButtons<T extends string>({
           type="button"
           data-testid={`${testIdPrefix}-${option}`}
           aria-pressed={value === option}
-          disabled={disabled}
           onClick={() => onChange(option)}
           className={`flex-1 px-1 sm:px-2.5 ${HEIGHT[size]} text-xs transition-colors focus-visible:-outline-offset-2 focus-visible:outline-current ${
             value === option

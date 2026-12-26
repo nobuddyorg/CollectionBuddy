@@ -9,6 +9,7 @@ import {
   CATEGORY_TABPANEL_ID,
   categoryTabId,
 } from './components/CategorySelect/CategoryTabs';
+import { usePairLayouts } from './components/CategorySelect/usePairLayouts';
 import EmptyState from './components/EmptyState';
 import Header from './components/Header';
 import HelpDialog from './components/Help';
@@ -52,6 +53,7 @@ export default function Page() {
     retryLoad,
   } = useCatalogue(loading, userId);
   const { focus, openEntry, selectByHand } = useEntryFocus(selectCategory);
+  const { pairLayoutOf } = usePairLayouts();
   const signOut = useSignOut();
   const accountDeletion = useDeleteAccount(userId ?? '');
   const help = useHelp();
@@ -126,7 +128,9 @@ export default function Page() {
               categoryId={selectedCategoryId!}
               categoryName={selectedCategory?.name ?? ''}
               canEdit={canEditSelected}
-              pairLayout={selectedCategory?.pair_layout}
+              pairLayout={
+                selectedCategory ? pairLayoutOf(selectedCategory) : undefined
+              }
               initialQuery={focus.query}
               onOpenEntry={openEntry}
             />

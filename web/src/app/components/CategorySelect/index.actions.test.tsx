@@ -194,31 +194,27 @@ describe('the category panel', () => {
     });
   });
 
-  describe('the layout of a pair', () => {
-    it('shows the collection’s choice and saves another for that collection', async () => {
-      const changePairLayout = vi.fn();
-      renderSelect({ categories: categories({ changePairLayout }) });
-      await openPanel();
-      expect(screen.getByRole('button', { name: 'Square' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      expect(screen.getByRole('button', { name: 'Portrait' })).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
+  it('offers the layout of a pair, starting from the one the collection came with', async () => {
+    renderSelect();
+    await openPanel();
+    expect(
+      screen.getByRole('group', { name: 'Entries with two photos' }),
+    ).toHaveAccessibleDescription('Applies on this device only.');
+    expect(screen.getByRole('button', { name: 'Square' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
-      await userEvent.click(screen.getByRole('button', { name: 'Show whole' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show whole' }));
 
-      expect(changePairLayout).toHaveBeenCalledExactlyOnceWith('a', 'whole');
-    });
-
-    it('takes no second choice while one is being saved', async () => {
-      renderSelect({ categories: categories({ isSavingPairLayout: true }) });
-      await openPanel();
-
-      expect(screen.getByRole('button', { name: 'Portrait' })).toBeDisabled();
-    });
+    expect(screen.getByRole('button', { name: 'Show whole' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Square' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('closes the panel again from its own Close button', async () => {

@@ -82,15 +82,6 @@ export function renameCategory(id: string, name: string) {
     .single<CategoryCore>();
 }
 
-export function setCategoryPairLayout(id: string, layout: PairLayout) {
-  return supabase
-    .from('categories')
-    .update({ pair_layout: layout })
-    .eq('id', id)
-    .select(CATEGORY_SELECT)
-    .single<CategoryCore>();
-}
-
 export function deleteCategory(id: string) {
   return supabase.from('categories').delete().eq('id', id);
 }
