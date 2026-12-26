@@ -51,8 +51,8 @@ test.describe('a collection shared with you', () => {
       // Rename is refused by RLS; export is owners-only by product decision.
       await expect(app.categories.locators.buttons.rename).toBeDisabled();
       await expect(app.categories.locators.buttons.export).toBeDisabled();
-      // How the cards look is the owner's choice too.
-      await expect(app.categories.pairLayout('square')).toHaveCount(0);
+      // How the cards look is each device's own choice, a viewer's included.
+      await app.categories.do.choosePairLayout('whole');
       // Who else a collection is shared with is the owner's business.
       await expect(app.sharing.locators.inputs.email).toHaveCount(0);
 

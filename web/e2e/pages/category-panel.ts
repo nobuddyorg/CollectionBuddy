@@ -103,7 +103,6 @@ export function initCategoryPanel(page: Page): CategoryPanel {
     choosePairLayout: async (layout: PairLayout) => {
       await openPanel();
       await pairLayout(layout).click();
-      // Pressed only once the database has answered.
       await expect(pairLayout(layout)).toHaveAttribute('aria-pressed', 'true');
     },
     create: async (name: string) => {

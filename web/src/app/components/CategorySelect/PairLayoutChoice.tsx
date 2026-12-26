@@ -2,23 +2,22 @@
 
 import { useId } from 'react';
 
-import type { PairLayout } from '../../data/categories';
+import type { CategorySummary } from '../../data/categories';
 import { useI18n } from '../../i18n/useI18n';
 import { labelClasses } from '../ui/labelClasses';
 import { SegmentedButtons } from '../ui/SegmentedButtons';
+import { PAIR_LAYOUTS, usePairLayouts } from './usePairLayouts';
 
-/** How the collection's cards show two photos side by side; its owner's choice, seen by everyone it is shared with. */
+/** How this device shows two photos side by side on the collection's cards; anyone who can open it may choose. */
 export function PairLayoutChoice({
-  layout,
-  saving,
-  onChange,
+  category,
 }: {
-  layout: PairLayout;
-  saving: boolean;
-  onChange: (layout: PairLayout) => void;
+  category: Pick<CategorySummary, 'id' | 'pair_layout'>;
 }) {
   const { t } = useI18n();
+  const { pairLayoutOf, choosePairLayout } = usePairLayouts();
   const labelId = useId();
+  const hintId = useId();
 
   return (
     <div className="flex flex-col gap-1.5 border-t border-border pt-3">
@@ -27,19 +26,22 @@ export function PairLayoutChoice({
       </span>
       <SegmentedButtons
         aria-labelledby={labelId}
-        value={layout}
-        options={['square', 'portrait', 'whole']}
+        aria-describedby={hintId}
+        value={pairLayoutOf(category)}
+        options={PAIR_LAYOUTS}
         labels={{
           square: t('category_select.pair_layout_square'),
           portrait: t('category_select.pair_layout_portrait'),
           whole: t('category_select.pair_layout_whole'),
         }}
-        onChange={onChange}
+        onChange={(layout) => choosePairLayout(category.id, layout)}
         testIdPrefix="pair-layout"
         size="md"
-        disabled={saving}
         className="max-w-md"
       />
+      <p id={hintId} className="text-xs text-muted-foreground">
+        {t('category_select.pair_layout_hint')}
+      </p>
     </div>
   );
 }

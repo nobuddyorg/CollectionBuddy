@@ -67,13 +67,16 @@ describe('CategorySelect with a shared category', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('leaves the layout of a pair to the owner', async () => {
+  it('offers the layout of a pair, as it is this device’s and not the owner’s', async () => {
     renderSelect({ categories: categories({ categories: sharedCategories }) });
     await openPanel();
 
-    expect(
-      screen.queryByRole('group', { name: 'Entries with two photos' }),
-    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Portrait' }));
+
+    expect(screen.getByRole('button', { name: 'Portrait' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 
   it('shows the name disabled rather than offering to rename it', async () => {

@@ -19,7 +19,8 @@ removes them all.
 your email in the header). If the sign-out request fails — you are offline,
 say — the session is cleared locally anyway, so you are never stuck signed in
 on a device without network. Signing out also makes the browser forget the
-collection you last had open; your theme, language and photo background stay.
+collection you last had open; your theme, language, photo background and how
+entries with two photos are shown stay.
 Whether you get suggestions from photos belongs to your account, so it is the
 same wherever you sign in.
 
@@ -74,8 +75,10 @@ You always browse one category at a time.
   side by side. **Square** (the default) suits round items such as coins,
   **Portrait** upright ones such as portrait postcards, and **Show whole** never
   cuts anything off, for landscape postcards. Cards with one photo, or three and
-  more, stay as they are. It applies to everyone the category is shared with;
-  only the owner can change it. An imported category starts with **Square**.
+  more, stay as they are. The choice applies to this category on this device
+  only, so a phone and a desktop can differ. Anyone who can open the category can
+  choose, and nobody changes it for anyone else. Until you choose, a category
+  looks the way its owner once set it for everyone, otherwise **Square**.
 
 The picker opens collapsed on the category you had selected last.
 

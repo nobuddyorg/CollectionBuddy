@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 
 import { removeCategoryNamed, removeEntriesTitled } from './cleanup';
-import { SEED } from './fixtures';
+import { AUTH_STATE_PATH, SEED } from './fixtures';
 import { OTHER_PHOTO, PHOTO, PHOTO_ARRIVES, uniqueName } from './helpers';
 import { context, seededEntryId, storedObjects } from './rls/helpers';
 import type { PageTree } from '../pages';
@@ -189,11 +189,16 @@ test.describe('photographs', () => {
     }
   });
 
-  test('two of them are shown square until the owner lays the collection out another way, which lasts', async ({
+  test('two of them are shown square until this device chooses another way, which lasts and changes no other device', async ({
+    browser,
     on,
     page,
   }) => {
     const app = on(page);
+    const phone = await browser.newContext({
+      storageState: AUTH_STATE_PATH,
+      locale: 'en-GB',
+    });
     const collection = uniqueName('Postkarten');
     const title = uniqueName('Vorder- und Rückseite');
     const shown = () =>
@@ -227,7 +232,16 @@ test.describe('photographs', () => {
       await app.categories.do.open(collection);
       await expect(card.locators.images).toHaveCount(2);
       expect(await shown()).toEqual(twice({ shape: '1.00', fit: 'contain' }));
+
+      const { categories } = on(await phone.newPage());
+      await categories.do.open(collection);
+      await categories.do.openPanel();
+      await expect(categories.pairLayout('square')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
     } finally {
+      await phone.close();
       await removeCategoryNamed(collection);
     }
   });

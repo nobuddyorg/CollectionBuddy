@@ -6,7 +6,6 @@ import {
   createCategory,
   listCategories,
   renameCategory,
-  setCategoryPairLayout,
 } from '../../data/categories';
 import { useCategories } from './useCategories';
 import {
@@ -20,7 +19,6 @@ vi.mock('../../data/categories', () => ({
   createCategory: vi.fn(),
   deleteCategory: vi.fn(),
   renameCategory: vi.fn(),
-  setCategoryPairLayout: vi.fn(),
   listItemIdsForCategory: vi.fn(),
   listItemIdsLinkedElsewhere: vi.fn(),
 }));
@@ -318,45 +316,6 @@ describe('useCategories', () => {
       expect(await screen.findByTestId('toast')).toHaveTextContent(
         'Collection renamed.',
       );
-    });
-  });
-
-  describe('changePairLayout', () => {
-    it('keeps the layout the database returned, for that category alone', async () => {
-      vi.mocked(setCategoryPairLayout).mockResolvedValue({
-        data: { ...COINS, pair_layout: 'whole' },
-        error: null,
-      } as never);
-      const { result } = await renderLoadedCategories();
-
-      await act(async () => {
-        await result.current.changePairLayout('cat-1', 'whole');
-      });
-
-      expect(setCategoryPairLayout).toHaveBeenCalledWith('cat-1', 'whole');
-      expect(result.current.categories).toEqual([
-        { ...COINS, pair_layout: 'whole' },
-        STAMPS,
-      ]);
-      expect(result.current.isSavingPairLayout).toBe(false);
-    });
-
-    it('reports a failed change and leaves the old layout in place', async () => {
-      vi.mocked(setCategoryPairLayout).mockResolvedValue({
-        data: null,
-        error: new Error('rls'),
-      } as never);
-      const { result } = await renderLoadedCategories();
-
-      await act(async () => {
-        await result.current.changePairLayout('cat-1', 'whole');
-      });
-
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        'Could not change how photos are shown.',
-      );
-      expect(result.current.categories).toEqual([COINS, STAMPS]);
-      expect(result.current.isSavingPairLayout).toBe(false);
     });
   });
 

@@ -50,11 +50,9 @@ export default function CategorySelect({
     isCreating,
     isDeleting,
     isRenaming,
-    isSavingPairLayout,
     reload,
     createCategory,
     renameCategory,
-    changePairLayout,
   } = categories;
   const {
     isExporting,
@@ -295,14 +293,7 @@ export default function CategorySelect({
             />
           </div>
 
-          {/* Owner only, as RLS has it: a grantee sees the cards as the owner chose. */}
-          {selected && !isShared && (
-            <PairLayoutChoice
-              layout={selected.pair_layout}
-              saving={isSavingPairLayout}
-              onChange={(layout) => void changePairLayout(selected.id, layout)}
-            />
-          )}
+          {selected && <PairLayoutChoice category={selected} />}
 
           {/* Owner only: a grantee never sees who else the category is shared with. */}
           {selected && !isShared && <SharingSection shares={shares} />}
