@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n/useI18n';
 import { THEME_PREFERENCES, useTheme } from '../../useTheme';
 import { PHOTO_BACKDROPS, usePhotoBackdrop } from '../../lib/usePhotoBackdrop';
 import type { MenuProps } from './types';
+import { ImpressumLink } from '../ImpressumLink';
 import { CloseButton } from '../ui/CloseButton';
 import { labelClasses } from '../ui/labelClasses';
 import { SegmentedButtons } from '../ui/SegmentedButtons';
@@ -139,8 +140,8 @@ export default function Menu({
 
       <div className="border-t sm:my-1" />
 
-      {/* Equal halves, unless the longest label needs more of a very narrow phone. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)] sm:grid-cols-3">
+      {/* Equal parts, unless a label needs more of a very narrow phone. */}
+      <div className="grid grid-cols-[repeat(3,minmax(max-content,1fr))]">
         <button
           type="button"
           data-testid="open-help"
@@ -149,10 +150,10 @@ export default function Menu({
           className={`${MENU_ITEM} gap-3 hover:bg-muted`}
         >
           {t('header.help')}
-          {/* Not on a phone, which has no such key; hidden from the name, as aria-keyshortcuts already announces it. */}
+          {/* Not on a phone, which has no such key, nor in a window as narrow; hidden from the name, as aria-keyshortcuts already announces it. */}
           <kbd
             aria-hidden="true"
-            className={labelClasses('hidden pointer-fine:inline')}
+            className={labelClasses('hidden sm:pointer-fine:inline')}
           >
             {t('header.help_shortcut')}
           </kbd>
@@ -167,6 +168,14 @@ export default function Menu({
           {t('privacy.link')}
         </Link>
 
+        <ImpressumLink
+          testId="menu-impressum-link"
+          onClick={onClose}
+          className={`${MENU_ITEM} hover:bg-muted`}
+        />
+      </div>
+
+      <div className="grid grid-cols-2">
         <button
           type="button"
           data-testid="sign-out"
@@ -181,17 +190,14 @@ export default function Menu({
           {t('header.sign_out')}
         </button>
 
-        {/* Beside "sign out" on a phone; a row of its own in the dropdown. */}
-        <div className="sm:col-span-3 sm:mt-1 sm:border-t sm:pt-1">
-          <button
-            type="button"
-            data-testid="delete-account"
-            onClick={onDeleteAccount}
-            className={`${MENU_ITEM} hover:bg-destructive/10 text-destructive`}
-          >
-            {t('header.delete_account')}
-          </button>
-        </div>
+        <button
+          type="button"
+          data-testid="delete-account"
+          onClick={onDeleteAccount}
+          className={`${MENU_ITEM} hover:bg-destructive/10 text-destructive`}
+        >
+          {t('header.delete_account')}
+        </button>
       </div>
     </div>
   );

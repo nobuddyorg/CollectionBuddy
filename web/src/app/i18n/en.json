@@ -475,8 +475,11 @@
     "sign_in": "Sign in with passkey",
     "sign_in_error": "Passkey sign-in failed. Sign in with Google and save a passkey in the account menu."
   },
+  "impressum": {
+    "link": "Legal notice"
+  },
   "privacy": {
-    "link": "Privacy notice",
+    "link": "Privacy",
     "title": "Privacy notice",
     "back": "← Back to CollectionBuddy",
     "updated": "Last updated: 25 December 2026",

@@ -181,10 +181,14 @@ test.describe('the account menu', () => {
     });
   }
 
-  test('links the privacy notice, which leads back to the catalogue', async ({
+  test('links the Impressum, and the privacy notice, which leads back to the catalogue', async ({
     on,
     page,
   }) => {
+    await expect(on(page).account.locators.impressumLink).toHaveAttribute(
+      'href',
+      'https://nobuddy.org/about',
+    );
     await on(page).account.locators.privacyLink.click();
     await expect(on(page).privacy.locators.title).toHaveText('Privacy notice');
     await expect(on(page).privacy.locators.contact).toHaveAttribute(

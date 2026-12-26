@@ -3,6 +3,8 @@ import { expect, test } from '../fixture';
 import { expectNoSeriousA11yViolations } from '../axe';
 
 // The notice opens without a session; signed-in/preferences.spec.ts follows the account menu's link.
+const IMPRESSUM_URL = 'https://nobuddy.org/about';
+
 test.describe('the privacy notice', () => {
   test.describe('in English', () => {
     test.use({ locale: 'en-GB' });
@@ -12,13 +14,20 @@ test.describe('the privacy notice', () => {
       page,
     }, testInfo) => {
       await on(page).login.do.open();
+      // Checked, not followed: it leads to another site.
+      await expect(on(page).login.locators.impressumLink).toHaveAttribute(
+        'href',
+        IMPRESSUM_URL,
+      );
       await on(page).login.locators.privacyLink.click();
 
-      const { contact, controller, title } = on(page).privacy.locators;
+      const { contact, controller, impressumLink, title } =
+        on(page).privacy.locators;
       await expect(title).toHaveText('Privacy notice');
       await expect(page).toHaveTitle('Privacy notice · CollectionBuddy');
       await expect(controller).toContainText('Matthias Eggert');
       await expect(contact).toHaveAttribute('href', 'mailto:info@nobuddy.org');
+      await expect(impressumLink).toHaveAttribute('href', IMPRESSUM_URL);
       await expectNoSeriousA11yViolations(page, testInfo);
     });
   });

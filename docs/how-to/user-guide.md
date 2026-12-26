@@ -52,9 +52,10 @@ a **How it works** button that opens the same guide.
 If your categories or entries fail to load, the page says so and offers
 **Try again** instead of showing them as empty.
 
-The **Privacy notice** (`/privacy`) says what CollectionBuddy stores, who
-receives it and for how long. It opens without signing in: the sign-in page,
-the user menu and the help link it.
+**Privacy** (_Datenschutz_) opens the privacy notice (`/privacy`): what
+CollectionBuddy stores, who receives it and for how long. **Legal notice**
+(_Impressum_) leads to the page on nobuddy.org that says who runs the app. Both
+open without signing in: the sign-in page, the user menu and the help link them.
 
 ## Categories
 

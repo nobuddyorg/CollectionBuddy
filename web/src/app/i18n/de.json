@@ -475,8 +475,11 @@
     "sign_in": "Mit Passkey anmelden",
     "sign_in_error": "Anmeldung mit Passkey fehlgeschlagen. Melde dich mit Google an und speichere im Kontomenü einen Passkey."
   },
+  "impressum": {
+    "link": "Impressum"
+  },
   "privacy": {
-    "link": "Datenschutzhinweis",
+    "link": "Datenschutz",
     "title": "Datenschutzhinweis",
     "back": "← Zurück zu CollectionBuddy",
     "updated": "Stand: 25. Dezember 2026",
