@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from 'react';
 
+// With the fonts, as in layout.tsx: importing them alone splits off a second render-blocking stylesheet for every page.
+import './globals.css';
 import { buttonClasses } from './components/ui/buttonClasses';
 import { FONT_VARIABLES } from './fonts';
 import de from './i18n/de.json';
@@ -9,7 +11,6 @@ import en from './i18n/en.json';
 import { detectLanguage } from './i18n/I18nProvider';
 import { detectTheme } from './useTheme';
 
-// No globals.css: this renders only in the browser, after the root layout's stylesheet loaded, and React keeps that in <head>.
 const messages = { de: de.app_error, en: en.app_error };
 
 // The choice cannot change while this screen shows, so there is nothing to subscribe to.

@@ -140,7 +140,7 @@ export default function Menu({
 
       <div className="border-t sm:my-1" />
 
-      {/* Equal parts, unless a label needs more of a very narrow phone. */}
+      {/* Left, centre and right, so a row ends where the settings do; equal parts, unless a narrow phone's label needs more. */}
       <div className="grid grid-cols-[repeat(3,minmax(max-content,1fr))]">
         <button
           type="button"
@@ -163,7 +163,7 @@ export default function Menu({
           href="/privacy"
           data-testid="menu-privacy-link"
           onClick={onClose}
-          className={`${MENU_ITEM} hover:bg-muted`}
+          className={`${MENU_ITEM} justify-center hover:bg-muted`}
         >
           {t('privacy.link')}
         </Link>
@@ -171,7 +171,7 @@ export default function Menu({
         <ImpressumLink
           testId="menu-impressum-link"
           onClick={onClose}
-          className={`${MENU_ITEM} hover:bg-muted`}
+          className={`${MENU_ITEM} justify-end hover:bg-muted`}
         />
       </div>
 
@@ -194,7 +194,7 @@ export default function Menu({
           type="button"
           data-testid="delete-account"
           onClick={onDeleteAccount}
-          className={`${MENU_ITEM} hover:bg-destructive/10 text-destructive`}
+          className={`${MENU_ITEM} justify-end hover:bg-destructive/10 text-destructive`}
         >
           {t('header.delete_account')}
         </button>

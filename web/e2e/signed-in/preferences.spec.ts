@@ -19,6 +19,15 @@ async function rightEdgesIn(settings: Locator) {
   return [...new Set(edges)];
 }
 
+/** Where the words of a link or button are, as its box fills the whole cell. */
+const wordsOf = (item: Locator) =>
+  item.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const { left, right } = range.getBoundingClientRect();
+    return { left, right, middle: (left + right) / 2 };
+  });
+
 test.describe('the account menu', () => {
   test.beforeEach(async ({ on, page }) => {
     await keepSwitchInPage(page);
@@ -174,8 +183,15 @@ test.describe('the account menu', () => {
       expect(await rightEdgesIn(account.locators.rightEdge)).toEqual([
         360 - 16,
       ]);
+      // The actions keep to the same edges, the one in between to the middle.
+      const { impressumLink, privacyLink, buttons } = account.locators;
+      for (const first of [buttons.help, buttons.signOut])
+        expect((await wordsOf(first)).left).toBeCloseTo(16, 0);
+      expect((await wordsOf(privacyLink)).middle).toBeCloseTo(180, 0);
+      for (const last of [impressumLink, buttons.deleteAccount])
+        expect((await wordsOf(last)).right).toBeCloseTo(360 - 16, 0);
 
-      await expect(account.locators.buttons.deleteAccount).toBeInViewport({
+      await expect(buttons.deleteAccount).toBeInViewport({
         ratio: 1,
       });
     });
