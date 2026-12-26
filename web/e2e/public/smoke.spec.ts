@@ -27,6 +27,16 @@ test.describe('the deployed bundle', () => {
     expect(refused, 'requests the host refused').toEqual([]);
   });
 
+  // Each one more holds back the first paint by a round trip; two that import the same CSS differently are enough to split it.
+  test('holds back no page for more than one stylesheet', async ({
+    request,
+  }) => {
+    for (const path of ['', 'login/', 'privacy/']) {
+      const html = await (await request.get(path)).text();
+      expect(html.match(/<link[^>]*rel="stylesheet"/g), path).toHaveLength(1);
+    }
+  });
+
   // Read from the served HTML: only a hint that is in it opens the connection before the scripts have run.
   test('names the catalogue’s server in its first HTML, and the login page does not', async ({
     request,

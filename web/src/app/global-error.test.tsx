@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import GlobalError from './global-error';
 
+// Tailwind's PostCSS plugin runs only in the build.
+vi.mock('./globals.css', () => ({}));
 // next/font's functions exist only at build time.
 vi.mock('next/font/google', () => ({
   Archivo: () => ({ variable: 'display' }),
