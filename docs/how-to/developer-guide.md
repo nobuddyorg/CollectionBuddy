@@ -51,7 +51,7 @@ npx playwright show-report             # after a failed run
 The same suite runs against the deployed site after every release:
 
 ```bash
-E2E_BASE_URL="https://nobuddy.org/CollectionBuddy/" npm run e2e
+E2E_BASE_URL="https://collection.nobuddy.org/" npm run e2e
 ```
 
 With `E2E_BASE_URL` set it starts no server. That run catches what only
@@ -1022,7 +1022,7 @@ writes a migration from production's schema.
 Gives the app an origin of its own, out of reach of the org's other Pages
 sites ([why](../explanation/design-decisions.md#why-the-origin-is-a-trust-boundary)).
 It must be a host only this repository serves, such as
-`collectionbuddy.nobuddy.org`; a path on the org's domain is the shared origin
+`collection.nobuddy.org`; a path on the org's domain is the shared origin
 again. The code needs no change: `pages-deploy.yml` reads the site URL from
 the Pages settings (`actions/configure-pages` in `gate`) and passes it to the
 build as `PAGES_BASE_URL`, whose path, empty on a custom domain, becomes
@@ -1030,44 +1030,50 @@ build as `PAGES_BASE_URL`, whose path, empty on a custom domain, becomes
 
 Every user signs in again afterwards (the new origin starts with empty
 storage, so theme, language and last collection reset too), and an installed
-app is installed again from the new address. The site is down from step 4 to
-the end of step 5, a few minutes: do it at a quiet time.
+app is installed again from the new address. The site is down from step 3 to
+the end of step 6, mostly the wait for the certificate: do it at a quiet time.
 
 1. **Rehearse locally.** From `web/`:
-   `PAGES_BASE_URL=https://collectionbuddy.example/ npm run build`, then the
+   `PAGES_BASE_URL=https://collection.example/ npm run build`, then the
    same variable on `npx playwright test --project=chromium`, which serves
    and tests the export at `/`. Run `npm run build` again afterwards.
 2. **Verify the domain for the org** (org Settings → Pages → Add a domain,
    a `TXT` record GitHub names). Unverified, another GitHub account could
    claim the subdomain, now or after Pages is switched off with the DNS
    record left in place.
-3. **DNS:** a `CNAME` record `collectionbuddy.nobuddy.org` →
-   `nobuddyorg.github.io`, no wildcard. Prepare a PR that sets `site_url` in
-   `supabase/hosted-auth.json` to `https://collectionbuddy.nobuddy.org/` and
-   the Site URL row in [Configuration](../reference/configuration.md#hosted-auth-settings)
-   to match; `uri_allow_list` stays empty, since GoTrue admits a redirect to
-   the Site URL's own host. Get it reviewed, do not merge it yet.
-4. **Repo Settings → Pages → Custom domain:** `collectionbuddy.nobuddy.org`,
-   save, wait for the DNS check and the certificate, then tick **Enforce
-   HTTPS**. The live build still expects `/CollectionBuddy/` from here on.
-5. **Actions → Deploy Pages → Run workflow** from `main`. `gate` now reads
+3. **Repo Settings → Pages → Custom domain:** `collection.nobuddy.org`, save.
+   This comes before the DNS record, so that the name never points to GitHub
+   without an owner. The live build still expects `/CollectionBuddy/` from
+   here on.
+4. **DNS:** merge the PR that names the host in
+   [`dns/main.tf`](../../dns/main.tf) and sets `site_url` and
+   `webauthn_rp_origins` in `supabase/hosted-auth.json` and in
+   [Configuration](../reference/configuration.md#hosted-auth-settings) to it;
+   `uri_allow_list` stays empty, since GoTrue admits a redirect to the Site
+   URL's own host. The `DNS` workflow then creates the `CNAME` record at
+   Cloudflare with the organisation secret `CLOUDFLARE_DNS`; no wildcard. It
+   stores no state but imports the record it finds, so it never deletes one:
+   remove an old name in Cloudflare by hand.
+5. Wait for the DNS check and the certificate, then tick **Enforce HTTPS**.
+   In the Supabase dashboard set Authentication → URL Configuration → Site
+   URL and Authentication → Passkeys → origins to the values in
+   `hosted-auth.json`. Until then, sign-in on the new address fails.
+6. **Actions → Deploy Pages → Run workflow** from `main`. `gate` now reads
    the new URL, the build is served at `/`, and `smoke_test` runs against
-   the new address. Then Supabase → Authentication → URL Configuration →
-   Site URL to the new address, and merge the PR. Until the Site URL
-   changes, sign-in on the new address fails.
-6. **Revoke every session.** Tokens stay in the old origin's
+   the new address.
+7. **Revoke every session.** Tokens stay in the old origin's
    `localStorage`, still readable by the sibling sites, and a refresh token
    never used again stays valid. In the dashboard's SQL editor,
    `delete from auth.sessions;` (their refresh tokens cascade) signs everyone
    out; issued access tokens run out within the JWT expiry, an hour by default.
-7. **Links:** the Google OAuth consent screen's home page, privacy policy
+8. **Links:** the Google OAuth consent screen's home page, privacy policy
    (the `privacy/` page) and terms URLs, the address in
    `web/public/privacy-policy.txt`, the repository's website field, and anything else pointing at
    the old address. `curl -sI` on the old address should now answer with a
    redirect to the new host.
 
-To undo: remove the custom domain, deploy again by hand, set the Site URL
-and `hosted-auth.json` back.
+To undo: delete the DNS record, remove the custom domain, deploy again by
+hand, and set the dashboard and `hosted-auth.json` back.
 
 ## Check the hosted Auth settings
 
