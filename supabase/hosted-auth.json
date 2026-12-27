@@ -13,9 +13,9 @@
   "saml_enabled": false,
   "security_manual_linking_enabled": false,
   "security_refresh_token_reuse_interval": 10,
-  "site_url": "https://nobuddy.org/CollectionBuddy/",
+  "site_url": "https://collection.nobuddy.org/",
   "uri_allow_list": "",
   "webauthn_rp_display_name": "CollectionBuddy",
   "webauthn_rp_id": "nobuddy.org",
-  "webauthn_rp_origins": "https://nobuddy.org"
+  "webauthn_rp_origins": "https://collection.nobuddy.org"
 }
