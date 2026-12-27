@@ -41,7 +41,19 @@ Collections can be organized into categories, shared with others, and explored o
 
 It is designed for keeping a structured personal record of collected items rather than building another social network.
 
-![CollectionBuddy screenshots: a Pokémon collection grid with a photo, title, description, place, and tags per entry; a map of Europe with pins marking where items are from; and the Google sign-in screen with the app name inside a circular seal motif](docs/assets/showcase.png)
+**[Open CollectionBuddy](https://collection.nobuddy.org)** (the hosted app is invite-only), or run your own copy with the [local demo](CONTRIBUTING.md#try-the-local-demo).
+
+![CollectionBuddy screenshots: a grid of small treasures, a netsuke, a teapot and a pocket watch among them, each entry with photos, title, description, place and tags; the photo lookup answering "Looks like one you have" for a bronze medal; a map with pins around the Mediterranean; and the app on a phone in dark mode](docs/assets/showcase.webp)
+
+## What it looks like
+
+| Do I already have this? | AI suggestions from a photo |
+| --- | --- |
+| ![The photo lookup: a photo of a bronze medal, the answer "Looks like one you have", and the matching entries below](docs/assets/lookup.webp) | ![The new entry form: suggested tags and the text on a medal to add, with the title and two tags already taken](docs/assets/suggestions.webp) |
+| **Background removal** | **Photo editing** |
+| ![A photo of an enamel egg next to the same egg without its background, to choose between before uploading](docs/assets/background-removal.webp) | ![A watch without its background, opened full size, with sliders for brightness, contrast and saturation](docs/assets/photo-editing.webp) |
+
+The items shown are photographs from [The Met's Open Access collection](https://www.metmuseum.org/hubs/open-access) (CC0); the answer in the AI suggestions picture is an example.
 
 ## Features
 
@@ -49,6 +61,7 @@ It is designed for keeping a structured personal record of collected items rathe
 - **Background removal, if you want it**: turn on **Remove backgrounds** in the account menu and each photo is offered without its background, next to the original, before it uploads: a coin, a stamp, whatever you collect. A photo already added can lose its background too, and keeps its place. It runs entirely in your browser; the model is downloaded once (about 90 MB), and nothing changes for anyone who leaves it off.
 - **Do I already have this?**: turn on **Look up by photo** in the account menu, then take or pick a photo beside the search, and your own and shared collections are checked for an entry that looks like it. The photo stays on your device: your browser works out a fingerprint of it, 384 numbers, and only that is sent and compared. The model is downloaded once (about 24 MB); an entry without a fingerprint yet is indexed when you choose **Index now**.
 - **AI suggestions from a photo, if you want them**: turn on **AI suggestions from photos** in the account menu and press **AI suggestions** in the form of a new entry or of one you already have with a photo: a title, a place, tags and the text on the item, each yours to take or leave. Only then does a reduced copy of the photo go, with the collection's name and tags, to an AI model at Cloudflare, and from a shared collection only if its owner has turned the setting on too, which decides for every photo there, whoever added it. With **Look up by photo** on, similar entries lend their tags and place as well, on your device.
+- **Both sides of a coin**: an entry with two photos shows them side by side, square, portrait or uncropped, chosen for each category on each device.
 - **Choose the cover**: any photo of an entry can be its cover, the one its card shows large.
 - **Crop to the item**: with background removal on, a stored photo is cropped to its item in the card's 4:3 frame, its background kept, in one tap.
 - **Rotate and straighten**: turn a stored photo a quarter at a time or by any angle, and a rectangular item without its background, a stamp or a card, is squared in one tap. The photo keeps its place.
@@ -60,7 +73,8 @@ It is designed for keeping a structured personal record of collected items rathe
 - **Import/export** a category you own as a portable archive.
 - **Bilingual, themeable**: German/English and light/dark/system, both remembered per visitor.
 - **Sign in with a passkey**: after the first Google sign-in, save a passkey from the account menu, confirmed by your fingerprint, face or screen lock, and skip Google next time.
-- **Your data, your call**: export any collection, or delete your account and everything in it from the account menu.
+- **Undo**: a deleted item, photo or category comes back with **Undo** or Ctrl+Z (Cmd+Z) while the confirmation is on screen.
+- **Your data, your call**: see how much of your 512 MiB of photo storage is used, export any collection, or delete your account and everything in it from the account menu.
 - **Built-in help**: a short guide to every feature under **Help** in the account menu, or Ctrl+/ (Cmd+/) from anywhere.
 - Built to work with a keyboard and a screen reader, not just a mouse.
 - **Local demo mode**: run a local Supabase stack in Docker and try the app with no Google account or sign-in screen — see [CONTRIBUTING.md](CONTRIBUTING.md#try-the-local-demo).
