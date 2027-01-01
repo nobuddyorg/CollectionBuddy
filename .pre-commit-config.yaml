@@ -50,25 +50,25 @@ repos:
         pass_filenames: false
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
-    rev: d4df4cec471ce155946474590d7b95920f623ccb # frozen: v0.24.2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3 # frozen: v0.25.0
     hooks:
       - id: markdownlint-cli2
 
   # Lint only, never `sqlfluff-fix`: migrations are applied history, not reformattable source.
   - repo: https://github.com/sqlfluff/sqlfluff
-    rev: 0a7c698408dc56e5efcbe37edc1ec23c782c003b # frozen: 4.5.0
+    rev: 5e6c6e8b3ad21f038c1b5c6233f09b55a990140b # frozen: 4.6.1
     hooks:
       - id: sqlfluff-lint
 
   # Lock and rewrite hazards sqlfluff cannot see; rules in .squawk.toml.
   - repo: https://github.com/sbdchd/squawk
-    rev: 2fbd2d4118c6e4d8eb6d6eced9097a9e7f4522eb # frozen: v2.74.0
+    rev: 4be957aeee523929587b42a36ca2031cc211c4da # frozen: v2.77.0
     hooks:
       - id: squawk
         files: ^supabase/migrations/.*\.sql$
         # 0001-0009 predate the lock/statement timeout rules; 0030 and 0036 predate ban-drop-function/-constraint; applied history, never edited to satisfy them.
         exclude: ^supabase/migrations/(000[1-9]|0030|0036)_
-        additional_dependencies: ["squawk-cli@2.74.0"]
+        additional_dependencies: ["squawk-cli@2.77.0"]
 
   # The same commands CI runs, from web/ where their config lives.
   - repo: local
