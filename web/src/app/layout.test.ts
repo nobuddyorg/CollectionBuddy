@@ -87,3 +87,25 @@ describe('the referrer meta tag in layout.tsx', () => {
     );
   });
 });
+
+describe('the link preview tags in layout.tsx', () => {
+  it("names the picture by the deployed site's full URL, since crawlers resolve no path", () => {
+    expect(layout).toContain('new URL(pagesUrl).origin');
+    expect(layout).toContain(
+      "`${SITE_ORIGIN}${withBasePath('/social-preview.png')}`",
+    );
+  });
+
+  it("states the picture's real size", () => {
+    const png = readFileSync(
+      new URL('../../public/social-preview.png', import.meta.url),
+    );
+    // A PNG's IHDR: width and height, big-endian, from byte 16.
+    expect(layout).toContain(
+      `property="og:image:width" content="${png.readUInt32BE(16)}"`,
+    );
+    expect(layout).toContain(
+      `property="og:image:height" content="${png.readUInt32BE(20)}"`,
+    );
+  });
+});

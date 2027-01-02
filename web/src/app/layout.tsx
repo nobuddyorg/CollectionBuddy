@@ -15,6 +15,10 @@ import { SupabaseWarmup } from './SupabaseWarmup';
 const modelPath = process.env.NEXT_PUBLIC_SEGMENTATION_MODEL_PATH ?? '';
 const MODEL_ORIGIN = URL.canParse(modelPath) ? new URL(modelPath).origin : '';
 
+// Link previews need a full URL, which only the deploy knows; other builds leave it a path.
+const pagesUrl = process.env.PAGES_BASE_URL ?? '';
+const SITE_ORIGIN = URL.canParse(pagesUrl) ? new URL(pagesUrl).origin : '';
+
 // Hand-written head tags, not Next's `metadata` export, which duplicates each tag on hydration here.
 const THEME_COLORS = [
   { media: '(prefers-color-scheme: light)', color: '#f4f3ef' },
@@ -65,6 +69,21 @@ export default function RootLayout({
         <title>CollectionBuddy</title>
         {/* I18nProvider updates this via a `meta[name="description"]` selector that must keep matching. */}
         <meta name="description" content={de.page.footer} />
+        {/* The card a chat or social network shows for a link to the app. */}
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="CollectionBuddy" />
+        <meta property="og:description" content={de.page.footer} />
+        <meta
+          property="og:image"
+          content={`${SITE_ORIGIN}${withBasePath('/social-preview.png')}`}
+        />
+        <meta property="og:image:width" content="1280" />
+        <meta property="og:image:height" content="640" />
+        <meta
+          property="og:image:alt"
+          content="CollectionBuddy: Catalog what you collect."
+        />
+        <meta name="twitter:card" content="summary_large_image" />
         <link rel="manifest" href={withBasePath('/site.webmanifest')} />
         <link rel="icon" href={withBasePath('/favicon.ico')} />
         <link
