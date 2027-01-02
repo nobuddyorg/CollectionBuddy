@@ -474,6 +474,10 @@ Needs a headless browser, so it is not part of the build; commit what it
 writes. `src/app/manifest.test.ts` checks that every icon `site.webmanifest`
 names exists at the size it claims.
 
+`social-preview.png`, the picture a chat shows for a link to the app, is not
+among them: it is made by hand, and the same file is uploaded as the GitHub
+repo's social preview, so replace both.
+
 ## Change the database schema
 
 1. Add `supabase/migrations/NNNN_description.sql`, numbered after the highest
