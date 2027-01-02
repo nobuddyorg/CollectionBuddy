@@ -20,14 +20,17 @@
   /* --border (~1.2:1) is too faint as a control's only edge; WCAG 1.4.11 wants 3:1, hence this step. */
   --control-border: #8c8779;
 
+  /* Behind a photograph; dark enough that a cut-out's see-through background stands off the page. */
+  --plate: #dedad0;
+
   /* A step below --muted so the empty mount reads as a hollow cut into the card. */
   --mount: #e3e0d8;
   --mount-hover: #d8d4c9;
   --destructive: #a32017;
   --destructive-foreground: #ffffff;
 
-  /* Wordmark and link-hover accent; must clear 4.5:1 on background and card. */
-  --accent: #ad5725;
+  /* The app's colour on nobuddy.org, for the wordmark and link hover; must clear 4.5:1 on background and card. */
+  --accent: #ae5615;
 
   /* Both are the page's own ink laid on thinly, so both change hands with the page. */
   --chip-tint: rgb(23 32 58 / 0.06);
@@ -62,6 +65,9 @@
   /* Lighter than --border until it clears 3:1 on both the card and the page. */
   --control-border: #786f62;
 
+  /* Lighter than the page here, for the same separation. */
+  --plate: #302d2a;
+
   /* A hollow is darker than what it is cut into, so the empty mount goes below the card here too. */
   --mount: #141311;
   --mount-hover: #1e1c1a;
@@ -70,8 +76,8 @@
   --destructive: #e06a5e;
   --destructive-foreground: #191815;
 
-  /* The burnt amber lifted until it clears AA on the dark page (7.3:1). */
-  --accent: #e0954f;
+  /* The same colour's dark-page shade, also the app icon's background (8.8:1 on the page). */
+  --accent: #ff9f66;
 
   --chip-tint: rgb(242 240 234 / 0.09);
   --shimmer-strength: 0.06;
@@ -95,6 +101,7 @@
   --color-control-border: var(--control-border);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-plate: var(--plate);
   --color-mount: var(--mount);
   --color-mount-hover: var(--mount-hover);
   --color-destructive: var(--destructive);
@@ -227,7 +234,7 @@ body {
   .img-skeleton {
     position: relative;
     overflow: hidden;
-    background: var(--muted);
+    background: var(--plate);
   }
 
   /* The sweep is always white; at 55% across a dark mount it is a searchlight, hence the variable strength. */

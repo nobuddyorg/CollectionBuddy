@@ -71,7 +71,7 @@ function Plate({
 
   return (
     <div
-      className={`relative bg-muted ${photo === 'loading' ? 'img-skeleton' : ''}`}
+      className={`relative bg-plate ${photo === 'loading' ? 'img-skeleton' : ''}`}
     >
       <button
         type="button"
