@@ -50,8 +50,8 @@ export default function Header({
           <img
             src={withBasePath('/logo-header.svg')}
             alt=""
-            width={24}
-            height={24}
+            width={28}
+            height={28}
             decoding="async"
             fetchPriority="high"
             className="object-contain shrink-0"

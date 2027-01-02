@@ -114,6 +114,19 @@ describe.each(Object.entries(themes))('%s theme', (name, tokens) => {
     expect(contrast(composite, tokens.mount)).toBeGreaterThanOrEqual(3);
   });
 
+  // Not a WCAG floor: --muted's 1.08:1 on the light page made a cut-out's plate vanish into it.
+  it('sets the plate behind a photograph visibly off the page', () => {
+    expect(contrast(tokens.plate, tokens.background)).toBeGreaterThanOrEqual(
+      1.2,
+    );
+  });
+
+  it('carries the loading spinner on the plate at WCAG AA non-text contrast', () => {
+    expect(
+      contrast(tokens['muted-foreground'], tokens.plate),
+    ).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(CONTROL_BORDER_PAIRS)(
     'carries %s on %s at WCAG AA non-text contrast',
     (foreground, background) => {

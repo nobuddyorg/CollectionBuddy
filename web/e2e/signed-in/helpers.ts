@@ -11,7 +11,7 @@ export const uniqueName = (what: string) => `${what} ${Date.now()}`;
 export const PHOTO = resolve(process.cwd(), 'public/logo.png');
 
 // A second real image, for a pick of more than one.
-export const OTHER_PHOTO = resolve(process.cwd(), 'public/icon-192-v2.png');
+export const OTHER_PHOTO = resolve(process.cwd(), 'public/icon-192-v3.png');
 
 /** Shapes and text drawn by the browser, then blurred 4 px: well under the blur threshold, as a defocused photo is. */
 export async function blurryPhoto(page: Page, path: string): Promise<string> {

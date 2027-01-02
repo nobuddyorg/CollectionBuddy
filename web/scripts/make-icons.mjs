@@ -11,8 +11,8 @@ const sourceWidth = source.readUInt32BE(16);
 const sourceHeight = source.readUInt32BE(20);
 const aspect = sourceWidth / sourceHeight;
 
-// `THEME_COLORS` in layout.tsx / manifest `background_color`; opaque because iOS composites a transparent icon onto black.
-const PAPER = '#f4f3ef';
+// The app's colour on nobuddy.org, and the dark theme's --accent; opaque because iOS composites a transparent icon onto black.
+const APP_COLOR = '#ff9f66';
 
 // A maskable icon may be cropped to the inner 80% circle, so the artwork's diagonal is what has to fit.
 const SQUARE_SPAN = 0.78;
@@ -23,14 +23,14 @@ const artworkWidth = (size, fit) =>
     ? (size * SAFE_CIRCLE * aspect) / Math.hypot(aspect, 1)
     : size * SQUARE_SPAN;
 
-// The -v2 suffix busts phone caches that kept serving the pre-redraw icons under the old names.
+// The -v3 suffix busts phone caches that would keep serving the earlier icons under the old names.
 const targets = [
   // The two sizes Android looks for: home screen, then splash screen and install prompt.
-  { file: 'icon-192-v2.png', size: 192, fit: 'square' },
-  { file: 'icon-512-v2.png', size: 512, fit: 'square' },
-  { file: 'icon-maskable-512-v2.png', size: 512, fit: 'circle' },
+  { file: 'icon-192-v3.png', size: 192, fit: 'square' },
+  { file: 'icon-512-v3.png', size: 512, fit: 'square' },
+  { file: 'icon-maskable-512-v3.png', size: 512, fit: 'circle' },
   // iOS asks for exactly 180 and scales it itself.
-  { file: 'apple-touch-icon-v2.png', size: 180, fit: 'square' },
+  { file: 'apple-touch-icon-v3.png', size: 180, fit: 'square' },
 ];
 
 const dataUri = `data:image/png;base64,${source.toString('base64')}`;
@@ -64,7 +64,7 @@ for (const { file, size, fit } of targets) {
     process.exit(1);
   }
 
-  const png = await renderSquare({ size, fit, background: PAPER });
+  const png = await renderSquare({ size, fit, background: APP_COLOR });
   writeFileSync(new URL(file, publicDirectory), png);
   console.log(
     `${file}: ${size}x${size}, artwork ${Math.round(width)}px wide (${(width / sourceWidth).toFixed(2)}x source)`,

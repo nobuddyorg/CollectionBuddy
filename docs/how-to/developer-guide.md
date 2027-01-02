@@ -467,6 +467,9 @@ npm run icons
 
 Renders every icon in `web/public/` from `web/public/logo.png` (414 px, the
 ceiling on icon sharpness — a bigger raster does not help, a vector would).
+The home-screen icons sit on the app's colour from nobuddy.org (`APP_COLOR` in the
+script, the dark theme's `--accent`), and so does the header's hand-drawn
+`logo-header.svg`; the favicon stays transparent.
 Needs a headless browser, so it is not part of the build; commit what it
 writes. `src/app/manifest.test.ts` checks that every icon `site.webmanifest`
 names exists at the size it claims.
